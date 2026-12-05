@@ -1,0 +1,20 @@
+{
+  "name": "kandra-studio-os",
+  "version": "2.5.0",
+  "description": "Kandra Studio — Interactive Gesture & LDR Retro Photobooth on Windows XP Desktop",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview"
+  },
+  "dependencies": {
+    "@mediapipe/hands": "^0.4.1675469240",
+    "firebase": "^11.0.0",
+    "peerjs": "^1.5.4",
+    "qrcode": "^1.5.4"
+  },
+  "devDependencies": {
+    "vite": "^6.0.0"
+  }
+}
