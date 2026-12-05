@@ -47,6 +47,8 @@ const state = {
   currentResultDataUrl: '',
   currentResultCloudUrl: '',
   currentRecapUrl: '',
+  currentRecapExt: 'mp4',
+  currentRecapMime: 'video/mp4',
   currentResultLayout: config.printLayout,
   currentFilename: '',
   shootingFrameIdx: -1,
@@ -98,21 +100,59 @@ function startRecapRecording() {
   if (!config.recordRecap || state.isRecordingRecap) return;
   if (typeof MediaRecorder === 'undefined' || !stageCanvas.captureStream) return;
 
-  try {
-    recordedChunks = [];
-    const stream = stageCanvas.captureStream(24);
-    const candidates = ['video/webm;codecs=vp9', 'video/webm;codecs=vp8', 'video/webm'];
-    const mimeType = candidates.find((m) => MediaRecorder.isTypeSupported(m)) || '';
-    mediaRecorder = mimeType ? new MediaRecorder(stream, { mimeType }) : new MediaRecorder(stream);
+  recordedChunks = [];
+  const stream = stageCanvas.captureStream(24);
+  const candidates = [
+    'video/mp4;codecs=avc1.4d0028',
+    'video/mp4;codecs=avc1.42E01F',
+    'video/mp4;codecs=avc1',
+    'video/mp4',
+    'video/webm;codecs=vp9',
+    'video/webm;codecs=vp8',
+    'video/webm',
+    ''
+  ];
 
-    mediaRecorder.ondataavailable = (ev) => {
-      if (ev.data && ev.data.size > 0) recordedChunks.push(ev.data);
-    };
-    mediaRecorder.start(250);
-    state.isRecordingRecap = true;
-  } catch {
-    state.isRecordingRecap = false;
+  for (const mimeType of candidates) {
+    if (mimeType && !MediaRecorder.isTypeSupported(mimeType)) continue;
+    try {
+      const options = { videoBitsPerSecond: 3500000 };
+      if (mimeType) options.mimeType = mimeType;
+
+      const recorder = new MediaRecorder(stream, options);
+      const actualMime = recorder.mimeType || mimeType || 'video/mp4';
+
+      recorder.ondataavailable = (ev) => {
+        if (ev.data && ev.data.size > 0) recordedChunks.push(ev.data);
+      };
+
+      recorder.start(250);
+      mediaRecorder = recorder;
+      state.currentRecapMime = actualMime;
+      state.currentRecapExt = actualMime.includes('webm') ? 'webm' : 'mp4';
+      state.isRecordingRecap = true;
+      return;
+    } catch {
+      // Coba kandidat codec berikutnya jika ditolak browser
+    }
   }
+
+  state.isRecordingRecap = false;
+}
+
+function abortRecapRecording() {
+  if (mediaRecorder && mediaRecorder.state !== 'inactive') {
+    mediaRecorder.onstop = null;
+    mediaRecorder.ondataavailable = null;
+    try {
+      mediaRecorder.stop();
+    } catch {
+      // Abaikan
+    }
+  }
+  mediaRecorder = null;
+  recordedChunks = [];
+  state.isRecordingRecap = false;
 }
 
 function stopRecapRecording() {
@@ -122,18 +162,21 @@ function stopRecapRecording() {
       resolve('');
       return;
     }
-    mediaRecorder.onstop = () => {
+    const activeRecorder = mediaRecorder;
+    activeRecorder.onstop = () => {
       state.isRecordingRecap = false;
+      mediaRecorder = null;
       if (state.currentRecapUrl) URL.revokeObjectURL(state.currentRecapUrl);
       if (recordedChunks.length > 0) {
-        const blob = new Blob(recordedChunks, { type: 'video/webm' });
+        const blobType = state.currentRecapMime || 'video/mp4';
+        const blob = new Blob(recordedChunks, { type: blobType });
         state.currentRecapUrl = URL.createObjectURL(blob);
         resolve(state.currentRecapUrl);
       } else {
         resolve('');
       }
     };
-    mediaRecorder.stop();
+    activeRecorder.stop();
   });
 }
 
@@ -173,6 +216,9 @@ function lockActiveFrame() {
   state.phase = 'BG_COUNTDOWN';
   state.countdownTimerMs = config.countdownSec * 1000;
   state.lastCountdownTick = config.countdownSec + 1;
+
+  // Mulai merekam video recap tepat saat timer pertama dimulai
+  startRecapRecording();
   syncHud();
 }
 
@@ -182,6 +228,7 @@ function undoLastFrame() {
   else state.frames.pop();
 
   if (state.frames.length === 0) {
+    abortRecapRecording();
     state.phase = 'IDLE';
     state.countdownTimerMs = 0;
   } else {
@@ -191,8 +238,7 @@ function undoLastFrame() {
 }
 
 function resetSession() {
-  if (mediaRecorder && mediaRecorder.state !== 'inactive') mediaRecorder.stop();
-  state.isRecordingRecap = false;
+  abortRecapRecording();
   state.phase = 'IDLE';
   state.frames = [];
   state.activeFrame = null;
@@ -321,7 +367,8 @@ async function finishSession() {
     state.currentResultDataUrl,
     state.currentResultLayout,
     state.currentFilename,
-    Boolean(recapUrl)
+    Boolean(recapUrl),
+    state.currentRecapExt
   );
 
   if (ldr.isConnected && ldr.role === 'host') {
@@ -496,7 +543,10 @@ const ui = new UIManager({
   onDownloadResult: () => downloadDataUrl(state.currentResultDataUrl, state.currentFilename),
   onDownloadRecap: () => {
     if (state.currentRecapUrl) {
-      downloadDataUrl(state.currentRecapUrl, state.currentFilename.replace('.png', '_recap.webm'));
+      downloadDataUrl(
+        state.currentRecapUrl,
+        state.currentFilename.replace(/\.png$/i, `_recap.${state.currentRecapExt}`)
+      );
     }
   },
   onUploadCloudinary: handleCloudinaryUpload,
@@ -692,10 +742,8 @@ function loop(now) {
   lastTime = now;
   const timeSec = now / 1000;
 
-  // Render visualizer musik XP jika sedang memutar
   musicPlayer.renderVisualizer();
 
-  // Render photobooth hanya saat jendela Kandra Studio terbuka agar perangkat tetap ringan
   if (ui.isBoothVisible() && camera.isReady) {
     fpsFrames += 1;
     if (now - fpsLastCheck >= 600) {
@@ -830,7 +878,6 @@ async function boot() {
   ui.syncConfig(config);
   ui.syncPlayerUI(musicPlayer.getState());
 
-  // Di layar HP, tutup Kandra Player saat awal masuk agar tidak menutupi Tentang_Kandra.txt
   if (window.innerWidth <= 960) {
     ui.closeWindow('player');
   }
@@ -840,13 +887,11 @@ async function boot() {
     pinchSensitivity: config.pinchSensitivity
   });
 
-  // Muat folder komentar di latar belakang
   fetchGuestbookComments().then((res) => ui.renderComments(res));
 
   requestAnimationFrame(loop);
   await runXpBootAnimation();
 
-  // Jika masuk melalui link undangan LDR (?room=KDR-XXXX), langsung buka Booth & modal LDR
   const params = new URLSearchParams(window.location.search);
   const inviteRoom = params.get('room');
   if (inviteRoom) {

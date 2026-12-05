@@ -120,6 +120,7 @@ export class UIManager {
       btnCloseResult: document.getElementById('btnCloseResult'),
       btnDownloadPng: document.getElementById('btnDownloadPng'),
       btnDownloadRecap: document.getElementById('btnDownloadRecap'),
+      btnRecapLabel: document.getElementById('btnRecapLabel'),
       btnUploadCloud: document.getElementById('btnUploadCloud'),
       btnPrint4R: document.getElementById('btnPrint4R'),
       btnWriteCommentAfter: document.getElementById('btnWriteCommentAfter'),
@@ -658,11 +659,14 @@ export class UIManager {
     this.el.statusRight.textContent = `FPS: ${fps}`;
   }
 
-  showResult(dataUrl, layout, filename, hasRecapVideo) {
+  showResult(dataUrl, layout, filename, hasRecapVideo, recapExt = 'mp4') {
     this.el.resultPreviewImg.src = dataUrl;
     this.el.resultLayoutSelect.value = layout;
     this.el.resultFilename.textContent = `${filename} — Viewer`;
     this.el.btnDownloadRecap.classList.toggle('hidden', !hasRecapVideo);
+    if (this.el.btnRecapLabel) {
+      this.el.btnRecapLabel.textContent = `Download Video Recap (.${recapExt})`;
+    }
     this.el.cloudQrBox.classList.add('hidden');
     this.el.resultModal.classList.remove('hidden');
   }
