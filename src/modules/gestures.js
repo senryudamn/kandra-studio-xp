@@ -2,19 +2,6 @@ const clamp = (v, min, max) => Math.max(min, Math.min(max, v));
 const dist2D = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
 const lerp = (a, b, t) => a + (b - a) * t;
 
-/**
- * Menghitung kemiringan (roll) satu tangan dalam radian.
- * 0 rad = jari mengarah lurus ke atas, positif = miring searah jarum jam.
- */
-function getHandRoll(hand) {
-  const dx = hand[9].x - hand[0].x;
-  const dy = hand[9].y - hand[0].y;
-  let roll = Math.atan2(dy, dx) + Math.PI / 2;
-  if (roll > Math.PI) roll -= Math.PI * 2;
-  if (roll < -Math.PI) roll += Math.PI * 2;
-  return roll;
-}
-
 export class GestureController {
   constructor({ onSpawnFrame, onUpdateActiveFrame, onPinchFilter, onLockFrame }) {
     this.onSpawnFrame = onSpawnFrame;
@@ -111,7 +98,6 @@ export class GestureController {
     const now = performance.now();
 
     if (mappedHands.length === 2) {
-      // Urutkan tangan kiri & kanan berdasarkan posisi rata-rata ujung ibu jari (#4) dan telunjuk (#8)
       const anchorX = (h) => (h[4].x + h[8].x) * 0.5;
       const sorted = [...mappedHands].sort((a, b) => anchorX(a) - anchorX(b));
       const leftH = sorted[0];
@@ -130,7 +116,7 @@ export class GestureController {
         this.onSpawnFrame({ x: cx, y: cy, width: 220, height: 165, angle: 0 });
       }
 
-      // 2. Bingkai aktif mengikuti 2 ujung jari (#4 ibu jari & #8 telunjuk) tangan kiri & kanan
+      // 2. Bingkai aktif mengikuti posisi, ukuran, dan ROTASI ujung jari kiri & kanan
       if (activeFrame) {
         const pts = [
           { x: leftH[4].x * stageW, y: leftH[4].y * stageH },
@@ -143,7 +129,9 @@ export class GestureController {
         const leftMidY = (pts[0].y + pts[1].y) * 0.5;
         const rightMidX = (pts[2].x + pts[3].x) * 0.5;
         const rightMidY = (pts[2].y + pts[3].y) * 0.5;
-        const handSpan = Math.hypot(rightMidX - leftMidX, rightMidY - leftMidY);
+        const dxHands = rightMidX - leftMidX;
+        const dyHands = rightMidY - leftMidY;
+        const handSpan = Math.hypot(dxHands, dyHands);
 
         // 3. Gestur PINCH di salah satu tangan untuk ganti filter
         const leftPinch = dist2D(leftH[4], leftH[8]);
@@ -161,26 +149,24 @@ export class GestureController {
           }
         }
 
-        // Bekukan ukuran bingkai sesaat ketika pengguna sedang mencubit untuk ganti filter
+        // Bekukan transformasi sesaat saat mencubit jari untuk ganti filter
         const isPinching = (this.pinchLatched || minPinch < this.pinchThreshold * 1.3) && handSpan > 125;
 
         if (!isPinching) {
-          // Hitung kemiringan hanya jika kedua tangan miring ke arah yang sama
-          // (sehingga pose sudut diagonal ┌ dan ┘ tetap tegak lurus 0°)
-          const leftRoll = getHandRoll(leftH);
-          const rightRoll = getHandRoll(rightH);
-          let targetAngle = 0;
-
-          if (leftRoll * rightRoll > 0) {
-            const sharedRoll = (leftRoll + rightRoll) * 0.5;
-            const deadzone = 0.16; // ~9 derajat agar bingkai lurus tidak goyang
-            if (Math.abs(sharedRoll) > deadzone) {
-              const adj = Math.sign(sharedRoll) * (Math.abs(sharedRoll) - deadzone) * 1.15;
-              targetAngle = clamp(adj, -1.05, 1.05); // Fleksibel hingga ±60°
+          // Sudut rotasi langsung mengikuti kemiringan garis ujung jari kiri -> kanan
+          let targetAngle = activeFrame.angle;
+          if (handSpan >= 110) {
+            const rawAngle = Math.atan2(dyHands, Math.max(1, dxHands));
+            const deadzone = 0.08; // ~4.5 derajat agar mudah dibuat lurus 0°
+            if (Math.abs(rawAngle) <= deadzone) {
+              targetAngle = 0;
+            } else {
+              const adj = Math.sign(rawAngle) * (Math.abs(rawAngle) - deadzone) * 1.06;
+              targetAngle = clamp(adj, -1.22, 1.22); // Fleksibel hingga ±70°
             }
           }
 
-          // Proyeksikan 4 ujung jari ke sumbu lokal bingkai agar sudut menempel persis ke jari
+          // Proyeksikan 4 ujung jari ke sumbu lokal bingkai yang sudah terotasi
           const cos = Math.cos(targetAngle);
           const sin = Math.sin(targetAngle);
           let minU = Infinity;
@@ -198,7 +184,9 @@ export class GestureController {
           }
 
           const targetW = clamp(maxU - minU, 170, stageW - 24);
-          const targetH = clamp(maxV - minV, 145, stageH - 24);
+          // Tinggi mengikuti bukaan ibu jari & telunjuk, dengan batas bawah proporsional agar tidak gepeng
+          const rawVSpan = maxV - minV;
+          const targetH = clamp(Math.max(rawVSpan, targetW * 0.42), 145, stageH - 24);
 
           const centerU = (minU + maxU) * 0.5;
           const centerV = (minV + maxV) * 0.5;
@@ -208,18 +196,17 @@ export class GestureController {
           const targetX = clamp(rawX, 60, stageW - 60);
           const targetY = clamp(rawY, 60, stageH - 60);
 
-          // Smoothing adaptif: cepat saat jari bergerak jauh, stabil saat menahan posisi
           const deltaMove =
             Math.hypot(targetX - activeFrame.x, targetY - activeFrame.y) +
             Math.abs(targetW - activeFrame.width) +
             Math.abs(targetH - activeFrame.height);
-          const smooth = deltaMove > 45 ? 0.42 : 0.2;
+          const smooth = deltaMove > 45 ? 0.42 : 0.22;
 
           const nextX = lerp(activeFrame.x, targetX, smooth);
           const nextY = lerp(activeFrame.y, targetY, smooth);
           const nextW = lerp(activeFrame.width, targetW, smooth);
           const nextH = lerp(activeFrame.height, targetH, smooth);
-          const nextAngle = lerp(activeFrame.angle, targetAngle, 0.24);
+          const nextAngle = lerp(activeFrame.angle, targetAngle, 0.28);
 
           this.onUpdateActiveFrame({
             x: nextX,
@@ -230,14 +217,14 @@ export class GestureController {
           });
 
           // 4. Tahan diam selama 2 detik untuk MENGUNCI bingkai
-          if (this.prevPose && handSpan > 130) {
+          if (this.prevPose && handSpan > 125) {
             const moveScore =
               Math.hypot(nextX - this.prevPose.x, nextY - this.prevPose.y) +
               Math.abs(nextW - this.prevPose.w) * 0.6 +
               Math.abs(nextH - this.prevPose.h) * 0.6 +
-              Math.abs(nextAngle - this.prevPose.angle) * 180;
+              Math.abs(nextAngle - this.prevPose.angle) * 140;
 
-            if (moveScore < 9.5) {
+            if (moveScore < 10.5) {
               this.holdMs += dtMs;
             } else {
               this.holdMs = Math.max(0, this.holdMs - dtMs * 1.9);

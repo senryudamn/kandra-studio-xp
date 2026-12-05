@@ -6,6 +6,8 @@ import { RetroMusicPlayer } from './modules/musicPlayer.js';
 import { CameraManager } from './modules/camera.js';
 import { GestureController } from './modules/gestures.js';
 import { LDRManager } from './modules/ldr.js';
+import { ProManager } from './modules/pro.js';
+import { StickerEditor } from './modules/stickerEditor.js';
 import {
   isCloudinaryConfigured,
   fetchGuestbookComments,
@@ -13,10 +15,11 @@ import {
   uploadPhotoToCloudinary
 } from './modules/cloud.js';
 import {
+  PRINT_TEMPLATES,
   createComposedSourceCanvas,
+  getComposedSourceCanvas,
   renderStage,
-  renderCompositeRaw,
-  buildFinalPrintCanvas
+  renderCompositeRaw
 } from './modules/renderer.js';
 import { UIManager } from './modules/ui.js';
 
@@ -32,6 +35,35 @@ const playerVizCanvas = document.getElementById('playerVizCanvas');
 let config = loadConfig();
 const audio = new RetroAudio(() => config.soundEnabled);
 const camera = new CameraManager(webcamVideo);
+
+const pro = new ProManager({
+  onStatusChange: (isPro) => {
+    if (isPro) audio.playComplete();
+    syncProButtons();
+    if (stickerEditor && !stickerEditor.modalEl.classList.contains('hidden')) {
+      stickerEditor._renderPanel();
+      stickerEditor.renderPreview();
+    }
+    syncHud();
+  }
+});
+window.openKandraPro = () => pro.openModal();
+
+const stickerEditor = new StickerEditor({
+  proManager: pro,
+  onApply: ({ dataUrl, layout }) => {
+    state.currentResultDataUrl = dataUrl;
+    state.currentResultLayout = layout;
+    state.currentResultCloudUrl = '';
+    if (ui.el.resultPreviewImg) ui.el.resultPreviewImg.src = dataUrl;
+    if (ui.el.resultLayoutSelect) ui.el.resultLayoutSelect.value = layout;
+    if (state.gallery[0] && state.gallery[0].filename === state.currentFilename) {
+      state.gallery[0].dataUrl = dataUrl;
+      refreshGalleryUI();
+    }
+    audio.playLockComplete();
+  }
+});
 
 let mediaRecorder = null;
 let recordedChunks = [];
@@ -80,7 +112,144 @@ function setupBootLogoFallback() {
 }
 
 function currentFilter() {
-  return FILTERS[state.currentFilterIdx];
+  return FILTERS[state.currentFilterIdx] || FILTERS[0];
+}
+
+function getAvailableFilterIndices() {
+  if (pro.isProActive()) return FILTERS.map((_, i) => i);
+  return FILTERS.map((f, i) => (!f.isPro ? i : -1)).filter((i) => i >= 0);
+}
+
+function selectFilterByIndex(idx) {
+  const f = FILTERS[idx];
+  if (!f) return false;
+  if (f.isPro && !pro.requirePro(`Filter "${f.name}" adalah koleksi eksklusif Kandra Pro (18+ filter retro).`)) {
+    return false;
+  }
+  state.currentFilterIdx = idx;
+  if (state.activeFrame) state.activeFrame.filterId = f.id;
+  audio.playPinch();
+  syncHud();
+  return true;
+}
+
+// =========================================================
+// INJEKSI TOMBOL TAHAP 2 (PRO BADGE, PICKER 18 FILTER, STUDIO STIKER)
+// =========================================================
+let proTopBtn = null;
+let filterPickerModal = null;
+
+function syncProButtons() {
+  if (!proTopBtn) return;
+  if (pro.isProActive()) {
+    proTopBtn.textContent = '★ PRO AKTIF';
+    proTopBtn.className = 'win-btn btn-ldr';
+  } else {
+    proTopBtn.textContent = '★ PRO 5K';
+    proTopBtn.className = 'win-btn btn-support';
+  }
+}
+
+function mountStage2Controls() {
+  // 1. Tombol Status/Upgrade Pro di Titlebar Photobooth
+  const boothControls = document.querySelector('.main-booth-window .titlebar-controls');
+  if (boothControls && !document.getElementById('btnOpenKandraProTop')) {
+    proTopBtn = document.createElement('button');
+    proTopBtn.id = 'btnOpenKandraProTop';
+    proTopBtn.type = 'button';
+    proTopBtn.addEventListener('click', () => pro.openModal());
+    boothControls.prepend(proTopBtn);
+    syncProButtons();
+  }
+
+  // 2. Tombol Picker 18 Filter di HUD Photobooth
+  const quickActions = document.querySelector('.hud-quick-actions');
+  if (quickActions && !document.getElementById('btnOpenFilterPicker')) {
+    const pickerBtn = document.createElement('button');
+    pickerBtn.id = 'btnOpenFilterPicker';
+    pickerBtn.type = 'button';
+    pickerBtn.className = 'win-btn';
+    pickerBtn.textContent = `✦ Filter (${FILTERS.length})`;
+    pickerBtn.addEventListener('click', openFilterPicker);
+    quickActions.prepend(pickerBtn);
+  }
+
+  // 3. Tombol "Hias Stiker (126+), Bingkai & Watermark" di Modal Hasil Foto
+  const resultActions = document.querySelector('.result-actions');
+  if (resultActions && !document.getElementById('btnOpenStickerStudio')) {
+    const studioBtn = document.createElement('button');
+    studioBtn.id = 'btnOpenStickerStudio';
+    studioBtn.type = 'button';
+    studioBtn.className = 'win-btn btn-support full-width';
+    studioBtn.textContent = '✦ Hias Stiker (126+), Bingkai & Watermark';
+    studioBtn.addEventListener('click', () => {
+      if (!state.rawCompositeCanvas) return;
+      stickerEditor.open({
+        rawComposite: state.rawCompositeCanvas,
+        config,
+        layout: state.currentResultLayout
+      });
+    });
+    resultActions.prepend(studioBtn);
+  }
+
+  // 4. Lengkapi dropdown Layout Hasil Foto dengan 8 Template
+  if (ui.el.resultLayoutSelect) {
+    ui.el.resultLayoutSelect.innerHTML = PRINT_TEMPLATES.map(
+      (t) => `<option value="${t.id}">${t.name}</option>`
+    ).join('');
+    ui.el.resultLayoutSelect.value = state.currentResultLayout;
+  }
+}
+
+function openFilterPicker() {
+  if (!filterPickerModal) {
+    filterPickerModal = document.createElement('div');
+    filterPickerModal.className = 'modal-backdrop hidden';
+    filterPickerModal.style.zIndex = '130';
+    filterPickerModal.innerHTML = `
+      <div class="xp-window modal-window" style="max-width:580px;">
+        <div class="xp-titlebar">
+          <div class="titlebar-left"><span class="titlebar-text">✦ Pilih Filter & Gaya Bingkai (${FILTERS.length} Koleksi)</span></div>
+          <div class="titlebar-controls">
+            <button type="button" id="btnCloseFilterPicker" class="xp-ctrl-btn xp-ctrl-close">×</button>
+          </div>
+        </div>
+        <div class="modal-body" id="filterPickerBody" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(145px,1fr));gap:8px;"></div>
+      </div>
+    `;
+    document.body.appendChild(filterPickerModal);
+    filterPickerModal.querySelector('#btnCloseFilterPicker').addEventListener('click', () => {
+      filterPickerModal.classList.add('hidden');
+    });
+    filterPickerModal.addEventListener('click', (ev) => {
+      if (ev.target === filterPickerModal) filterPickerModal.classList.add('hidden');
+    });
+  }
+
+  const isPro = pro.isProActive();
+  const body = filterPickerModal.querySelector('#filterPickerBody');
+  body.innerHTML = FILTERS.map((f, idx) => {
+    const active = idx === state.currentFilterIdx;
+    const locked = f.isPro && !isPro;
+    return `
+      <button type="button" data-fidx="${idx}" class="win-btn ${active ? 'btn-primary' : ''}" style="justify-content:space-between;padding:9px 8px;border-left:5px solid ${f.accent};">
+        <span style="overflow:hidden;text-overflow:ellipsis;">${f.name}</span>
+        <span style="font-size:9px;padding:1px 4px;border-radius:3px;background:${locked ? '#f59e0b' : 'rgba(0,0,0,0.16)'};color:${locked ? '#111' : 'inherit'};">${locked ? 'PRO' : f.badge}</span>
+      </button>
+    `;
+  }).join('');
+
+  body.querySelectorAll('button[data-fidx]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const idx = Number(btn.dataset.fidx);
+      if (selectFilterByIndex(idx)) {
+        filterPickerModal.classList.add('hidden');
+      }
+    });
+  });
+
+  filterPickerModal.classList.remove('hidden');
 }
 
 async function ensureCameraStarted() {
@@ -133,7 +302,7 @@ function startRecapRecording() {
       state.isRecordingRecap = true;
       return;
     } catch {
-      // Coba kandidat codec berikutnya jika ditolak browser
+      // Coba kandidat codec berikutnya
     }
   }
 
@@ -181,7 +350,10 @@ function stopRecapRecording() {
 }
 
 function cycleFilter() {
-  state.currentFilterIdx = (state.currentFilterIdx + 1) % FILTERS.length;
+  const allowed = getAvailableFilterIndices();
+  const pos = allowed.indexOf(state.currentFilterIdx);
+  const nextIdx = allowed[(pos + 1) % allowed.length];
+  state.currentFilterIdx = nextIdx;
   if (state.activeFrame) state.activeFrame.filterId = currentFilter().id;
   audio.playPinch();
   syncHud();
@@ -217,7 +389,6 @@ function lockActiveFrame() {
   state.countdownTimerMs = config.countdownSec * 1000;
   state.lastCountdownTick = config.countdownSec + 1;
 
-  // Mulai merekam video recap tepat saat timer pertama dimulai
   startRecapRecording();
   syncHud();
 }
@@ -296,7 +467,6 @@ function captureSnapshot(liveSourceCanvas) {
     const frame = state.frames[state.shootingFrameIdx];
     const filter = getFilterById(frame.filterId);
 
-    // Ikuti rasio area dalam bingkai (portrait / kotak / lebar) agar foto tidak gepeng
     const innerW = Math.max(80, frame.width - 12);
     const innerH = Math.max(80, frame.height - 36);
     const upScale = Math.min(2, Math.max(1, 360 / Math.min(innerW, innerH)));
@@ -354,6 +524,7 @@ async function finishSession() {
   state.rawCompositeCanvas = renderCompositeRaw(state.backgroundCanvas, state.frames);
   state.currentResultLayout = config.printLayout;
   state.currentResultCloudUrl = '';
+  stickerEditor.resetStickers();
 
   const ts = new Date().toISOString().replace(/[:.]/g, '-').slice(0, 19);
   state.currentFilename = `${ldr.isActive ? 'KANDRA_LDR' : 'KANDRA'}_${ts}.png`;
@@ -390,8 +561,14 @@ async function finishSession() {
 
 function updateResultPreview(layout) {
   if (!state.rawCompositeCanvas) return;
+  const tpl = PRINT_TEMPLATES.find((t) => t.id === layout);
+  if (tpl?.isPro && !pro.requirePro(`Template bingkai "${tpl.name}" khusus Kandra Pro (24 Jam).`)) {
+    if (ui.el.resultLayoutSelect) ui.el.resultLayoutSelect.value = state.currentResultLayout;
+    return;
+  }
   state.currentResultLayout = layout;
-  const printCanvas = buildFinalPrintCanvas(state.rawCompositeCanvas, config, layout);
+  stickerEditor.layout = layout;
+  const printCanvas = stickerEditor.buildFinalCanvas(state.rawCompositeCanvas, config, layout);
   state.currentResultDataUrl = printCanvas.toDataURL('image/png');
   ui.el.resultPreviewImg.src = state.currentResultDataUrl;
 }
@@ -419,7 +596,7 @@ const musicPlayer = new RetroMusicPlayer(playerVizCanvas, (pState) => {
   ui.syncPlayerUI(pState);
 });
 
-// LDR Manager
+// LDR Manager (hingga 6 orang via Host-Relay)
 const ldr = new LDRManager(remoteVideo, {
   onStatus: (text) => ui.setLdrStatus(text),
   onRoomCreated: (code) => {
@@ -435,6 +612,9 @@ const ldr = new LDRManager(remoteVideo, {
   onDisconnected: () => {
     ui.setLdrConnectedUI(false);
     ui.setModeButtons(state.inputMode, camera.isDemoMode, false);
+    syncHud();
+  },
+  onPeersChange: () => {
     syncHud();
   },
   onMessage: (msg) => {
@@ -558,8 +738,20 @@ const ui = new UIManager({
   onPrintResult: () => ui.triggerPrint(state.currentResultDataUrl),
 
   onLdrCreateRoom: async () => {
+    if (
+      !pro.requirePro(
+        'Buat Room LDR hingga 6 orang membutuhkan Kandra Pro (24 Jam). Teman yang diundang tetap gratis!'
+      )
+    ) {
+      return;
+    }
     await ensureCameraStarted();
-    ldr.createRoom(camera.getActiveStream());
+    ldr.createRoom(camera.getActiveStream(), () => {
+      const canvas = getComposedSourceCanvas();
+      return canvas && canvas.captureStream
+        ? canvas.captureStream(20)
+        : camera.getActiveStream();
+    });
   },
   onLdrJoinRoom: async (code) => {
     await ensureCameraStarted();
@@ -578,7 +770,7 @@ const ui = new UIManager({
   onLdrChangeLayout: (layout) => ldr.setLayout(layout),
   onLdrSoloTest: async () => {
     await ensureCameraStarted();
-    ldr.startSoloTest();
+    ldr.startSoloTest(6);
     ui.el.ldrModal.classList.add('hidden');
   },
   onLdrDisconnect: () => ldr.disconnect(),
@@ -588,6 +780,12 @@ const ui = new UIManager({
     ui.populateCameraDevices(devices, config.cameraDeviceId);
   },
   onSaveConfig: async (nextCfg) => {
+    // Hanya izinkan menonaktifkan watermark jika Kandra Pro aktif
+    if (nextCfg.showWatermark === false && !pro.isProActive()) {
+      nextCfg.showWatermark = true;
+      pro.openModal('Menghapus watermark membutuhkan Kandra Pro (24 Jam).');
+    }
+
     const camChanged =
       nextCfg.cameraDeviceId !== config.cameraDeviceId ||
       nextCfg.cameraResolution !== config.cameraResolution;
@@ -624,11 +822,12 @@ const ui = new UIManager({
 });
 
 function syncHud() {
-  let badge = camera.isDemoMode ? 'DEMO CAM' : 'WEBCAM LIVE';
+  const proTag = pro.isProActive() ? ' • PRO' : '';
+  let badge = `${camera.isDemoMode ? 'DEMO CAM' : 'WEBCAM LIVE'}${proTag}`;
   let prompt = 'Bentuk DIAMOND dengan kedua tangan untuk membuat bingkai — atau klik & tarik dengan mouse.';
 
   if (state.activeFrame) {
-    prompt = 'Tarik & miringkan bingkai / PINCH atau [F] ganti filter / Tahan 2 detik atau [L] kunci.';
+    prompt = 'Tarik & putar bingkai dengan ujung jari / PINCH atau [F] ganti filter / Tahan 2 detik atau [L] kunci.';
   } else if (state.phase === 'BG_COUNTDOWN') {
     badge = 'BG COUNTDOWN';
     prompt = `Pose untuk LATAR BELAKANG! (${Math.ceil(state.countdownTimerMs / 1000)}d) — atau gambar bingkai tambahan.`;
@@ -637,9 +836,11 @@ function syncHud() {
     prompt = `Pose di dalam BINGKAI #${state.shootingFrameIdx + 1} (${getFilterById(state.frames[state.shootingFrameIdx].filterId).name})!`;
   } else if (state.phase === 'RESULT') {
     badge = 'SESSION DONE';
-    prompt = 'Foto selesai! Unduh PNG, Video Recap, atau cetak langsung ke 4R.';
+    prompt = 'Foto selesai! Hias dengan 126+ stiker, ganti bingkai, atau unduh PNG & MP4.';
   } else if (ldr.isActive) {
-    prompt = 'Mode LDR Duo Aktif! Bentuk bingkai berdua lalu tekan [Space] atau tunggu hitung mundur.';
+    const total = ldr.getParticipantCount();
+    badge = `LDR ${total}/6${proTag}`;
+    prompt = `Mode LDR (${total}/6 orang) Aktif! Bentuk bingkai lalu tekan [Space] atau tunggu hitung mundur.`;
   }
 
   ui.updateHud({
@@ -653,7 +854,6 @@ function syncHud() {
   });
 }
 
-// Mouse / Touch interactions on Photobooth Canvas (presisi untuk rasio contain di HP & Desktop)
 function getCanvasCoords(ev) {
   const rect = stageCanvas.getBoundingClientRect();
   const stageRatio = STAGE_W / STAGE_H;
@@ -718,7 +918,7 @@ stageCanvas.addEventListener(
     if (!state.activeFrame) return;
     ev.preventDefault();
     const delta = ev.deltaY > 0 ? 0.06 : -0.06;
-    state.activeFrame.angle = Math.max(-1.05, Math.min(1.05, state.activeFrame.angle + delta));
+    state.activeFrame.angle = Math.max(-1.22, Math.min(1.22, state.activeFrame.angle + delta));
   },
   { passive: false }
 );
@@ -758,16 +958,17 @@ function loop(now) {
     }
 
     const localSource = camera.getSource(timeSec);
-    const remoteSource = ldr.getRemoteSource(timeSec);
+    const remoteSources = ldr.getRemoteSources(timeSec);
 
     const liveSourceCanvas = createComposedSourceCanvas({
       localSource,
-      remoteSource,
+      remoteSources,
       width: STAGE_W,
       height: STAGE_H,
       mirrorLocal: !camera.isDemoMode && config.mirrorCamera,
       brightnessBoost: config.brightnessBoost,
       ldrActive: ldr.isActive,
+      ldrRole: ldr.role,
       ldrLayout: ldr.layout
     });
 
@@ -853,10 +1054,10 @@ async function runXpBootAnimation() {
   bootStage.classList.remove('stage-out');
   welcomeStage.classList.remove('stage-in');
 
-  setBootStatus('Memuat Desktop Kandra Studio XP & 12 filter retro...');
+  setBootStatus('Memuat Desktop Kandra Studio XP & 18 filter retro...');
   await sleep(500);
 
-  setBootStatus('Menyiapkan MediaPipe Hands (Offline) & Kandra Player...');
+  setBootStatus('Menyiapkan MediaPipe Hands, 126+ Stiker & Kandra Pro...');
   await sleep(550);
 
   setBootStatus('Menghubungkan folder Komentar Pengunjung...');
@@ -876,6 +1077,8 @@ async function runXpBootAnimation() {
 
 async function boot() {
   setupBootLogoFallback();
+  mountStage2Controls();
+
   audio.setMasterVolume(config.masterVolume);
   audio.setMuted(config.isMuted);
   musicPlayer.setVolume(config.masterVolume);

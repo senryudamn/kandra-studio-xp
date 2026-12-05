@@ -1,336 +1,555 @@
 export const FILTERS = [
+  // ==================== 6 FILTER GRATIS ====================
   {
-    id: 'win98',
-    name: 'Win98 Classic',
-    titleText: 'photo_view.exe',
-    chrome: 'win98',
-    cssFilter: 'contrast(1.12) saturate(1.15)'
+    id: 'xp-classic',
+    name: 'XP Classic',
+    badge: 'XP',
+    isPro: false,
+    chromeStyle: 'xp',
+    accent: '#2478f8',
+    cssFilter: 'contrast(1.04) saturate(1.08)',
+    effect: 'none'
   },
   {
-    id: 'camcorder',
-    name: 'DV Camcorder 99',
-    titleText: 'REC • HANDYCAM DV',
-    chrome: 'camcorder',
-    cssFilter: 'contrast(1.18) saturate(0.88) sepia(0.22)'
+    id: 'bw-noir',
+    name: 'Noir B&W',
+    badge: 'B&W',
+    isPro: false,
+    chromeStyle: 'classic',
+    accent: '#64748b',
+    cssFilter: 'grayscale(1) contrast(1.28) brightness(1.03)',
+    effect: 'grain'
   },
   {
-    id: 'paint_lime',
-    name: 'MS Paint Acid',
-    titleText: 'untitled.bmp - Paint',
-    chrome: 'paint',
-    cssFilter: 'contrast(1.25) saturate(1.5) hue-rotate(48deg)'
+    id: 'vintage-90s',
+    name: 'Vintage 90s',
+    badge: '90s',
+    isPro: false,
+    chromeStyle: 'classic',
+    accent: '#b45309',
+    cssFilter: 'sepia(0.36) contrast(1.08) saturate(0.92) brightness(1.04)',
+    effect: 'warm-grain'
   },
   {
-    id: 'y2k_digicam',
-    name: 'Y2K Digicam',
-    titleText: 'DSC_0042.JPG',
-    chrome: 'digicam',
-    cssFilter: 'brightness(1.08) contrast(1.16) saturate(1.25) hue-rotate(-10deg)'
+    id: 'cyber-vhs',
+    name: 'VHS Camcorder',
+    badge: 'VHS',
+    isPro: false,
+    chromeStyle: 'vhs',
+    accent: '#ef4444',
+    cssFilter: 'contrast(1.14) saturate(1.22) hue-rotate(-6deg)',
+    effect: 'vhs'
   },
   {
-    id: 'gameboy',
-    name: 'Pocket 8-Bit',
-    titleText: 'GB_CAM.ROM',
-    chrome: 'pixel',
-    cssFilter: 'grayscale(1) contrast(1.5)'
+    id: 'warm-kodak',
+    name: 'Kodak Gold',
+    badge: 'FILM',
+    isPro: false,
+    chromeStyle: 'film',
+    accent: '#d97706',
+    cssFilter: 'sepia(0.18) saturate(1.24) contrast(1.06) brightness(1.05)',
+    effect: 'vignette'
   },
   {
-    id: 'thermal',
-    name: 'Thermal IR',
-    titleText: 'THERMAL_SCAN.SYS',
-    chrome: 'terminal',
-    cssFilter: 'grayscale(1) contrast(1.35)'
+    id: 'soft-pastel',
+    name: 'Soft Pastel',
+    badge: 'AIRY',
+    isPro: false,
+    chromeStyle: 'dreamy',
+    accent: '#60a5fa',
+    cssFilter: 'brightness(1.1) contrast(0.94) saturate(1.14)',
+    effect: 'pastel'
+  },
+
+  // ==================== 12 FILTER PRO ====================
+  {
+    id: 'digicam-2006',
+    name: 'Digicam 2006',
+    badge: 'CCD',
+    isPro: true,
+    chromeStyle: 'digicam',
+    accent: '#94a3b8',
+    cssFilter: 'contrast(1.18) saturate(1.18) brightness(1.07)',
+    effect: 'digicam'
   },
   {
-    id: 'cyber_crt',
-    name: 'Cyber CRT',
-    titleText: 'CRT_LINK://NODE_01',
-    chrome: 'crt',
-    cssFilter: 'contrast(1.22) saturate(1.45) hue-rotate(-25deg)'
+    id: 'coquette-blush',
+    name: 'Coquette Blush',
+    badge: 'BOW',
+    isPro: true,
+    chromeStyle: 'coquette',
+    accent: '#f472b6',
+    cssFilter: 'brightness(1.08) saturate(1.16) contrast(0.98) hue-rotate(-8deg)',
+    effect: 'coquette'
   },
   {
-    id: 'kodak_98',
-    name: 'Kodak Film 98',
-    titleText: 'ROLL_35MM_EXP24',
-    chrome: 'film',
-    cssFilter: 'sepia(0.36) contrast(1.12) brightness(1.04) saturate(1.18)'
+    id: 'disposable-cam',
+    name: 'Disposable 35mm',
+    badge: '35MM',
+    isPro: true,
+    chromeStyle: 'film',
+    accent: '#eab308',
+    cssFilter: 'contrast(1.15) saturate(1.12) sepia(0.14) hue-rotate(6deg)',
+    effect: 'disposable'
   },
   {
-    id: 'manga_bw',
-    name: 'Halftone Manga',
-    titleText: 'INK_PANEL.TIF',
-    chrome: 'manga',
-    cssFilter: 'grayscale(1) contrast(1.75) brightness(1.05)'
+    id: 'y2k-chrome',
+    name: 'Y2K Chrome',
+    badge: 'Y2K',
+    isPro: true,
+    chromeStyle: 'y2k',
+    accent: '#38bdf8',
+    cssFilter: 'contrast(1.22) saturate(1.26) hue-rotate(12deg) brightness(1.04)',
+    effect: 'y2k'
   },
   {
-    id: 'vaporwave',
-    name: 'Vapor Sunset',
-    titleText: 'MacOS_9.pict',
-    chrome: 'macos',
-    cssFilter: 'contrast(1.1) saturate(1.55) hue-rotate(285deg)'
+    id: 'crt-neon',
+    name: 'CRT Neon',
+    badge: 'CRT',
+    isPro: true,
+    chromeStyle: 'arcade',
+    accent: '#a855f7',
+    cssFilter: 'contrast(1.26) saturate(1.45) hue-rotate(-14deg)',
+    effect: 'crt'
   },
   {
-    id: 'xray_invert',
-    name: 'X-Ray Negative',
-    titleText: 'LAB_NEG_09.RAW',
-    chrome: 'terminal',
-    cssFilter: 'invert(0.95) contrast(1.25) hue-rotate(180deg)'
+    id: 'dreamy-soft',
+    name: 'Dreamy Angel',
+    badge: 'GLOW',
+    isPro: true,
+    chromeStyle: 'dreamy',
+    accent: '#f9a8d4',
+    cssFilter: 'brightness(1.12) contrast(0.92) saturate(1.12)',
+    effect: 'dreamy'
   },
   {
-    id: 'dream_bloom',
-    name: 'Dreamy Y2K',
-    titleText: 'kawaii_cam.html',
-    chrome: 'pinkos',
-    cssFilter: 'brightness(1.12) contrast(0.95) saturate(1.32) sepia(0.14)'
+    id: 'matcha-film',
+    name: 'Matcha Kyoto',
+    badge: 'SAGE',
+    isPro: true,
+    chromeStyle: 'matcha',
+    accent: '#65a30d',
+    cssFilter: 'sepia(0.16) hue-rotate(34deg) saturate(0.95) contrast(1.05) brightness(1.04)',
+    effect: 'warm-grain'
+  },
+  {
+    id: 'thermal-cam',
+    name: 'Thermal Heat',
+    badge: 'HEAT',
+    isPro: true,
+    chromeStyle: 'vhs',
+    accent: '#f97316',
+    cssFilter: 'contrast(1.2)',
+    effect: 'thermal'
+  },
+  {
+    id: 'sunset-vapor',
+    name: 'Vaporwave',
+    badge: 'VAPOR',
+    isPro: true,
+    chromeStyle: 'arcade',
+    accent: '#ec4899',
+    cssFilter: 'contrast(1.16) saturate(1.38) hue-rotate(-24deg)',
+    effect: 'vapor'
+  },
+  {
+    id: 'midnight-blue',
+    name: 'Midnight Tokyo',
+    badge: 'BLUE',
+    isPro: true,
+    chromeStyle: 'digicam',
+    accent: '#2563eb',
+    cssFilter: 'contrast(1.16) saturate(1.14) hue-rotate(18deg) brightness(0.96)',
+    effect: 'midnight'
+  },
+  {
+    id: 'pixel-gameboy',
+    name: 'Pixel Pocket',
+    badge: '8BIT',
+    isPro: true,
+    chromeStyle: 'arcade',
+    accent: '#84cc16',
+    cssFilter: 'contrast(1.25)',
+    effect: 'pixel-gb'
+  },
+  {
+    id: 'cherry-soda',
+    name: 'Cherry Soda',
+    badge: 'POP',
+    isPro: true,
+    chromeStyle: 'coquette',
+    accent: '#e11d48',
+    cssFilter: 'contrast(1.14) saturate(1.36) hue-rotate(-10deg) brightness(1.03)',
+    effect: 'cherry'
   }
 ];
-
-const fxCanvas = document.createElement('canvas');
-const fxCtx = fxCanvas.getContext('2d', { willReadFrequently: true });
 
 export function getFilterById(id) {
   return FILTERS.find((f) => f.id === id) || FILTERS[0];
 }
 
-export function drawCover(ctx, source, x, y, w, h) {
-  const srcW = source.videoWidth || source.width;
-  const srcH = source.videoHeight || source.height;
-  if (!srcW || !srcH) return;
+export function drawCover(ctx, source, dx, dy, dw, dh) {
+  if (!source) return;
+  const sw = source.videoWidth || source.naturalWidth || source.width || 0;
+  const sh = source.videoHeight || source.naturalHeight || source.height || 0;
+  if (!sw || !sh || dw <= 0 || dh <= 0) return;
 
-  const srcRatio = srcW / srcH;
-  const dstRatio = w / h;
+  const srcRatio = sw / sh;
+  const dstRatio = dw / dh;
   let sx = 0;
   let sy = 0;
-  let sw = srcW;
-  let sh = srcH;
+  let sWidth = sw;
+  let sHeight = sh;
 
   if (srcRatio > dstRatio) {
-    sw = srcH * dstRatio;
-    sx = (srcW - sw) / 2;
+    sWidth = sh * dstRatio;
+    sx = (sw - sWidth) / 2;
   } else {
-    sh = srcW / dstRatio;
-    sy = (srcH - sh) / 2;
+    sHeight = sw / dstRatio;
+    sy = (sh - sHeight) / 2;
   }
-  ctx.drawImage(source, sx, sy, sw, sh, x, y, w, h);
+
+  ctx.drawImage(source, sx, sy, sWidth, sHeight, dx, dy, dw, dh);
 }
 
-export function renderFilteredViewport(ctx, source, x, y, w, h, filter, timeSec) {
+let fxScratchCanvas = null;
+function getScratchCanvas(w, h) {
+  if (!fxScratchCanvas) fxScratchCanvas = document.createElement('canvas');
+  if (fxScratchCanvas.width !== w || fxScratchCanvas.height !== h) {
+    fxScratchCanvas.width = w;
+    fxScratchCanvas.height = h;
+  }
+  return fxScratchCanvas;
+}
+
+function drawTinySparkle(ctx, x, y, r, color = 'rgba(255,255,255,0.88)') {
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.fillStyle = color;
+  ctx.beginPath();
+  for (let i = 0; i < 8; i += 1) {
+    const rad = i % 2 === 0 ? r : r * 0.24;
+    const a = (i * Math.PI) / 4;
+    const px = Math.cos(a) * rad;
+    const py = Math.sin(a) * rad;
+    if (i === 0) ctx.moveTo(px, py);
+    else ctx.lineTo(px, py);
+  }
+  ctx.closePath();
+  ctx.fill();
+  ctx.restore();
+}
+
+function renderPixelOrThermal(ctx, source, x, y, w, h, mode) {
+  const smallW = mode === 'pixel-gb' ? 76 : 112;
+  const smallH = Math.max(48, Math.round((smallW * h) / Math.max(1, w)));
+  const scratch = getScratchCanvas(smallW, smallH);
+  const sCtx = scratch.getContext('2d', { willReadFrequently: true });
+
+  drawCover(sCtx, source, 0, 0, smallW, smallH);
+  const img = sCtx.getImageData(0, 0, smallW, smallH);
+  const d = img.data;
+
+  if (mode === 'pixel-gb') {
+    const palette = [
+      [15, 56, 15],
+      [48, 98, 48],
+      [139, 172, 15],
+      [155, 188, 15]
+    ];
+    for (let i = 0; i < d.length; i += 4) {
+      const lum = 0.299 * d[i] + 0.587 * d[i + 1] + 0.114 * d[i + 2];
+      const idx = lum < 64 ? 0 : lum < 128 ? 1 : lum < 192 ? 2 : 3;
+      const col = palette[idx];
+      d[i] = col[0];
+      d[i + 1] = col[1];
+      d[i + 2] = col[2];
+    }
+  } else {
+    // Thermal heat map palette
+    for (let i = 0; i < d.length; i += 4) {
+      const t = (0.299 * d[i] + 0.587 * d[i + 1] + 0.114 * d[i + 2]) / 255;
+      let r = 0;
+      let g = 0;
+      let b = 0;
+      if (t < 0.25) {
+        r = 20 + t * 240;
+        g = 12;
+        b = 95 + t * 420;
+      } else if (t < 0.55) {
+        const u = (t - 0.25) / 0.3;
+        r = 80 + u * 165;
+        g = 12 + u * 55;
+        b = 200 - u * 160;
+      } else if (t < 0.82) {
+        const u = (t - 0.55) / 0.27;
+        r = 245;
+        g = 67 + u * 165;
+        b = 40 - u * 25;
+      } else {
+        const u = (t - 0.82) / 0.18;
+        r = 255;
+        g = 232 + u * 23;
+        b = 15 + u * 225;
+      }
+      d[i] = r;
+      d[i + 1] = g;
+      d[i + 2] = b;
+    }
+  }
+
+  sCtx.putImageData(img, 0, 0);
+  ctx.imageSmoothingEnabled = mode !== 'pixel-gb';
+  ctx.drawImage(scratch, 0, 0, smallW, smallH, x, y, w, h);
+  ctx.imageSmoothingEnabled = true;
+}
+
+export function renderFilteredViewport(ctx, source, x, y, w, h, filter, timeSec = 0) {
+  if (!source || w <= 0 || h <= 0) return;
+  const f = filter || FILTERS[0];
+
   ctx.save();
   ctx.beginPath();
   ctx.rect(x, y, w, h);
   ctx.clip();
 
-  if (filter.id === 'gameboy' || filter.id === 'thermal') {
-    const lowW = filter.id === 'gameboy' ? 96 : 128;
-    const lowH = Math.max(54, Math.round((lowW * h) / w));
-    if (fxCanvas.width !== lowW || fxCanvas.height !== lowH) {
-      fxCanvas.width = lowW;
-      fxCanvas.height = lowH;
-    }
-
-    fxCtx.filter = 'none';
-    drawCover(fxCtx, source, 0, 0, lowW, lowH);
-    const imgData = fxCtx.getImageData(0, 0, lowW, lowH);
-    const d = imgData.data;
-
-    if (filter.id === 'gameboy') {
-      const pal = [
-        [15, 56, 15],
-        [48, 98, 48],
-        [139, 172, 15],
-        [155, 188, 15]
-      ];
-      for (let i = 0; i < d.length; i += 4) {
-        const lum = 0.299 * d[i] + 0.587 * d[i + 1] + 0.114 * d[i + 2];
-        const idx = lum < 64 ? 0 : lum < 128 ? 1 : lum < 192 ? 2 : 3;
-        d[i] = pal[idx][0];
-        d[i + 1] = pal[idx][1];
-        d[i + 2] = pal[idx][2];
-      }
-    } else {
-      for (let i = 0; i < d.length; i += 4) {
-        const t = (0.299 * d[i] + 0.587 * d[i + 1] + 0.114 * d[i + 2]) / 255;
-        let r = 0;
-        let g = 0;
-        let b = 0;
-        if (t < 0.33) {
-          const k = t / 0.33;
-          r = 20 + k * 90;
-          g = 10;
-          b = 90 + k * 140;
-        } else if (t < 0.66) {
-          const k = (t - 0.33) / 0.33;
-          r = 110 + k * 145;
-          g = 10 + k * 110;
-          b = 230 - k * 210;
-        } else {
-          const k = (t - 0.66) / 0.34;
-          r = 255;
-          g = 120 + k * 135;
-          b = 20 + k * 210;
-        }
-        d[i] = r;
-        d[i + 1] = g;
-        d[i + 2] = b;
-      }
-    }
-
-    fxCtx.putImageData(imgData, 0, 0);
-    ctx.imageSmoothingEnabled = filter.id !== 'gameboy';
-    ctx.drawImage(fxCanvas, x, y, w, h);
-    ctx.imageSmoothingEnabled = true;
+  if (f.effect === 'thermal' || f.effect === 'pixel-gb') {
+    renderPixelOrThermal(ctx, source, x, y, w, h, f.effect);
   } else {
-    ctx.filter = filter.cssFilter || 'none';
+    ctx.filter = f.cssFilter || 'none';
     drawCover(ctx, source, x, y, w, h);
     ctx.filter = 'none';
   }
 
-  if (filter.id === 'camcorder' || filter.id === 'cyber_crt') {
-    ctx.fillStyle = 'rgba(0, 0, 0, 0.16)';
+  // Overlay efek khusus per filter
+  if (f.effect === 'vhs' || f.effect === 'crt') {
+    ctx.fillStyle = f.effect === 'crt' ? 'rgba(168, 85, 247, 0.14)' : 'rgba(0, 12, 30, 0.1)';
+    ctx.fillRect(x, y, w, h);
+    ctx.fillStyle = 'rgba(0, 0, 0, 0.18)';
     for (let sy = y; sy < y + h; sy += 4) {
       ctx.fillRect(x, sy, w, 1.5);
     }
-  }
-
-  if (filter.id === 'camcorder') {
-    const blink = Math.floor(timeSec * 2) % 2 === 0;
-    ctx.font = 'bold 13px "Space Mono", monospace';
-    ctx.fillStyle = blink ? '#ff3b3b' : 'rgba(255,59,59,0.25)';
-    ctx.fillText('● REC', x + 10, y + 20);
-    ctx.fillStyle = '#ffffff';
-    const ts = new Date().toLocaleTimeString('id-ID', { hour12: false });
-    ctx.fillText(`SP ${ts}`, x + 10, y + h - 10);
-  }
-
-  if (filter.id === 'y2k_digicam' || filter.id === 'kodak_98') {
-    const now = new Date();
-    const yr = String(now.getFullYear()).slice(-2);
-    const mo = String(now.getMonth() + 1).padStart(2, '0');
-    const dy = String(now.getDate()).padStart(2, '0');
-    const stamp = `'${yr} ${mo} ${dy}`;
-    ctx.font = 'bold 14px "VT323", monospace';
-    ctx.fillStyle = filter.id === 'kodak_98' ? '#ff9933' : '#7ef9ff';
-    ctx.fillText(stamp, x + w - 68, y + h - 10);
-  }
-
-  if (filter.id === 'manga_bw') {
-    ctx.fillStyle = 'rgba(0, 0, 0, 0.18)';
-    for (let gx = x + 4; gx < x + w; gx += 8) {
-      for (let gy = y + 4; gy < y + h; gy += 8) {
-        ctx.fillRect(gx, gy, 2, 2);
-      }
+    if (f.effect === 'vhs') {
+      ctx.fillStyle = 'rgba(255, 255, 255, 0.82)';
+      ctx.font = `bold ${Math.max(10, Math.round(h * 0.055))}px "Space Mono", monospace`;
+      ctx.fillText('PLAY ▶', x + 10, y + 20);
+      ctx.fillText('SP 00:14:28', x + 10, y + h - 10);
     }
-  }
-
-  if (filter.id === 'dream_bloom') {
-    const grad = ctx.createRadialGradient(
-      x + w / 2, y + h / 2, w * 0.15,
-      x + w / 2, y + h / 2, w * 0.72
+  } else if (f.effect === 'digicam') {
+    // Sedikit flash glow di tengah + stempel tanggal oranye khas digicam 2006
+    const flash = ctx.createRadialGradient(
+      x + w * 0.5,
+      y + h * 0.35,
+      w * 0.05,
+      x + w * 0.5,
+      y + h * 0.45,
+      w * 0.65
     );
-    grad.addColorStop(0, 'rgba(255, 210, 235, 0.08)');
-    grad.addColorStop(1, 'rgba(255, 130, 195, 0.28)');
+    flash.addColorStop(0, 'rgba(255, 252, 240, 0.18)');
+    flash.addColorStop(1, 'rgba(0, 0, 0, 0.22)');
+    ctx.fillStyle = flash;
+    ctx.fillRect(x, y, w, h);
+
+    ctx.fillStyle = '#ff7b00';
+    ctx.shadowColor = 'rgba(255, 80, 0, 0.85)';
+    ctx.shadowBlur = 4;
+    ctx.font = `bold ${Math.max(10, Math.round(h * 0.06))}px "Space Mono", monospace`;
+    ctx.textAlign = 'right';
+    ctx.fillText("'06 12 06", x + w - 10, y + h - 10);
+    ctx.textAlign = 'left';
+    ctx.shadowBlur = 0;
+  } else if (f.effect === 'coquette') {
+    const blush = ctx.createRadialGradient(
+      x + w * 0.5,
+      y + h * 0.5,
+      w * 0.12,
+      x + w * 0.5,
+      y + h * 0.5,
+      w * 0.7
+    );
+    blush.addColorStop(0, 'rgba(255, 235, 244, 0.12)');
+    blush.addColorStop(1, 'rgba(244, 114, 182, 0.22)');
+    ctx.fillStyle = blush;
+    ctx.fillRect(x, y, w, h);
+    drawTinySparkle(ctx, x + w - 18, y + 18, 7, 'rgba(255,255,255,0.92)');
+    drawTinySparkle(ctx, x + 20, y + h - 18, 5, 'rgba(255,228,242,0.9)');
+  } else if (f.effect === 'dreamy' || f.effect === 'pastel') {
+    ctx.fillStyle =
+      f.effect === 'dreamy' ? 'rgba(255, 224, 240, 0.16)' : 'rgba(219, 234, 254, 0.14)';
+    ctx.fillRect(x, y, w, h);
+    if (f.effect === 'dreamy') {
+      const pulse = 0.75 + Math.sin(timeSec * 3) * 0.25;
+      drawTinySparkle(ctx, x + w * 0.18, y + h * 0.22, 6 * pulse);
+      drawTinySparkle(ctx, x + w * 0.84, y + h * 0.76, 7 * pulse);
+    }
+  } else if (f.effect === 'y2k') {
+    const grad = ctx.createLinearGradient(x, y, x + w, y + h);
+    grad.addColorStop(0, 'rgba(56, 189, 248, 0.16)');
+    grad.addColorStop(0.5, 'rgba(255, 255, 255, 0.04)');
+    grad.addColorStop(1, 'rgba(192, 132, 252, 0.2)');
     ctx.fillStyle = grad;
+    ctx.fillRect(x, y, w, h);
+    drawTinySparkle(ctx, x + w - 20, y + 20, 8, '#e0f2fe');
+  } else if (f.effect === 'vapor') {
+    const grad = ctx.createLinearGradient(x, y, x, y + h);
+    grad.addColorStop(0, 'rgba(139, 92, 246, 0.22)');
+    grad.addColorStop(1, 'rgba(236, 72, 153, 0.24)');
+    ctx.fillStyle = grad;
+    ctx.fillRect(x, y, w, h);
+  } else if (f.effect === 'midnight') {
+    const grad = ctx.createLinearGradient(x, y, x + w, y + h);
+    grad.addColorStop(0, 'rgba(15, 23, 42, 0.22)');
+    grad.addColorStop(1, 'rgba(37, 99, 235, 0.22)');
+    ctx.fillStyle = grad;
+    ctx.fillRect(x, y, w, h);
+  } else if (f.effect === 'cherry') {
+    const grad = ctx.createLinearGradient(x, y, x + w, y + h);
+    grad.addColorStop(0, 'rgba(225, 29, 72, 0.14)');
+    grad.addColorStop(1, 'rgba(251, 113, 133, 0.18)');
+    ctx.fillStyle = grad;
+    ctx.fillRect(x, y, w, h);
+    drawTinySparkle(ctx, x + 22, y + 22, 7, '#ffe4e6');
+  } else if (f.effect === 'disposable' || f.effect === 'vignette' || f.effect === 'warm-grain' || f.effect === 'grain') {
+    if (f.effect === 'disposable') {
+      ctx.fillStyle = 'rgba(34, 197, 94, 0.08)';
+      ctx.fillRect(x, y, w, h);
+    }
+    const vig = ctx.createRadialGradient(
+      x + w / 2,
+      y + h / 2,
+      Math.min(w, h) * 0.34,
+      x + w / 2,
+      y + h / 2,
+      Math.max(w, h) * 0.72
+    );
+    vig.addColorStop(0, 'rgba(0,0,0,0)');
+    vig.addColorStop(1, 'rgba(0,0,0,0.34)');
+    ctx.fillStyle = vig;
     ctx.fillRect(x, y, w, h);
   }
 
   ctx.restore();
 }
 
-export function drawRetroFrameChrome(ctx, w, h, filter, options = {}) {
-  const { isActive = false, isShooting = false, lockProgress = 0, indexLabel = '' } = options;
-  const x = -w / 2;
-  const y = -h / 2;
-  const titleH = 26;
-  const pad = 6;
+export function drawRetroFrameChrome(ctx, w, h, filter, opts = {}) {
+  const { isActive = false, isShooting = false, lockProgress = 0, indexLabel = '#1' } = opts;
+  const f = filter || FILTERS[0];
+  const style = f.chromeStyle || 'xp';
+
+  const left = -w / 2;
+  const top = -h / 2;
+  const ix = left + 6;
+  const iy = top + 30;
+  const iw = Math.max(20, w - 12);
+  const ih = Math.max(20, h - 36);
 
   ctx.save();
-  ctx.shadowColor = 'rgba(0, 0, 0, 0.45)';
-  ctx.shadowBlur = 16;
-  ctx.shadowOffsetY = 6;
+  ctx.shadowColor = isShooting
+    ? 'rgba(167, 244, 50, 0.65)'
+    : isActive
+      ? 'rgba(36, 120, 248, 0.45)'
+      : 'rgba(0, 0, 0, 0.42)';
+  ctx.shadowBlur = isShooting ? 22 : 14;
+  ctx.shadowOffsetY = 5;
 
-  const bodyColors = {
-    win98: '#c8c8c8',
-    paint: '#d6e8c8',
-    camcorder: '#1b1d22',
-    digicam: '#d7dde6',
-    pixel: '#8bac0f',
-    terminal: '#0c1117',
-    crt: '#181426',
-    film: '#161412',
-    manga: '#ffffff',
-    macos: '#dcdcdc',
-    pinkos: '#ffd6eb'
-  };
-  ctx.fillStyle = bodyColors[filter.chrome] || '#c8c8c8';
-  ctx.fillRect(x, y, w, h);
-  ctx.restore();
+  // Warna bodi & titlebar menyesuaikan gaya bingkai filter
+  let bodyFill = '#ece9d8';
+  let borderStroke = '#003c9d';
+  let barStart = '#0058e6';
+  let barEnd = '#2f83ff';
+  let titleColor = '#ffffff';
 
-  ctx.lineWidth = isShooting ? 4 : 2;
-  if (isShooting) {
-    ctx.strokeStyle = '#a7f432';
-  } else if (isActive) {
-    ctx.strokeStyle = '#ffffff';
-  } else {
-    ctx.strokeStyle = '#262b33';
+  if (style === 'coquette') {
+    bodyFill = '#fff5f8';
+    borderStroke = '#f472b6';
+    barStart = '#f472b6';
+    barEnd = '#fbcfe8';
+    titleColor = '#831843';
+  } else if (style === 'digicam') {
+    bodyFill = '#d4d8df';
+    borderStroke = '#334155';
+    barStart = '#334155';
+    barEnd = '#64748b';
+  } else if (style === 'y2k') {
+    bodyFill = '#e2e8f0';
+    borderStroke = '#0284c7';
+    barStart = '#0ea5e9';
+    barEnd = '#c084fc';
+  } else if (style === 'vhs') {
+    bodyFill = '#1e293b';
+    borderStroke = '#ef4444';
+    barStart = '#111827';
+    barEnd = '#991b1b';
+  } else if (style === 'film') {
+    bodyFill = '#1c1917';
+    borderStroke = '#d97706';
+    barStart = '#292524';
+    barEnd = '#78350f';
+  } else if (style === 'arcade') {
+    bodyFill = '#0f172a';
+    borderStroke = '#a855f7';
+    barStart = '#6d28d9';
+    barEnd = '#db2777';
+  } else if (style === 'dreamy') {
+    bodyFill = '#fdf4ff';
+    borderStroke = '#c084fc';
+    barStart = '#a78bfa';
+    barEnd = '#f9a8d4';
+  } else if (style === 'matcha') {
+    bodyFill = '#f7fee7';
+    borderStroke = '#4d7c0f';
+    barStart = '#4d7c0f';
+    barEnd = '#84cc16';
+  } else if (style === 'classic') {
+    bodyFill = '#d4d0c8';
+    borderStroke = '#334155';
+    barStart = '#0a246a';
+    barEnd = '#4a77c5';
   }
-  ctx.strokeRect(x, y, w, h);
 
-  const barColors = {
-    win98: ['#0a246a', '#3a6ea5'],
-    paint: ['#206a29', '#54b435'],
-    camcorder: ['#111318', '#252932'],
-    digicam: ['#2b3b52', '#526b8f'],
-    pixel: ['#0f380f', '#306230'],
-    terminal: ['#052e16', '#15803d'],
-    crt: ['#581c87', '#db2777'],
-    film: ['#241c15', '#423326'],
-    manga: ['#111111', '#111111'],
-    macos: ['#a8a8a8', '#e8e8e8'],
-    pinkos: ['#db2777', '#f472b6']
-  };
-  const [c1, c2] = barColors[filter.chrome] || ['#0a246a', '#3a6ea5'];
-  const barGrad = ctx.createLinearGradient(x, y, x + w, y);
-  barGrad.addColorStop(0, c1);
-  barGrad.addColorStop(1, c2);
+  ctx.fillStyle = bodyFill;
+  ctx.fillRect(left, top, w, h);
+  ctx.shadowBlur = 0;
+  ctx.shadowOffsetY = 0;
+
+  // Title bar
+  const barGrad = ctx.createLinearGradient(left, top, left + w, top);
+  barGrad.addColorStop(0, barStart);
+  barGrad.addColorStop(1, barEnd);
   ctx.fillStyle = barGrad;
-  ctx.fillRect(x + 2, y + 2, w - 4, titleH - 2);
+  ctx.fillRect(left + 3, top + 3, w - 6, 24);
 
-  ctx.fillStyle = filter.chrome === 'macos' ? '#111111' : '#ffffff';
-  ctx.font = 'bold 12px "Space Mono", monospace';
-  ctx.textBaseline = 'middle';
-  const label = indexLabel ? `${indexLabel} • ${filter.titleText}` : filter.titleText;
-  ctx.fillText(label.slice(0, 28), x + 9, y + titleH / 2 + 1);
+  // Outer border
+  ctx.strokeStyle = isShooting ? '#a7f432' : isActive ? '#38bdf8' : borderStroke;
+  ctx.lineWidth = isShooting || isActive ? 3 : 2;
+  ctx.strokeRect(left, top, w, h);
 
-  const btnSize = 14;
-  const btnY = y + 6;
-  ['_', '□', '×'].forEach((sym, i) => {
-    const bx = x + w - 8 - (3 - i) * (btnSize + 3);
-    ctx.fillStyle = '#d4d4d4';
-    ctx.fillRect(bx, btnY, btnSize, btnSize);
-    ctx.strokeStyle = '#333333';
-    ctx.lineWidth = 1;
-    ctx.strokeRect(bx, btnY, btnSize, btnSize);
-    ctx.fillStyle = '#111111';
-    ctx.font = 'bold 10px monospace';
-    ctx.textAlign = 'center';
-    ctx.fillText(sym, bx + btnSize / 2, btnY + btnSize / 2 + 1);
-  });
+  // Label judul bingkai
+  ctx.fillStyle = titleColor;
+  ctx.font = 'bold 11px "Space Mono", monospace';
   ctx.textAlign = 'left';
+  ctx.textBaseline = 'middle';
+  const label = `${indexLabel} ${f.name.toUpperCase()}${f.isPro ? ' ★' : ''}`;
+  ctx.fillText(label.slice(0, Math.max(8, Math.floor((w - 52) / 7))), left + 10, top + 15);
 
-  if (lockProgress > 0.01) {
-    ctx.save();
-    ctx.strokeStyle = '#7cff3a';
-    ctx.lineWidth = 5;
-    const perim = (w + h) * 2;
-    ctx.setLineDash([perim * lockProgress, perim]);
-    ctx.strokeRect(x - 2, y - 2, w + 4, h + 4);
-    ctx.restore();
+  // Tombol kontrol mini di kanan titlebar
+  const btnX = left + w - 21;
+  ctx.fillStyle = style === 'coquette' ? '#ec4899' : '#d4321c';
+  ctx.fillRect(btnX, top + 7, 15, 15);
+  ctx.strokeStyle = 'rgba(255,255,255,0.8)';
+  ctx.lineWidth = 1;
+  ctx.strokeRect(btnX, top + 7, 15, 15);
+  ctx.fillStyle = '#ffffff';
+  ctx.font = 'bold 10px sans-serif';
+  ctx.textAlign = 'center';
+  ctx.fillText(style === 'coquette' ? '♡' : '×', btnX + 7.5, top + 15);
+
+  // Progress bar penguncian gestur di bawah titlebar
+  if (isActive && lockProgress > 0.02) {
+    ctx.fillStyle = '#a7f432';
+    ctx.fillRect(left + 3, top + 27, (w - 6) * Math.min(1, lockProgress), 3);
   }
 
-  return {
-    ix: x + pad,
-    iy: y + titleH + 4,
-    iw: w - pad * 2,
-    ih: h - titleH - pad - 4
-  };
+  ctx.restore();
+  return { ix, iy, iw, ih };
 }
