@@ -209,13 +209,33 @@ export function renderStage(ctx, state) {
     ctx.save();
     const keyTips = [4, 8, 12, 16, 20];
     mappedHands.forEach((hand) => {
+      // Garis penghubung halus antara ujung ibu jari (#4) & telunjuk (#8)
+      const thumb = hand[4];
+      const index = hand[8];
+      ctx.strokeStyle = activeFrame ? 'rgba(167, 244, 50, 0.7)' : 'rgba(255, 255, 255, 0.35)';
+      ctx.lineWidth = 1.5;
+      ctx.setLineDash([4, 4]);
+      ctx.beginPath();
+      ctx.moveTo(thumb.x * W, thumb.y * H);
+      ctx.lineTo(index.x * W, index.y * H);
+      ctx.stroke();
+      ctx.setLineDash([]);
+
       keyTips.forEach((tipIdx) => {
         const pt = hand[tipIdx];
         const px = pt.x * W;
         const py = pt.y * H;
-        ctx.strokeStyle = 'rgba(255, 255, 255, 0.85)';
-        ctx.lineWidth = 1.5;
-        ctx.strokeRect(px - 6, py - 6, 12, 12);
+        const isCornerFinger = tipIdx === 4 || tipIdx === 8;
+
+        ctx.strokeStyle = isCornerFinger ? '#a7f432' : 'rgba(255, 255, 255, 0.5)';
+        ctx.lineWidth = isCornerFinger ? 2.2 : 1.2;
+        const r = isCornerFinger ? 8 : 5;
+        ctx.strokeRect(px - r, py - r, r * 2, r * 2);
+
+        if (isCornerFinger) {
+          ctx.fillStyle = '#a7f432';
+          ctx.fillRect(px - 2, py - 2, 4, 4);
+        }
       });
     });
     ctx.restore();

@@ -296,9 +296,14 @@ function captureSnapshot(liveSourceCanvas) {
     const frame = state.frames[state.shootingFrameIdx];
     const filter = getFilterById(frame.filterId);
 
+    // Ikuti rasio area dalam bingkai (portrait / kotak / lebar) agar foto tidak gepeng
+    const innerW = Math.max(80, frame.width - 12);
+    const innerH = Math.max(80, frame.height - 36);
+    const upScale = Math.min(2, Math.max(1, 360 / Math.min(innerW, innerH)));
+
     const snap = document.createElement('canvas');
-    snap.width = Math.max(240, Math.round(frame.width));
-    snap.height = Math.max(180, Math.round(frame.height));
+    snap.width = Math.round(innerW * upScale);
+    snap.height = Math.round(innerH * upScale);
     const sCtx = snap.getContext('2d');
     renderFilteredViewport(
       sCtx,
@@ -694,14 +699,14 @@ stageCanvas.addEventListener('pointermove', (ev) => {
 
   state.activeFrame.x = (state.dragStart.x + pt.x) / 2;
   state.activeFrame.y = (state.dragStart.y + pt.y) / 2;
-  state.activeFrame.width = Math.max(190, Math.min(760, Math.abs(dx)));
-  state.activeFrame.height = Math.max(145, Math.min(520, Math.abs(dy)));
+  state.activeFrame.width = Math.max(170, Math.min(STAGE_W - 24, Math.abs(dx)));
+  state.activeFrame.height = Math.max(145, Math.min(STAGE_H - 24, Math.abs(dy)));
 });
 
 window.addEventListener('pointerup', () => {
   if (!state.isMouseDragging) return;
   state.isMouseDragging = false;
-  if (state.activeFrame && state.activeFrame.width < 195) {
+  if (state.activeFrame && state.activeFrame.width < 175 && state.activeFrame.height < 150) {
     state.activeFrame.width = 320;
     state.activeFrame.height = 220;
   }
@@ -713,7 +718,7 @@ stageCanvas.addEventListener(
     if (!state.activeFrame) return;
     ev.preventDefault();
     const delta = ev.deltaY > 0 ? 0.06 : -0.06;
-    state.activeFrame.angle = Math.max(-0.55, Math.min(0.55, state.activeFrame.angle + delta));
+    state.activeFrame.angle = Math.max(-1.05, Math.min(1.05, state.activeFrame.angle + delta));
   },
   { passive: false }
 );
