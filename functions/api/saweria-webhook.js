@@ -4,8 +4,21 @@ const PRO_DURATION_MS = 24 * 60 * 60 * 1000; // 24 jam
 function jsonResponse(data, status = 200) {
   return new Response(JSON.stringify(data), {
     status,
-    headers: { 'Content-Type': 'application/json' }
+    headers: {
+      'Content-Type': 'application/json',
+      'Cache-Control': 'no-store'
+    }
   });
+}
+
+function timingSafeEqual(a, b) {
+  if (typeof a !== 'string' || typeof b !== 'string') return false;
+  if (a.length !== b.length) return false;
+  let diff = 0;
+  for (let i = 0; i < a.length; i += 1) {
+    diff |= a.charCodeAt(i) ^ b.charCodeAt(i);
+  }
+  return diff === 0;
 }
 
 function base64UrlEncode(input) {
@@ -92,72 +105,82 @@ async function getGoogleAccessToken(clientEmail, rawPrivateKey) {
   return tokenData.access_token;
 }
 
+// Tolak akses GET langsung dari browser agar endpoint tidak mudah dipantau
 export async function onRequestGet() {
-  return jsonResponse({ ok: true, service: 'Kandra Studio Saweria Webhook Active' });
+  return jsonResponse({ ok: false, error: 'Method Not Allowed' }, 405);
 }
 
 export async function onRequestPost(context) {
   const { request, env } = context;
 
   try {
+    // Fail-closed: kedua secret wajib ada di Cloudflare Environment
+    if (!env.SAWERIA_WEBHOOK_SECRET || !env.SAWERIA_STREAM_KEY) {
+      return jsonResponse({ ok: false, error: 'Server security configuration incomplete' }, 500);
+    }
+
     const rawBody = await request.text();
     let payload;
     try {
       payload = JSON.parse(rawBody);
     } catch {
-      return jsonResponse({ ok: false, error: 'Payload bukan JSON valid' }, 400);
+      return jsonResponse({ ok: false, error: 'Invalid JSON payload' }, 400);
     }
 
-    // Verifikasi keamanan via URL ?secret=... ATAU header Saweria-Callback-Signature
+    // LAPIS 1: Verifikasi URL ?secret=...
     const url = new URL(request.url);
     const urlSecret = url.searchParams.get('secret') || '';
-    const sigHeader = (request.headers.get('Saweria-Callback-Signature') || '').toLowerCase();
-
-    let authorized = false;
-    if (env.SAWERIA_WEBHOOK_SECRET && urlSecret === env.SAWERIA_WEBHOOK_SECRET) {
-      authorized = true;
-    }
-    if (!authorized && env.SAWERIA_STREAM_KEY && sigHeader) {
-      const expectedRaw = await hmacSha256Hex(env.SAWERIA_STREAM_KEY, rawBody);
-      const fieldsStr = `${payload.version || ''}${payload.id || ''}${payload.amount_raw || ''}${payload.donator_name || ''}${payload.donator_email || ''}`;
-      const expectedFields = await hmacSha256Hex(env.SAWERIA_STREAM_KEY, fieldsStr);
-      if (sigHeader === expectedRaw || sigHeader === expectedFields) {
-        authorized = true;
-      }
-    }
-    if (!env.SAWERIA_WEBHOOK_SECRET && !env.SAWERIA_STREAM_KEY) {
-      authorized = true;
+    if (!timingSafeEqual(urlSecret, env.SAWERIA_WEBHOOK_SECRET)) {
+      return jsonResponse({ ok: false, error: 'Unauthorized' }, 401);
     }
 
-    if (!authorized) {
-      return jsonResponse({ ok: false, error: 'Unauthorized webhook signature' }, 401);
+    // LAPIS 2: WAJIB verifikasi tanda tangan HMAC-SHA256 asli dari Saweria
+    const sigHeader = (request.headers.get('Saweria-Callback-Signature') || '')
+      .trim()
+      .toLowerCase();
+
+    if (!sigHeader) {
+      return jsonResponse({ ok: false, error: 'Missing Saweria signature' }, 401);
     }
 
+    const expectedRaw = await hmacSha256Hex(env.SAWERIA_STREAM_KEY, rawBody);
+    const fieldsStr = `${payload.version || ''}${payload.id || ''}${payload.amount_raw ?? ''}${payload.donator_name || ''}${payload.donator_email || ''}`;
+    const expectedFields = await hmacSha256Hex(env.SAWERIA_STREAM_KEY, fieldsStr);
+
+    const isSignatureValid =
+      timingSafeEqual(sigHeader, expectedRaw) || timingSafeEqual(sigHeader, expectedFields);
+
+    if (!isSignatureValid) {
+      return jsonResponse({ ok: false, error: 'Invalid Saweria signature' }, 401);
+    }
+
+    // Validasi payload transaksi Saweria
+    const txId = String(payload.id || '').trim();
     const amount = Number(payload.amount_raw ?? payload.amount ?? 0);
     const message = String(payload.message || '');
     const codeMatch = message.match(/\b(KDR-[A-Z0-9]{6})\b/i);
 
-    // Biarkan tes webhook Saweria tetap lolos 200 OK meski belum berisi kode KDR
+    // Loloskan notifikasi tes Saweria (200 OK) tanpa mengaktifkan kode apa pun
     if (!codeMatch) {
       return jsonResponse({
         ok: true,
         ignored: true,
-        reason: 'Tidak ditemukan kode KDR-XXXXXX pada pesan donasi.'
+        reason: 'No KDR code found in message'
       });
     }
 
-    if (amount < MIN_AMOUNT_IDR) {
+    if (!txId || !Number.isFinite(amount) || amount < MIN_AMOUNT_IDR) {
       return jsonResponse({
         ok: true,
         ignored: true,
-        reason: `Nominal Rp${amount} di bawah minimal Rp${MIN_AMOUNT_IDR}.`
+        reason: `Minimum amount Rp${MIN_AMOUNT_IDR} required`
       });
     }
 
     const code = codeMatch[1].toUpperCase();
     const projectId = env.FIREBASE_PROJECT_ID || env.VITE_FIREBASE_PROJECT_ID;
     if (!projectId || !env.FIREBASE_CLIENT_EMAIL || !env.FIREBASE_PRIVATE_KEY) {
-      return jsonResponse({ ok: false, error: 'Env Firebase Service Account belum lengkap.' }, 500);
+      return jsonResponse({ ok: false, error: 'Firebase service account not configured' }, 500);
     }
 
     const accessToken = await getGoogleAccessToken(
@@ -181,7 +204,7 @@ export async function onRequestPost(context) {
           code: { stringValue: code },
           amount: { integerValue: String(Math.round(amount)) },
           donatorName: { stringValue: String(payload.donator_name || 'Supporter').slice(0, 60) },
-          transactionId: { stringValue: String(payload.id || '') },
+          transactionId: { stringValue: txId.slice(0, 80) },
           createdAtMs: { integerValue: String(nowMs) },
           expiresAtMs: { integerValue: String(expiresAtMs) },
           expiresAt: { timestampValue: new Date(expiresAtMs).toISOString() }
@@ -190,11 +213,11 @@ export async function onRequestPost(context) {
     });
 
     if (!firestoreRes.ok) {
-      throw new Error(`Gagal menulis Firestore: ${await firestoreRes.text()}`);
+      throw new Error(`Firestore write failed: ${await firestoreRes.text()}`);
     }
 
     return jsonResponse({ ok: true, activated: code, expiresAtMs });
   } catch (err) {
-    return jsonResponse({ ok: false, error: err.message || 'Server error' }, 500);
+    return jsonResponse({ ok: false, error: err.message || 'Internal Server Error' }, 500);
   }
 }
