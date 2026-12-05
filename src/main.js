@@ -598,12 +598,31 @@ function syncHud() {
   });
 }
 
-// Mouse / Touch interactions on Photobooth Canvas
+// Mouse / Touch interactions on Photobooth Canvas (presisi untuk rasio contain di HP & Desktop)
 function getCanvasCoords(ev) {
   const rect = stageCanvas.getBoundingClientRect();
+  const stageRatio = STAGE_W / STAGE_H;
+  const rectRatio = rect.width / rect.height;
+
+  let drawW = rect.width;
+  let drawH = rect.height;
+  let offsetX = 0;
+  let offsetY = 0;
+
+  if (rectRatio > stageRatio) {
+    drawW = rect.height * stageRatio;
+    offsetX = (rect.width - drawW) / 2;
+  } else {
+    drawH = rect.width / stageRatio;
+    offsetY = (rect.height - drawH) / 2;
+  }
+
+  const x = ((ev.clientX - rect.left - offsetX) * STAGE_W) / drawW;
+  const y = ((ev.clientY - rect.top - offsetY) * STAGE_H) / drawH;
+
   return {
-    x: ((ev.clientX - rect.left) * STAGE_W) / rect.width,
-    y: ((ev.clientY - rect.top) * STAGE_H) / rect.height
+    x: Math.max(0, Math.min(STAGE_W, x)),
+    y: Math.max(0, Math.min(STAGE_H, y))
   };
 }
 
@@ -676,7 +695,7 @@ function loop(now) {
   // Render visualizer musik XP jika sedang memutar
   musicPlayer.renderVisualizer();
 
-  // Render photobooth hanya saat jendela Kandra Studio terbuka agar laptop tetap ringan
+  // Render photobooth hanya saat jendela Kandra Studio terbuka agar perangkat tetap ringan
   if (ui.isBoothVisible() && camera.isReady) {
     fpsFrames += 1;
     if (now - fpsLastCheck >= 600) {
@@ -810,6 +829,11 @@ async function boot() {
   musicPlayer.setMuted(config.isMuted);
   ui.syncConfig(config);
   ui.syncPlayerUI(musicPlayer.getState());
+
+  // Di layar HP, tutup Kandra Player saat awal masuk agar tidak menutupi Tentang_Kandra.txt
+  if (window.innerWidth <= 960) {
+    ui.closeWindow('player');
+  }
 
   gesture.init({
     gestureConfidence: config.gestureConfidence,

@@ -32,6 +32,7 @@ body {
   background: #000000;
   color: var(--ink-dark);
   user-select: none;
+  -webkit-tap-highlight-color: transparent;
 }
 
 .svg-sprite {
@@ -232,12 +233,14 @@ body {
   font-size: 11px;
   color: #8f9bb0;
   min-height: 16px;
+  text-align: center;
 }
 
 .xp-boot-footer {
   display: flex;
   align-items: center;
   justify-content: space-between;
+  gap: 12px;
   padding: 20px 32px;
   font-size: 12px;
   color: #b7c0cf;
@@ -249,6 +252,7 @@ body {
   font-weight: 800;
   font-style: italic;
   color: #ffffff;
+  white-space: nowrap;
 }
 
 .xp-welcome-stage {
@@ -331,6 +335,7 @@ body {
   position: relative;
   width: 100vw;
   height: 100vh;
+  height: 100dvh;
   overflow: hidden;
   background: linear-gradient(180deg, #2468c8 0%, #5ca3ea 42%, #a8d4f8 62%, #6ab63e 63%);
 }
@@ -458,13 +463,16 @@ body {
   align-items: center;
   justify-content: space-between;
   gap: 8px;
-  flex-wrap: wrap;
+  flex-wrap: nowrap;
+  min-height: 33px;
 }
 
 .titlebar-left {
   display: flex;
   align-items: center;
   gap: 7px;
+  min-width: 0;
+  flex: 1;
 }
 
 .titlebar-text {
@@ -472,13 +480,16 @@ body {
   font-size: 12.5px;
   font-weight: 700;
   text-shadow: 0 1px 2px rgba(0, 0, 0, 0.55);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .titlebar-controls {
   display: flex;
   align-items: center;
   gap: 4px;
-  flex-wrap: wrap;
+  flex-shrink: 0;
 }
 
 .xp-ctrl-btn {
@@ -492,6 +503,7 @@ body {
   align-items: center;
   justify-content: center;
   cursor: pointer;
+  flex-shrink: 0;
 }
 
 .xp-ctrl-btn:hover {
@@ -510,7 +522,7 @@ body {
   top: 28px;
   left: 126px;
   width: min(670px, calc(100vw - 146px));
-  max-height: calc(100vh - 86px);
+  max-height: calc(100dvh - 86px);
   z-index: 20;
 }
 
@@ -594,6 +606,7 @@ body {
 .xp-cta-primary {
   display: inline-flex;
   align-items: center;
+  justify-content: center;
   gap: 7px;
   padding: 9px 16px;
   border-radius: 4px;
@@ -611,7 +624,7 @@ body {
   filter: brightness(1.08);
 }
 
-/* Window: Kandra Player (Docked Right) */
+/* Window: Kandra Player (Docked Right on Desktop) */
 .win-player {
   position: absolute;
   top: 28px;
@@ -695,7 +708,7 @@ body {
   top: 24px;
   left: 118px;
   width: min(920px, calc(100vw - 140px));
-  height: min(600px, calc(100vh - 84px));
+  height: min(600px, calc(100dvh - 84px));
   z-index: 30;
 }
 
@@ -712,15 +725,20 @@ body {
 .address-label {
   color: #555;
   font-weight: 700;
+  flex-shrink: 0;
 }
 
 .address-box {
   flex: 1;
+  min-width: 0;
   background: #ffffff;
   border: 1px solid #7f9db9;
   padding: 3px 8px;
   font-family: var(--font-mono);
   font-size: 11px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .address-count {
@@ -728,6 +746,8 @@ body {
   font-size: 11px;
   color: #0a246a;
   font-weight: 700;
+  flex-shrink: 0;
+  white-space: nowrap;
 }
 
 .explorer-split {
@@ -813,6 +833,7 @@ body {
   color: #0a246a;
   padding: 2px 6px;
   border-radius: 2px;
+  white-space: nowrap;
 }
 
 .comment-text {
@@ -846,6 +867,10 @@ body {
   z-index: 40;
 }
 
+.main-booth-window .xp-titlebar {
+  flex-wrap: wrap;
+}
+
 .status-pill {
   font-family: var(--font-mono);
   font-size: 10px;
@@ -853,6 +878,8 @@ body {
   background: rgba(0, 0, 0, 0.35);
   border: 1px solid rgba(255, 255, 255, 0.35);
   color: var(--accent-lime);
+  white-space: nowrap;
+  flex-shrink: 0;
 }
 
 .status-pill-ldr {
@@ -881,6 +908,7 @@ body {
   border-bottom: 2px solid var(--win-shadow);
   padding: 5px 9px;
   cursor: pointer;
+  white-space: nowrap;
 }
 
 .win-btn:hover:not(:disabled) { background: #e3dfd7; }
@@ -907,6 +935,7 @@ body {
 .stage-wrapper {
   position: relative;
   flex: 1;
+  min-height: 0;
   margin: 5px;
   background: #0b0e13;
   border: 2px inset #777;
@@ -922,6 +951,7 @@ body {
   object-fit: contain;
   cursor: crosshair;
   display: block;
+  touch-action: none;
 }
 
 .stage-hud-bottom {
@@ -998,6 +1028,7 @@ body {
   font-style: italic;
   text-shadow: 0 1px 2px rgba(0, 0, 0, 0.55);
   cursor: pointer;
+  flex-shrink: 0;
   box-shadow: inset 0 1px 2px rgba(255, 255, 255, 0.5), 2px 0 6px rgba(0, 0, 0, 0.3);
 }
 
@@ -1010,11 +1041,17 @@ body {
 
 .xp-taskbar-tasks {
   flex: 1;
+  min-width: 0;
   display: flex;
   align-items: center;
   gap: 4px;
   padding: 4px 8px;
   overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.xp-taskbar-tasks::-webkit-scrollbar {
+  display: none;
 }
 
 .xp-task-btn {
@@ -1031,6 +1068,7 @@ body {
   font-weight: 600;
   cursor: pointer;
   white-space: nowrap;
+  flex-shrink: 0;
 }
 
 .xp-task-btn.active {
@@ -1046,6 +1084,7 @@ body {
   background: linear-gradient(180deg, #1290e8 0%, #0f7ad1 55%, #0c65b8 100%);
   border-left: 1px solid #094f94;
   color: #ffffff;
+  flex-shrink: 0;
 }
 
 .tray-icon-btn {
@@ -1266,7 +1305,7 @@ body {
   z-index: 120;
 }
 
-.modal-window { width: 100%; max-height: 92vh; }
+.modal-window { width: 100%; max-height: 92dvh; }
 .modal-result { max-width: 1040px; }
 .modal-setup { max-width: 680px; }
 .modal-ldr { max-width: 740px; }
@@ -1467,13 +1506,275 @@ body {
   #printImage { max-width: 100%; max-height: 100%; object-fit: contain; }
 }
 
+/* =========================================================
+   MOBILE & TABLET RESPONSIVE FIXES (<= 960px)
+   ========================================================= */
 @media (max-width: 960px) {
-  .win-about { left: 10px; right: 10px; width: auto; top: 10px; }
-  .win-player { display: none; }
-  .win-comments { left: 10px; right: 10px; width: auto; }
-  .explorer-split { grid-template-columns: 1fr; }
-  .about-grid, .result-body, .form-grid, .ldr-grid { grid-template-columns: 1fr; }
-  .checkbox-group { grid-column: span 1; flex-direction: column; }
-  .xp-desktop-icons { flex-direction: row; flex-wrap: wrap; }
-  #statusCenter { display: none; }
+  /* Boot screen footer rapi di layar sempit */
+  .xp-boot-footer {
+    flex-direction: column;
+    align-items: center;
+    text-align: center;
+    gap: 6px;
+    padding: 14px 16px;
+    font-size: 11px;
+  }
+
+  .xp-footer-logo {
+    font-size: 15px;
+  }
+
+  /* Desktop icons tersusun rapi dalam grid 3 kolom */
+  .xp-desktop-icons {
+    top: 14px;
+    left: 12px;
+    right: 12px;
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 10px 6px;
+    justify-items: center;
+  }
+
+  .xp-shortcut {
+    width: 100%;
+    max-width: 102px;
+  }
+
+  /* Tentang Kandra full-width rapi di atas taskbar */
+  .win-about {
+    top: 8px;
+    left: 8px;
+    right: 8px;
+    width: auto;
+    max-height: calc(100dvh - 54px);
+  }
+
+  .about-body {
+    padding: 12px;
+    gap: 11px;
+  }
+
+  .about-hero {
+    padding: 13px;
+  }
+
+  .about-hero h1 {
+    font-size: 20px;
+  }
+
+  .about-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .about-cta-row {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .about-cta-row > button {
+    width: 100%;
+  }
+
+  /* Kandra Player tetap bisa dibuka & tampil di tengah layar HP */
+  .win-player {
+    top: 50%;
+    left: 50%;
+    right: auto;
+    transform: translate(-50%, -50%);
+    width: min(336px, calc(100vw - 20px));
+    z-index: 48;
+  }
+
+  /* Folder Komentar Pengunjung: 1 scroll mulus (form + komentar tidak terjepit) */
+  .win-comments {
+    top: 8px;
+    left: 8px;
+    right: 8px;
+    bottom: 44px;
+    width: auto;
+    height: auto;
+  }
+
+  .explorer-addressbar {
+    padding: 5px 8px;
+    gap: 6px;
+  }
+
+  .address-label {
+    display: none;
+  }
+
+  .explorer-split {
+    display: flex;
+    flex-direction: column;
+    overflow-y: auto;
+    -webkit-overflow-scrolling: touch;
+  }
+
+  .explorer-sidebar {
+    overflow: visible;
+    flex-shrink: 0;
+    padding: 10px;
+  }
+
+  .explorer-main {
+    overflow: visible;
+    flex: 1 0 auto;
+    padding: 12px;
+  }
+
+  .win-comments .os-statusbar span:last-child {
+    display: none;
+  }
+
+  .win-comments .os-statusbar span:first-child {
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  /* Photobooth Kandra Studio.exe: toolbar 1 baris bisa di-swipe + HUD di bawah kamera */
+  .main-booth-window {
+    top: 4px;
+    left: 4px;
+    right: 4px;
+    bottom: 40px;
+  }
+
+  .main-booth-window .xp-titlebar {
+    padding: 5px 6px;
+    gap: 6px;
+  }
+
+  .main-booth-window .titlebar-controls {
+    width: 100%;
+    overflow-x: auto;
+    flex-wrap: nowrap;
+    padding-bottom: 2px;
+    scrollbar-width: none;
+  }
+
+  .main-booth-window .titlebar-controls::-webkit-scrollbar {
+    display: none;
+  }
+
+  .main-booth-window .titlebar-controls .win-btn {
+    padding: 4px 8px;
+    font-size: 10px;
+    flex-shrink: 0;
+  }
+
+  .stage-wrapper {
+    flex-direction: column;
+    justify-content: space-between;
+    margin: 4px;
+  }
+
+  #stageCanvas {
+    flex: 1;
+    min-height: 0;
+  }
+
+  .stage-hud-bottom {
+    position: static;
+    width: 100%;
+    padding: 8px 6px;
+    background: #10151e;
+    border-top: 1px solid #2b3545;
+    gap: 6px;
+    pointer-events: auto;
+  }
+
+  .hud-guide-text {
+    width: 100%;
+    padding: 5px 8px;
+    font-size: 10.5px;
+  }
+
+  .hud-quick-actions {
+    width: 100%;
+    gap: 5px;
+  }
+
+  .hud-quick-actions .win-btn {
+    padding: 6px 8px;
+    font-size: 10px;
+    flex: 1 1 auto;
+  }
+
+  #statusCenter {
+    display: none;
+  }
+
+  /* Taskbar lebih ringkas agar tidak terpotong di layar HP */
+  .xp-start-btn {
+    padding: 0 12px 0 9px;
+    font-size: 14px;
+  }
+
+  .xp-taskbar-tasks {
+    padding: 4px 5px;
+  }
+
+  .xp-task-btn {
+    padding: 0 8px;
+    font-size: 10.5px;
+    max-width: 132px;
+    overflow: hidden;
+  }
+
+  .xp-task-btn span {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .xp-systray {
+    padding: 0 7px;
+    gap: 3px;
+  }
+
+  .tray-clock {
+    font-size: 10.5px;
+    margin-left: 2px;
+  }
+
+  .xp-volume-popup {
+    right: 12px;
+  }
+
+  /* Modals rapi di layar HP */
+  .modal-backdrop {
+    padding: 8px;
+  }
+
+  .modal-body {
+    padding: 12px;
+  }
+
+  .result-body,
+  .form-grid,
+  .ldr-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .checkbox-group {
+    grid-column: span 1;
+    flex-direction: column;
+  }
+
+  .saweria-card,
+  .qr-card {
+    flex-direction: column;
+    text-align: center;
+  }
+
+  .start-menu-body {
+    grid-template-columns: 1fr;
+  }
+
+  .start-col-right {
+    border-left: none;
+    border-top: 1px solid #95bdee;
+  }
 }
