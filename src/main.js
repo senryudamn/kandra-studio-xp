@@ -206,9 +206,8 @@ function getMyActiveTileRect() {
     return isStrip ? baseRect : null;
   }
 
-  if (ldr.role === 'host') {
-    const total = Math.min(ldr.getParticipantCount(), getMaxLdrParticipants());
-    if (total <= 1) return isStrip ? baseRect : null;
+  if (ldr.role === 'host' || ldr.role === 'solo-test') {
+    const total = Math.max(2, Math.min(ldr.getParticipantCount(), getMaxLdrParticipants()));
     const effLayout = !pro.isProActive() && isProLdrLayout(ldr.layout) ? 'split-h' : ldr.layout;
     const sub = getParticipantTileRect(0, total, effLayout, baseRect.w, baseRect.h);
     return { x: baseRect.x + sub.x, y: baseRect.y + sub.y, w: sub.w, h: sub.h };
@@ -1213,6 +1212,8 @@ const ldr = new LDRManager(remoteVideo, {
   onRoomCreated: (code) => {
     const inviteUrl = `${window.location.origin}${window.location.pathname}?room=${encodeURIComponent(code)}`;
     ui.showLdrHostRoom(code, inviteUrl);
+    ui.setModeButtons(state.inputMode, camera.isDemoMode, true);
+    syncHud();
   },
   onConnected: (code) => {
     audio.playConnected();
@@ -1928,7 +1929,8 @@ function loop(now) {
       brightnessBoost: config.brightnessBoost,
       ldrActive: ldr.isActive,
       ldrRole: ldr.role,
-      ldrLayout: effectiveLdrLayout
+      ldrLayout: effectiveLdrLayout,
+      ldrRoomCode: ldr.roomCode
     });
 
     const guestMode = isLdrGuest();

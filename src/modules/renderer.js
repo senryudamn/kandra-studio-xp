@@ -132,6 +132,45 @@ function drawSourceInRect(ctx, source, x, y, w, h, mirror, brightnessBoost = 1) 
   ctx.restore();
 }
 
+function drawSlotNameTag(ctx, x, y, h, label) {
+  ctx.save();
+  ctx.font = 'bold 12px "Space Mono", monospace';
+  const tw = ctx.measureText(label).width + 18;
+  ctx.fillStyle = 'rgba(15, 23, 42, 0.76)';
+  ctx.beginPath();
+  ctx.roundRect(x + 12, y + h - 34, tw, 24, 6);
+  ctx.fill();
+  ctx.fillStyle = '#ffffff';
+  ctx.fillText(label, x + 21, y + h - 18);
+  ctx.restore();
+}
+
+function drawWaitingPartnerSlot(ctx, x, y, w, h, title, subtitle = '') {
+  ctx.save();
+  ctx.fillStyle = '#111827';
+  ctx.fillRect(x, y, w, h);
+  ctx.strokeStyle = 'rgba(94, 234, 212, 0.34)';
+  ctx.lineWidth = 2;
+  ctx.setLineDash([8, 6]);
+  ctx.strokeRect(x + 14, y + 14, w - 28, h - 28);
+  ctx.setLineDash([]);
+
+  ctx.fillStyle = '#e2e8f0';
+  ctx.font = 'bold 16px "Space Mono", monospace';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillText(title, x + w / 2, y + h / 2 - (subtitle ? 12 : 0));
+
+  if (subtitle) {
+    ctx.fillStyle = '#5eead4';
+    ctx.font = 'bold 13px "Space Mono", monospace';
+    ctx.fillText(subtitle, x + w / 2, y + h / 2 + 16);
+  }
+  ctx.textAlign = 'left';
+  ctx.textBaseline = 'alphabetic';
+  ctx.restore();
+}
+
 export function createComposedSourceCanvas({
   localSource,
   remoteSources = [],
@@ -142,7 +181,8 @@ export function createComposedSourceCanvas({
   brightnessBoost = 1,
   ldrActive = false,
   ldrRole = null,
-  ldrLayout = 'split-h'
+  ldrLayout = 'split-h',
+  ldrRoomCode = ''
 }) {
   if (
     !persistentComposedCanvas ||
@@ -162,22 +202,29 @@ export function createComposedSourceCanvas({
   const remotes =
     remoteSources.length > 0 ? remoteSources : remoteSource ? [remoteSource] : [];
 
-  if (ldrActive && ldrRole === 'guest' && remotes[0]) {
-    drawSourceInRect(ctx, remotes[0], 0, 0, width, height, false, 1);
+  // Guest menampilkan penuh feed studio (sudah terbelah berdua + bingkai + timer) yang dikirim Host
+  if (ldrActive && ldrRole === 'guest') {
+    if (remotes[0]) {
+      drawSourceInRect(ctx, remotes[0], 0, 0, width, height, false, 1);
+    } else {
+      drawWaitingPartnerSlot(ctx, 0, 0, width, height, 'Menghubungkan layar studio Host...');
+    }
     return c;
   }
 
-  if (!ldrActive || remotes.length === 0) {
+  // Mode Solo normal (tidak sedang dalam Room LDR)
+  if (!ldrActive) {
     drawSourceInRect(ctx, localSource, 0, 0, width, height, mirrorLocal, brightnessBoost);
     return c;
   }
 
   const allSources = [
-    { src: localSource, mirror: mirrorLocal, boost: brightnessBoost },
-    ...remotes.slice(0, 5).map((src) => ({
+    { src: localSource, mirror: mirrorLocal, boost: brightnessBoost, label: 'Kamu' },
+    ...remotes.slice(0, 5).map((src, idx) => ({
       src,
       mirror: !(src instanceof HTMLCanvasElement),
-      boost: 1
+      boost: 1,
+      label: `Teman ${idx + 1}`
     }))
   ];
 
@@ -185,39 +232,81 @@ export function createComposedSourceCanvas({
   const forceGrid3x2 = ldrLayout === 'grid-3x2';
   const useGrid = allSources.length >= 3 || forceGrid2x2 || forceGrid3x2;
 
-  let badgeText = 'LDR DUO • CONNECTED';
+  let badgeText =
+    allSources.length >= 2
+      ? `LDR DUO (${allSources.length}/2) • LIVE`
+      : `LDR ROOM ${ldrRoomCode || ''} • MENUNGGU PASANGAN`;
 
-  if (!useGrid && allSources.length === 2) {
-    const [p1, p2] = allSources;
+  if (!useGrid) {
+    // Selalu tampil terbelah 2 slot (Kiri: Kamu, Kanan: Pasangan / Menunggu pasangan bergabung...)
+    const p1 = allSources[0];
+    const p2 = allSources[1] || null;
     const r0 = getParticipantTileRect(0, 2, ldrLayout, width, height);
     const r1 = getParticipantTileRect(1, 2, ldrLayout, width, height);
 
     if (ldrLayout === 'split-v') {
       drawSourceInRect(ctx, p1.src, r0.x, r0.y, r0.w, r0.h, p1.mirror, p1.boost);
-      drawSourceInRect(ctx, p2.src, r1.x, r1.y, r1.w, r1.h, p2.mirror, p2.boost);
-      ctx.fillStyle = '#0f172a';
-      ctx.fillRect(0, r0.h - 3, width, 6);
+      drawSlotNameTag(ctx, r0.x, r0.y, r0.h, p1.label);
+
+      if (p2) {
+        drawSourceInRect(ctx, p2.src, r1.x, r1.y, r1.w, r1.h, p2.mirror, p2.boost);
+        drawSlotNameTag(ctx, r1.x, r1.y, r1.h, p2.label);
+      } else {
+        drawWaitingPartnerSlot(
+          ctx,
+          r1.x,
+          r1.y,
+          r1.w,
+          r1.h,
+          'Menunggu pasangan bergabung...',
+          ldrRoomCode ? `Kode Room: ${ldrRoomCode}` : ''
+        );
+      }
+      ctx.fillStyle = '#090d14';
+      ctx.fillRect(0, r0.h - 4, width, 8);
     } else if (ldrLayout === 'pip') {
       drawSourceInRect(ctx, p1.src, r0.x, r0.y, r0.w, r0.h, p1.mirror, p1.boost);
+      drawSlotNameTag(ctx, r0.x, r0.y, r0.h, p1.label);
+
       ctx.fillStyle = '#c8c8c8';
       ctx.fillRect(r1.x - 6, r1.y - 24, r1.w + 12, r1.h + 30);
       ctx.fillStyle = '#0f766e';
       ctx.fillRect(r1.x - 4, r1.y - 22, r1.w + 8, 20);
       ctx.fillStyle = '#ffffff';
       ctx.font = 'bold 11px "Space Mono", monospace';
-      ctx.fillText('PARTNER_CAM.LIVE', r1.x + 2, r1.y - 8);
-      drawSourceInRect(ctx, p2.src, r1.x, r1.y, r1.w, r1.h, p2.mirror, p2.boost);
+      ctx.fillText(p2 ? 'TEMAN_1.LIVE' : 'MENUNGGU_TEMAN...', r1.x + 2, r1.y - 8);
+
+      if (p2) {
+        drawSourceInRect(ctx, p2.src, r1.x, r1.y, r1.w, r1.h, p2.mirror, p2.boost);
+      } else {
+        drawWaitingPartnerSlot(ctx, r1.x, r1.y, r1.w, r1.h, 'Menunggu pasangan...', ldrRoomCode);
+      }
     } else {
+      // Split Kiri - Kanan berdampingan
       drawSourceInRect(ctx, p1.src, r0.x, r0.y, r0.w, r0.h, p1.mirror, p1.boost);
-      drawSourceInRect(ctx, p2.src, r1.x, r1.y, r1.w, r1.h, p2.mirror, p2.boost);
-      ctx.fillStyle = '#0f172a';
-      ctx.fillRect(r0.w - 3, 0, 6, height);
+      drawSlotNameTag(ctx, r0.x, r0.y, r0.h, p1.label);
+
+      if (p2) {
+        drawSourceInRect(ctx, p2.src, r1.x, r1.y, r1.w, r1.h, p2.mirror, p2.boost);
+        drawSlotNameTag(ctx, r1.x, r1.y, r1.h, p2.label);
+      } else {
+        drawWaitingPartnerSlot(
+          ctx,
+          r1.x,
+          r1.y,
+          r1.w,
+          r1.h,
+          'Menunggu pasangan bergabung...',
+          ldrRoomCode ? `Kode Room: ${ldrRoomCode}` : ''
+        );
+      }
+      ctx.fillStyle = '#090d14';
+      ctx.fillRect(r0.w - 4, 0, 8, height);
     }
   } else {
     const cols = forceGrid3x2 || allSources.length > 4 ? 3 : 2;
     const rows = 2;
     const totalSlots = cols * rows;
-
     badgeText = `LDR GRID ${cols}×${rows} (${allSources.length}/${totalSlots}) • LIVE`;
 
     for (let i = 0; i < totalSlots; i += 1) {
@@ -225,19 +314,17 @@ export function createComposedSourceCanvas({
       if (i < allSources.length) {
         const item = allSources[i];
         drawSourceInRect(ctx, item.src, r.x, r.y, r.w, r.h, item.mirror, item.boost);
+        drawSlotNameTag(ctx, r.x, r.y, r.h, item.label);
       } else {
-        ctx.fillStyle = '#111827';
-        ctx.fillRect(r.x, r.y, r.w, r.h);
-        ctx.strokeStyle = 'rgba(94, 234, 212, 0.28)';
-        ctx.lineWidth = 2;
-        ctx.strokeRect(r.x + 12, r.y + 12, r.w - 24, r.h - 24);
-        ctx.fillStyle = 'rgba(203, 213, 225, 0.62)';
-        ctx.font = 'bold 14px "Space Mono", monospace';
-        ctx.textAlign = 'center';
-        ctx.textBaseline = 'middle';
-        ctx.fillText(`SLOT #${i + 1} • MENUNGGU TEMAN`, r.x + r.w / 2, r.y + r.h / 2);
-        ctx.textAlign = 'left';
-        ctx.textBaseline = 'alphabetic';
+        drawWaitingPartnerSlot(
+          ctx,
+          r.x,
+          r.y,
+          r.w,
+          r.h,
+          `SLOT #${i + 1} • MENUNGGU TEMAN`,
+          ldrRoomCode ? `Kode: ${ldrRoomCode}` : ''
+        );
       }
     }
   }
@@ -1059,7 +1146,6 @@ function buildPhotoStripCanvas(stripData, layout, footerTitle, footerSub, waterm
   } else if (layout === 'strip-newspaper' && !customBgSelected) {
     ctx.fillStyle = '#efe5cf';
     ctx.fillRect(0, 0, out.width, out.height);
-    // Serat kertas koran halus
     ctx.fillStyle = 'rgba(120, 90, 50, 0.06)';
     for (let i = 0; i < 400; i += 1) {
       ctx.fillRect((i * 193) % out.width, (i * 271) % out.height, 4, 2);
@@ -1070,7 +1156,6 @@ function buildPhotoStripCanvas(stripData, layout, footerTitle, footerSub, waterm
   } else if (layout === 'strip-scrapbook' && !customBgSelected) {
     ctx.fillStyle = '#fef6e4';
     ctx.fillRect(0, 0, out.width, out.height);
-    // Kertas kotak-kotak buku catatan
     ctx.strokeStyle = 'rgba(180, 130, 70, 0.16)';
     ctx.lineWidth = 1.5;
     for (let x = 0; x < out.width; x += 36) {
@@ -1159,7 +1244,6 @@ function buildPhotoStripCanvas(stripData, layout, footerTitle, footerSub, waterm
     ctx.fillText(`VOL. 98  •  EDISI KHUSUS ${cols}×${rows}  •  YOGYAKARTA`, out.width / 2, 119);
     ctx.textAlign = 'left';
   } else if (layout === 'strip-boarding') {
-    // Header maskapai biru + potongan tiket setengah lingkaran kiri & kanan
     ctx.fillStyle = '#0284c7';
     ctx.fillRect(24, 22, out.width - 48, 86);
     ctx.strokeStyle = '#0c4a6e';
@@ -1173,7 +1257,6 @@ function buildPhotoStripCanvas(stripData, layout, footerTitle, footerSub, waterm
     ctx.font = 'bold 16px "Space Mono", monospace';
     ctx.fillText(`BOARDING PASS  |  CLASS: VIP ${cols}×${rows}  |  GATE: LDR-06`, 52, 92);
 
-    // Garis sobek tiket sebelum footer
     const tearY = out.height - footerH + 14;
     ctx.strokeStyle = '#94a3b8';
     ctx.lineWidth = 3;
@@ -1184,14 +1267,12 @@ function buildPhotoStripCanvas(stripData, layout, footerTitle, footerSub, waterm
     ctx.stroke();
     ctx.setLineDash([]);
 
-    // Notch setengah lingkaran kiri & kanan
     ctx.fillStyle = '#0f172a';
     ctx.beginPath();
     ctx.arc(24, tearY, 20, -Math.PI / 2, Math.PI / 2);
     ctx.arc(out.width - 24, tearY, 20, Math.PI / 2, (Math.PI * 3) / 2);
     ctx.fill();
   } else if (layout === 'strip-scrapbook') {
-    // Ring spiral buku catatan di tepi kiri
     for (let ry = 56; ry < out.height - 44; ry += 56) {
       ctx.fillStyle = '#78350f';
       ctx.beginPath();
@@ -1209,7 +1290,6 @@ function buildPhotoStripCanvas(stripData, layout, footerTitle, footerSub, waterm
     ctx.fillText(`✎ ${footerTitle} — Scrapbook`, out.width / 2 + 10, 62);
     ctx.textAlign = 'left';
   } else if (layout === 'strip-receipt') {
-    // Tepi gerigi struk kasir di atas & bawah
     ctx.fillStyle = '#1a2e05';
     for (let zx = 0; zx < out.width; zx += 24) {
       ctx.beginPath();
@@ -1233,7 +1313,6 @@ function buildPhotoStripCanvas(stripData, layout, footerTitle, footerSub, waterm
     ctx.fillText('=========================================', out.width / 2, 120);
     ctx.textAlign = 'left';
   } else if (layout === 'strip-vhs-sleeve') {
-    // Garis balap retro VHS 1980s merah-oranye-kuning-teal
     const stripes = ['#ef4444', '#f97316', '#facc15', '#14b8a6'];
     stripes.forEach((sc, i) => {
       ctx.fillStyle = sc;

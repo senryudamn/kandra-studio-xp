@@ -28,32 +28,46 @@ export class CameraManager {
   async startWebcam({ deviceId = '', resolution = '720p' } = {}) {
     this.stop();
     const is1080 = resolution === '1080p';
-    const videoConstraints = {
+    const primaryConstraints = {
       width: { ideal: is1080 ? 1920 : 1280 },
       height: { ideal: is1080 ? 1080 : 720 }
     };
 
     if (deviceId) {
-      videoConstraints.deviceId = { exact: deviceId };
+      primaryConstraints.deviceId = { exact: deviceId };
     } else {
-      videoConstraints.facingMode = 'user';
+      primaryConstraints.facingMode = 'user';
     }
 
-    try {
-      this.stream = await navigator.mediaDevices.getUserMedia({
-        video: videoConstraints,
-        audio: false
-      });
-      this.video.srcObject = this.stream;
-      await this.video.play();
-      this.isDemoMode = false;
-      this.isReady = true;
-      return { ok: true, mode: 'webcam' };
-    } catch (err) {
-      console.warn('Webcam tidak tersedia, beralih ke Demo Cam:', err.message);
-      this.startDemoMode();
-      return { ok: false, mode: 'demo', error: err.message };
+    const attempts = [
+      { video: primaryConstraints, audio: false },
+      { video: { facingMode: 'user' }, audio: false },
+      { video: true, audio: false }
+    ];
+
+    let lastErr = null;
+    for (const constraint of attempts) {
+      try {
+        this.stream = await navigator.mediaDevices.getUserMedia(constraint);
+        this.video.autoplay = true;
+        this.video.playsInline = true;
+        this.video.muted = true;
+        this.video.setAttribute('autoplay', '');
+        this.video.setAttribute('playsinline', '');
+        this.video.setAttribute('muted', '');
+        this.video.srcObject = this.stream;
+        await this.video.play();
+        this.isDemoMode = false;
+        this.isReady = true;
+        return { ok: true, mode: 'webcam' };
+      } catch (err) {
+        lastErr = err;
+      }
     }
+
+    console.warn('Webcam tidak tersedia, beralih ke Demo Cam:', lastErr?.message);
+    this.startDemoMode();
+    return { ok: false, mode: 'demo', error: lastErr?.message || 'Camera error' };
   }
 
   startDemoMode() {
@@ -70,7 +84,7 @@ export class CameraManager {
   }
 
   getActiveStream() {
-    if (!this.isDemoMode && this.stream) {
+    if (!this.isDemoMode && this.stream && this.stream.getVideoTracks().some((t) => t.readyState === 'live')) {
       return this.stream;
     }
     this.renderDemoFrame(performance.now() / 1000);
