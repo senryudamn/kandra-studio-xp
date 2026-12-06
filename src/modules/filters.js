@@ -188,6 +188,93 @@ export function getFilterById(id) {
   return FILTERS.find((f) => f.id === id) || FILTERS[0];
 }
 
+// =========================================================
+// GEOMETRI BINGKAI BEBAS 4 SUDUT (TRAPESIUM / POLIGON)
+// =========================================================
+export function bilerpQuad(corners, u, v) {
+  const [tl, tr, br, bl] = corners;
+  const topX = tl.x + (tr.x - tl.x) * u;
+  const topY = tl.y + (tr.y - tl.y) * u;
+  const botX = bl.x + (br.x - bl.x) * u;
+  const botY = bl.y + (br.y - bl.y) * u;
+  return {
+    x: topX + (botX - topX) * v,
+    y: topY + (botY - topY) * v
+  };
+}
+
+export function traceQuadPath(ctx, pts) {
+  ctx.beginPath();
+  ctx.moveTo(pts[0].x, pts[0].y);
+  ctx.lineTo(pts[1].x, pts[1].y);
+  ctx.lineTo(pts[2].x, pts[2].y);
+  ctx.lineTo(pts[3].x, pts[3].y);
+  ctx.closePath();
+}
+
+export function getFrameCorners(frame) {
+  if (frame && Array.isArray(frame.corners) && frame.corners.length === 4) {
+    return frame.corners;
+  }
+  const hw = (frame?.width || 240) * 0.5;
+  const hh = (frame?.height || 180) * 0.5;
+  const cos = Math.cos(frame?.angle || 0);
+  const sin = Math.sin(frame?.angle || 0);
+  const cx = frame?.x || 0;
+  const cy = frame?.y || 0;
+  return [
+    { x: cx + (-hw * cos - -hh * sin), y: cy + (-hw * sin + -hh * cos) },
+    { x: cx + (hw * cos - -hh * sin), y: cy + (hw * sin + -hh * cos) },
+    { x: cx + (hw * cos - hh * sin), y: cy + (hw * sin + hh * cos) },
+    { x: cx + (-hw * cos - hh * sin), y: cy + (-hw * sin + hh * cos) }
+  ];
+}
+
+export function getQuadBounds(pts) {
+  const xs = pts.map((p) => p.x);
+  const ys = pts.map((p) => p.y);
+  const minX = Math.min(...xs);
+  const maxX = Math.max(...xs);
+  const minY = Math.min(...ys);
+  const maxY = Math.max(...ys);
+  return {
+    x: minX,
+    y: minY,
+    w: Math.max(12, maxX - minX),
+    h: Math.max(12, maxY - minY),
+    cx: (pts[0].x + pts[1].x + pts[2].x + pts[3].x) * 0.25,
+    cy: (pts[0].y + pts[1].y + pts[2].y + pts[3].y) * 0.25
+  };
+}
+
+export function getFrameInnerCorners(corners) {
+  const [tl, tr, br, bl] = corners;
+  const topLen = Math.hypot(tr.x - tl.x, tr.y - tl.y);
+  const botLen = Math.hypot(br.x - bl.x, br.y - bl.y);
+  const leftLen = Math.hypot(bl.x - tl.x, bl.y - tl.y);
+  const rightLen = Math.hypot(br.x - tr.x, br.y - tr.y);
+
+  const avgW = Math.max(80, (topLen + botLen) * 0.5);
+  const avgH = Math.max(80, (leftLen + rightLen) * 0.5);
+
+  const padU = Math.min(0.06, 6 / avgW);
+  const padV = Math.min(0.055, 6 / avgH);
+  const barV = Math.min(0.24, Math.max(padV + 0.08, 30 / avgH));
+
+  return {
+    padU,
+    padV,
+    barV,
+    topLen,
+    innerCorners: [
+      bilerpQuad(corners, padU, barV + padV * 0.45),
+      bilerpQuad(corners, 1 - padU, barV + padV * 0.45),
+      bilerpQuad(corners, 1 - padU, 1 - padV),
+      bilerpQuad(corners, padU, 1 - padV)
+    ]
+  };
+}
+
 export function drawCover(ctx, source, dx, dy, dw, dh) {
   if (!source) return;
   const sw = source.videoWidth || source.naturalWidth || source.width || 0;
@@ -266,7 +353,6 @@ function renderPixelOrThermal(ctx, source, x, y, w, h, mode) {
       d[i + 2] = col[2];
     }
   } else {
-    // Thermal heat map palette
     for (let i = 0; i < d.length; i += 4) {
       const t = (0.299 * d[i] + 0.587 * d[i + 1] + 0.114 * d[i + 2]) / 255;
       let r = 0;
@@ -321,7 +407,6 @@ export function renderFilteredViewport(ctx, source, x, y, w, h, filter, timeSec 
     ctx.filter = 'none';
   }
 
-  // Overlay efek khusus per filter
   if (f.effect === 'vhs' || f.effect === 'crt') {
     ctx.fillStyle = f.effect === 'crt' ? 'rgba(168, 85, 247, 0.14)' : 'rgba(0, 12, 30, 0.1)';
     ctx.fillRect(x, y, w, h);
@@ -336,7 +421,6 @@ export function renderFilteredViewport(ctx, source, x, y, w, h, filter, timeSec 
       ctx.fillText('SP 00:14:28', x + 10, y + h - 10);
     }
   } else if (f.effect === 'digicam') {
-    // Sedikit flash glow di tengah + stempel tanggal oranye khas digicam 2006
     const flash = ctx.createRadialGradient(
       x + w * 0.5,
       y + h * 0.35,
@@ -409,7 +493,12 @@ export function renderFilteredViewport(ctx, source, x, y, w, h, filter, timeSec 
     ctx.fillStyle = grad;
     ctx.fillRect(x, y, w, h);
     drawTinySparkle(ctx, x + 22, y + 22, 7, '#ffe4e6');
-  } else if (f.effect === 'disposable' || f.effect === 'vignette' || f.effect === 'warm-grain' || f.effect === 'grain') {
+  } else if (
+    f.effect === 'disposable' ||
+    f.effect === 'vignette' ||
+    f.effect === 'warm-grain' ||
+    f.effect === 'grain'
+  ) {
     if (f.effect === 'disposable') {
       ctx.fillStyle = 'rgba(34, 197, 94, 0.08)';
       ctx.fillRect(x, y, w, h);
@@ -431,28 +520,7 @@ export function renderFilteredViewport(ctx, source, x, y, w, h, filter, timeSec 
   ctx.restore();
 }
 
-export function drawRetroFrameChrome(ctx, w, h, filter, opts = {}) {
-  const { isActive = false, isShooting = false, lockProgress = 0, indexLabel = '#1' } = opts;
-  const f = filter || FILTERS[0];
-  const style = f.chromeStyle || 'xp';
-
-  const left = -w / 2;
-  const top = -h / 2;
-  const ix = left + 6;
-  const iy = top + 30;
-  const iw = Math.max(20, w - 12);
-  const ih = Math.max(20, h - 36);
-
-  ctx.save();
-  ctx.shadowColor = isShooting
-    ? 'rgba(167, 244, 50, 0.65)'
-    : isActive
-      ? 'rgba(36, 120, 248, 0.45)'
-      : 'rgba(0, 0, 0, 0.42)';
-  ctx.shadowBlur = isShooting ? 22 : 14;
-  ctx.shadowOffsetY = 5;
-
-  // Warna bodi & titlebar menyesuaikan gaya bingkai filter
+function getChromePalette(style) {
   let bodyFill = '#ece9d8';
   let borderStroke = '#003c9d';
   let barStart = '#0058e6';
@@ -507,49 +575,132 @@ export function drawRetroFrameChrome(ctx, w, h, filter, opts = {}) {
     barEnd = '#4a77c5';
   }
 
+  return { bodyFill, borderStroke, barStart, barEnd, titleColor };
+}
+
+export function drawQuadRetroFrameChrome(ctx, corners, filter, opts = {}) {
+  const { isActive = false, isShooting = false, lockProgress = 0, indexLabel = '#1' } = opts;
+  const f = filter || FILTERS[0];
+  const style = f.chromeStyle || 'xp';
+  const { bodyFill, borderStroke, barStart, barEnd, titleColor } = getChromePalette(style);
+  const { padU, padV, barV, topLen, innerCorners } = getFrameInnerCorners(corners);
+
+  ctx.save();
+  ctx.lineJoin = 'round';
+  ctx.shadowColor = isShooting
+    ? 'rgba(167, 244, 50, 0.65)'
+    : isActive
+      ? 'rgba(36, 120, 248, 0.45)'
+      : 'rgba(0, 0, 0, 0.44)';
+  ctx.shadowBlur = isShooting ? 22 : 14;
+  ctx.shadowOffsetY = 5;
+
+  // 1. Bodi poligon luar (trapesium / segi empat bebas)
+  traceQuadPath(ctx, corners);
   ctx.fillStyle = bodyFill;
-  ctx.fillRect(left, top, w, h);
+  ctx.fill();
   ctx.shadowBlur = 0;
   ctx.shadowOffsetY = 0;
 
-  // Title bar
-  const barGrad = ctx.createLinearGradient(left, top, left + w, top);
+  // 2. Title bar mengikuti kemiringan sisi atas bingkai
+  const tbPadU = padU * 0.55;
+  const tbPadV = padV * 0.55;
+  const titleBarQuad = [
+    bilerpQuad(corners, tbPadU, tbPadV),
+    bilerpQuad(corners, 1 - tbPadU, tbPadV),
+    bilerpQuad(corners, 1 - tbPadU, barV),
+    bilerpQuad(corners, tbPadU, barV)
+  ];
+
+  const barGrad = ctx.createLinearGradient(
+    titleBarQuad[0].x,
+    titleBarQuad[0].y,
+    titleBarQuad[1].x,
+    titleBarQuad[1].y
+  );
   barGrad.addColorStop(0, barStart);
   barGrad.addColorStop(1, barEnd);
+
+  traceQuadPath(ctx, titleBarQuad);
   ctx.fillStyle = barGrad;
-  ctx.fillRect(left + 3, top + 3, w - 6, 24);
+  ctx.fill();
 
-  // Outer border
-  ctx.strokeStyle = isShooting ? '#a7f432' : isActive ? '#38bdf8' : borderStroke;
-  ctx.lineWidth = isShooting || isActive ? 3 : 2;
-  ctx.strokeRect(left, top, w, h);
+  // 3. Teks judul & tombol tutup mini yang ikut melentur dan ter-clip rapi di dalam title bar
+  const topAngle = Math.atan2(
+    titleBarQuad[1].y - titleBarQuad[0].y,
+    titleBarQuad[1].x - titleBarQuad[0].x
+  );
 
-  // Label judul bingkai
+  ctx.save();
+  traceQuadPath(ctx, titleBarQuad);
+  ctx.clip();
+
+  const textAnchor = bilerpQuad(corners, tbPadU + 0.025, (tbPadV + barV) * 0.52);
+  ctx.save();
+  ctx.translate(textAnchor.x, textAnchor.y);
+  ctx.rotate(topAngle);
   ctx.fillStyle = titleColor;
   ctx.font = 'bold 11px "Space Mono", monospace';
   ctx.textAlign = 'left';
   ctx.textBaseline = 'middle';
+  const maxChars = Math.max(5, Math.floor((topLen - 42) / 7));
   const label = `${indexLabel} ${f.name.toUpperCase()}${f.isPro ? ' ★' : ''}`;
-  ctx.fillText(label.slice(0, Math.max(8, Math.floor((w - 52) / 7))), left + 10, top + 15);
+  ctx.fillText(label.slice(0, maxChars), 0, 0);
+  ctx.restore();
 
-  // Tombol kontrol mini di kanan titlebar
-  const btnX = left + w - 21;
-  ctx.fillStyle = style === 'coquette' ? '#ec4899' : '#d4321c';
-  ctx.fillRect(btnX, top + 7, 15, 15);
-  ctx.strokeStyle = 'rgba(255,255,255,0.8)';
-  ctx.lineWidth = 1;
-  ctx.strokeRect(btnX, top + 7, 15, 15);
-  ctx.fillStyle = '#ffffff';
-  ctx.font = 'bold 10px sans-serif';
-  ctx.textAlign = 'center';
-  ctx.fillText(style === 'coquette' ? '♡' : '×', btnX + 7.5, top + 15);
+  if (topLen >= 72) {
+    const closeAnchor = bilerpQuad(corners, 1 - tbPadU, (tbPadV + barV) * 0.5);
+    ctx.save();
+    ctx.translate(closeAnchor.x, closeAnchor.y);
+    ctx.rotate(topAngle);
+    ctx.fillStyle = style === 'coquette' ? '#ec4899' : '#d4321c';
+    ctx.fillRect(-19, -7.5, 15, 15);
+    ctx.strokeStyle = 'rgba(255,255,255,0.82)';
+    ctx.lineWidth = 1;
+    ctx.strokeRect(-19, -7.5, 15, 15);
+    ctx.fillStyle = '#ffffff';
+    ctx.font = 'bold 10px sans-serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(style === 'coquette' ? '♡' : '×', -11.5, 0.5);
+    ctx.restore();
+  }
+  ctx.restore();
 
-  // Progress bar penguncian gestur di bawah titlebar
+  // 4. Progress bar kunci gestur tepat di bawah titlebar
   if (isActive && lockProgress > 0.02) {
+    const endU = tbPadU + (1 - tbPadU * 2) * Math.min(1, lockProgress);
+    const progQuad = [
+      bilerpQuad(corners, tbPadU, barV),
+      bilerpQuad(corners, endU, barV),
+      bilerpQuad(corners, endU, barV + padV * 0.45),
+      bilerpQuad(corners, tbPadU, barV + padV * 0.45)
+    ];
+    traceQuadPath(ctx, progQuad);
     ctx.fillStyle = '#a7f432';
-    ctx.fillRect(left + 3, top + 27, (w - 6) * Math.min(1, lockProgress), 3);
+    ctx.fill();
   }
 
+  // 5. Garis bingkai luar
+  traceQuadPath(ctx, corners);
+  ctx.strokeStyle = isShooting ? '#a7f432' : isActive ? '#38bdf8' : borderStroke;
+  ctx.lineWidth = isShooting || isActive ? 3 : 2.2;
+  ctx.stroke();
+
   ctx.restore();
-  return { ix, iy, iw, ih };
+  return { innerCorners, bounds: getQuadBounds(innerCorners) };
+}
+
+// Kompatibilitas bila ada pemanggilan lama berbentuk persegi panjang
+export function drawRetroFrameChrome(ctx, w, h, filter, opts = {}) {
+  const left = -w / 2;
+  const top = -h / 2;
+  const corners = [
+    { x: left, y: top },
+    { x: left + w, y: top },
+    { x: left + w, y: top + h },
+    { x: left, y: top + h }
+  ];
+  const { bounds } = drawQuadRetroFrameChrome(ctx, corners, filter, opts);
+  return { ix: bounds.x, iy: bounds.y, iw: bounds.w, ih: bounds.h };
 }

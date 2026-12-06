@@ -1,36 +1,145 @@
-const clamp = (v, min, max) => Math.max(min, Math.min(max, v));
-const dist2D = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
-const lerp = (a, b, t) => a + (b - a) * t;
+function dist2D(a, b) {
+  return Math.hypot(a.x - b.x, a.y - b.y);
+}
+
+function polygonArea(pts) {
+  let sum = 0;
+  for (let i = 0; i < pts.length; i += 1) {
+    const p1 = pts[i];
+    const p2 = pts[(i + 1) % pts.length];
+    sum += p1.x * p2.y - p2.x * p1.y;
+  }
+  return Math.abs(sum) * 0.5;
+}
+
+function clampPoint(pt, stageW, stageH, pad = 14) {
+  return {
+    x: Math.max(pad, Math.min(stageW - pad, pt.x)),
+    y: Math.max(pad, Math.min(stageH - pad, pt.y))
+  };
+}
+
+// Urutkan 4 ujung jari menjadi poligon searah jarum jam [TL, TR, BR, BL] tanpa pernah menyilang
+function orderQuadCorners(rawPts, prevCorners = null) {
+  let cx = 0;
+  let cy = 0;
+  rawPts.forEach((p) => {
+    cx += p.x;
+    cy += p.y;
+  });
+  cx /= 4;
+  cy /= 4;
+
+  const sorted = [...rawPts].sort(
+    (a, b) => Math.atan2(a.y - cy, a.x - cx) - Math.atan2(b.y - cy, b.x - cx)
+  );
+
+  // Jika sudah ada sudut sebelumnya, pilih pergeseran siklis terdekat agar titlebar tidak melompat 90°
+  if (prevCorners && prevCorners.length === 4) {
+    let bestShift = 0;
+    let bestCost = Infinity;
+    for (let shift = 0; shift < 4; shift += 1) {
+      let cost = 0;
+      for (let i = 0; i < 4; i += 1) {
+        cost += dist2D(sorted[(i + shift) % 4], prevCorners[i]);
+      }
+      if (cost < bestCost) {
+        bestCost = cost;
+        bestShift = shift;
+      }
+    }
+    return [0, 1, 2, 3].map((i) => sorted[(i + bestShift) % 4]);
+  }
+
+  // Untuk bingkai baru, pilih sisi paling atas (midpoint Y terkecil) sebagai sisi atas [TL -> TR]
+  let bestShift = 0;
+  let bestScore = Infinity;
+  for (let shift = 0; shift < 4; shift += 1) {
+    const p0 = sorted[shift];
+    const p1 = sorted[(shift + 1) % 4];
+    const midY = (p0.y + p1.y) * 0.5;
+    const score = midY + p0.x * 0.02;
+    if (score < bestScore) {
+      bestScore = score;
+      bestShift = shift;
+    }
+  }
+  return [0, 1, 2, 3].map((i) => sorted[(i + bestShift) % 4]);
+}
+
+function quadToRectMeta(corners) {
+  const [tl, tr, br, bl] = corners;
+  const x = (tl.x + tr.x + br.x + bl.x) * 0.25;
+  const y = (tl.y + tr.y + br.y + bl.y) * 0.25;
+  const width = (dist2D(tl, tr) + dist2D(bl, br)) * 0.5;
+  const height = (dist2D(tl, bl) + dist2D(tr, br)) * 0.5;
+  const angle = Math.atan2(tr.y - tl.y, tr.x - tl.x);
+  return { corners, x, y, width, height, angle };
+}
+
+function expandInitialQuad(corners, stageW, stageH, minSpan = 165) {
+  const meta = quadToRectMeta(corners);
+  const currentSpan = Math.min(meta.width, meta.height);
+  if (currentSpan >= minSpan) return corners;
+  const scale = Math.min(2.6, minSpan / Math.max(40, currentSpan));
+  return corners.map((p) =>
+    clampPoint(
+      {
+        x: meta.x + (p.x - meta.x) * scale,
+        y: meta.y + (p.y - meta.y) * scale
+      },
+      stageW,
+      stageH
+    )
+  );
+}
+
+function isLFrameHand(hand) {
+  const wrist = hand[0];
+  const thumb = hand[4];
+  const indexPip = hand[6];
+  const indexTip = hand[8];
+  const ringPip = hand[14];
+  const ringTip = hand[16];
+  const pinkyPip = hand[18];
+  const pinkyTip = hand[20];
+
+  const indexExtended = dist2D(wrist, indexTip) > dist2D(wrist, indexPip) * 1.12;
+  const thumbOpen = dist2D(thumb, indexTip) > 0.062;
+  const ringCurled = dist2D(wrist, ringTip) < dist2D(wrist, ringPip) * 1.12;
+  const pinkyCurled = dist2D(wrist, pinkyTip) < dist2D(wrist, pinkyPip) * 1.12;
+
+  return indexExtended && thumbOpen && ringCurled && pinkyCurled;
+}
 
 export class GestureController {
-  constructor({ onSpawnFrame, onUpdateActiveFrame, onPinchFilter, onLockFrame }) {
-    this.onSpawnFrame = onSpawnFrame;
-    this.onUpdateActiveFrame = onUpdateActiveFrame;
-    this.onPinchFilter = onPinchFilter;
-    this.onLockFrame = onLockFrame;
+  constructor({ onSpawnFrame, onUpdateActiveFrame, onPinchFilter, onLockFrame } = {}) {
+    this.onSpawnFrame = onSpawnFrame || (() => {});
+    this.onUpdateActiveFrame = onUpdateActiveFrame || (() => {});
+    this.onPinchFilter = onPinchFilter || (() => {});
+    this.onLockFrame = onLockFrame || (() => {});
 
     this.hands = null;
-    this.isInitialized = false;
-    this.isProcessing = false;
-    this.latestHands = [];
+    this.rawHands = [];
+    this.isSending = false;
+    this.confidence = 0.62;
+    this.pinchSensitivity = 0.048;
 
-    this.pinchThreshold = 0.048;
-    this.pinchLatched = false;
-    this.lastPinchTime = 0;
-    this.lastDiamondTime = 0;
+    this.spawnHoldMs = 0;
     this.holdMs = 0;
-    this.prevPose = null;
+    this.holdAnchorCorners = null;
+    this.smoothedCorners = null;
+    this.wasPinching = false;
+    this.lastPinchAt = 0;
+    this.lastSpawnAt = 0;
   }
 
   init({ gestureConfidence = 0.62, pinchSensitivity = 0.048 } = {}) {
-    this.pinchThreshold = pinchSensitivity;
-    if (this.isInitialized) {
-      this.setCalibration({ gestureConfidence, pinchSensitivity });
-      return true;
-    }
-    if (typeof window.Hands === 'undefined') {
-      console.warn('MediaPipe Hands belum termuat. Mode mouse tetap aktif.');
-      return false;
+    this.confidence = gestureConfidence;
+    this.pinchSensitivity = pinchSensitivity;
+
+    if (typeof window === 'undefined' || typeof window.Hands !== 'function') {
+      return;
     }
 
     this.hands = new window.Hands({
@@ -40,49 +149,57 @@ export class GestureController {
     this.hands.setOptions({
       maxNumHands: 2,
       modelComplexity: 1,
-      minDetectionConfidence: gestureConfidence,
-      minTrackingConfidence: Math.max(0.4, gestureConfidence - 0.05)
+      minDetectionConfidence: this.confidence,
+      minTrackingConfidence: Math.max(0.45, this.confidence - 0.08)
     });
 
-    this.hands.onResults((results) => {
-      this.latestHands = results.multiHandLandmarks || [];
+    this.hands.onResults((res) => {
+      this.rawHands = res && Array.isArray(res.multiHandLandmarks) ? res.multiHandLandmarks : [];
     });
-
-    this.isInitialized = true;
-    return true;
   }
 
-  setCalibration({ gestureConfidence = 0.62, pinchSensitivity = 0.048 } = {}) {
-    this.pinchThreshold = pinchSensitivity;
+  setCalibration({ gestureConfidence, pinchSensitivity } = {}) {
+    if (typeof gestureConfidence === 'number') this.confidence = gestureConfidence;
+    if (typeof pinchSensitivity === 'number') this.pinchSensitivity = pinchSensitivity;
+
     if (this.hands) {
       this.hands.setOptions({
-        minDetectionConfidence: gestureConfidence,
-        minTrackingConfidence: Math.max(0.4, gestureConfidence - 0.05)
+        minDetectionConfidence: this.confidence,
+        minTrackingConfidence: Math.max(0.45, this.confidence - 0.08)
       });
-    }
-  }
-
-  async processVideoFrame(videoEl) {
-    if (!this.isInitialized || this.isProcessing || !videoEl || videoEl.readyState < 2) {
-      return;
-    }
-    this.isProcessing = true;
-    try {
-      await this.hands.send({ image: videoEl });
-    } catch {
-      // Abaikan frame gagal sesaat
-    } finally {
-      this.isProcessing = false;
     }
   }
 
   resetHold() {
     this.holdMs = 0;
-    this.prevPose = null;
+    this.spawnHoldMs = 0;
+    this.holdAnchorCorners = null;
+    this.smoothedCorners = null;
+    this.wasPinching = false;
   }
 
-  update({ dtMs, stageW, stageH, mirrorCamera, activeFrame, lockHoldMs, allowGestures }) {
-    const mappedHands = this.latestHands.map((hand) =>
+  async processVideoFrame(videoEl) {
+    if (!this.hands || this.isSending || !videoEl || videoEl.readyState < 2) return;
+    this.isSending = true;
+    try {
+      await this.hands.send({ image: videoEl });
+    } catch {
+      // Abaikan frame yang gagal diproses
+    } finally {
+      this.isSending = false;
+    }
+  }
+
+  update({
+    dtMs = 16,
+    stageW = 1280,
+    stageH = 720,
+    mirrorCamera = true,
+    activeFrame = null,
+    lockHoldMs = 2000,
+    allowGestures = true
+  }) {
+    const mappedHands = this.rawHands.map((hand) =>
       hand.map((lm) => ({
         x: mirrorCamera ? 1 - lm.x : lm.x,
         y: lm.y,
@@ -90,163 +207,156 @@ export class GestureController {
       }))
     );
 
-    if (!allowGestures || mappedHands.length === 0) {
-      this.holdMs = Math.max(0, this.holdMs - dtMs * 1.5);
+    if (!allowGestures) {
+      this.holdMs = 0;
+      this.spawnHoldMs = 0;
+      this.holdAnchorCorners = null;
+      this.smoothedCorners = null;
       return { mappedHands, holdProgress: 0 };
     }
 
     const now = performance.now();
 
-    if (mappedHands.length === 2) {
-      const anchorX = (h) => (h[4].x + h[8].x) * 0.5;
-      const sorted = [...mappedHands].sort((a, b) => anchorX(a) - anchorX(b));
-      const leftH = sorted[0];
-      const rightH = sorted[1];
+    // Deteksi pinch untuk ganti filter saat bingkai aktif (bisa pakai 1 atau 2 tangan)
+    const anyPinching = mappedHands.some(
+      (hand) => dist2D(hand[4], hand[8]) < this.pinchSensitivity
+    );
 
-      const indexDist = dist2D(leftH[8], rightH[8]);
-      const thumbDist = dist2D(leftH[4], rightH[4]);
-
-      // 1. Gestur DIAMOND (ujung telunjuk & ibu jari kedua tangan bertemu)
-      const isDiamond = indexDist < 0.115 && thumbDist < 0.12;
-      if (isDiamond && !activeFrame && now - this.lastDiamondTime > 900) {
-        this.lastDiamondTime = now;
-        this.resetHold();
-        const cx = ((leftH[4].x + leftH[8].x + rightH[4].x + rightH[8].x) / 4) * stageW;
-        const cy = ((leftH[4].y + leftH[8].y + rightH[4].y + rightH[8].y) / 4) * stageH;
-        this.onSpawnFrame({ x: cx, y: cy, width: 220, height: 165, angle: 0 });
+    if (activeFrame && anyPinching) {
+      if (!this.wasPinching && now - this.lastPinchAt > 650) {
+        this.lastPinchAt = now;
+        this.onPinchFilter();
       }
+      this.wasPinching = true;
+      this.holdMs = Math.max(0, this.holdMs - dtMs * 1.5);
+      return {
+        mappedHands,
+        holdProgress: Math.min(1, this.holdMs / Math.max(500, lockHoldMs))
+      };
+    }
+    this.wasPinching = false;
 
-      // 2. Bingkai aktif mengikuti posisi, ukuran, dan ROTASI ujung jari kiri & kanan
-      if (activeFrame) {
-        const pts = [
-          { x: leftH[4].x * stageW, y: leftH[4].y * stageH },
-          { x: leftH[8].x * stageW, y: leftH[8].y * stageH },
-          { x: rightH[4].x * stageW, y: rightH[4].y * stageH },
-          { x: rightH[8].x * stageW, y: rightH[8].y * stageH }
-        ];
-
-        const leftMidX = (pts[0].x + pts[1].x) * 0.5;
-        const leftMidY = (pts[0].y + pts[1].y) * 0.5;
-        const rightMidX = (pts[2].x + pts[3].x) * 0.5;
-        const rightMidY = (pts[2].y + pts[3].y) * 0.5;
-        const dxHands = rightMidX - leftMidX;
-        const dyHands = rightMidY - leftMidY;
-        const handSpan = Math.hypot(dxHands, dyHands);
-
-        // 3. Gestur PINCH di salah satu tangan untuk ganti filter
-        const leftPinch = dist2D(leftH[4], leftH[8]);
-        const rightPinch = dist2D(rightH[4], rightH[8]);
-        const minPinch = Math.min(leftPinch, rightPinch);
-
-        if (handSpan > 125) {
-          if (minPinch < this.pinchThreshold && !this.pinchLatched && now - this.lastPinchTime > 520) {
-            this.pinchLatched = true;
-            this.lastPinchTime = now;
-            this.holdMs = Math.max(0, this.holdMs - 500);
-            this.onPinchFilter();
-          } else if (minPinch > this.pinchThreshold + 0.028) {
-            this.pinchLatched = false;
-          }
-        }
-
-        // Bekukan transformasi sesaat saat mencubit jari untuk ganti filter
-        const isPinching = (this.pinchLatched || minPinch < this.pinchThreshold * 1.3) && handSpan > 125;
-
-        if (!isPinching) {
-          // Sudut rotasi langsung mengikuti kemiringan garis ujung jari kiri -> kanan
-          let targetAngle = activeFrame.angle;
-          if (handSpan >= 110) {
-            const rawAngle = Math.atan2(dyHands, Math.max(1, dxHands));
-            const deadzone = 0.08; // ~4.5 derajat agar mudah dibuat lurus 0°
-            if (Math.abs(rawAngle) <= deadzone) {
-              targetAngle = 0;
-            } else {
-              const adj = Math.sign(rawAngle) * (Math.abs(rawAngle) - deadzone) * 1.06;
-              targetAngle = clamp(adj, -1.22, 1.22); // Fleksibel hingga ±70°
-            }
-          }
-
-          // Proyeksikan 4 ujung jari ke sumbu lokal bingkai yang sudah terotasi
-          const cos = Math.cos(targetAngle);
-          const sin = Math.sin(targetAngle);
-          let minU = Infinity;
-          let maxU = -Infinity;
-          let minV = Infinity;
-          let maxV = -Infinity;
-
-          for (const p of pts) {
-            const u = p.x * cos + p.y * sin;
-            const v = -p.x * sin + p.y * cos;
-            if (u < minU) minU = u;
-            if (u > maxU) maxU = u;
-            if (v < minV) minV = v;
-            if (v > maxV) maxV = v;
-          }
-
-          const targetW = clamp(maxU - minU, 170, stageW - 24);
-          // Tinggi mengikuti bukaan ibu jari & telunjuk, dengan batas bawah proporsional agar tidak gepeng
-          const rawVSpan = maxV - minV;
-          const targetH = clamp(Math.max(rawVSpan, targetW * 0.42), 145, stageH - 24);
-
-          const centerU = (minU + maxU) * 0.5;
-          const centerV = (minV + maxV) * 0.5;
-          const rawX = centerU * cos - centerV * sin;
-          const rawY = centerU * sin + centerV * cos;
-
-          const targetX = clamp(rawX, 60, stageW - 60);
-          const targetY = clamp(rawY, 60, stageH - 60);
-
-          const deltaMove =
-            Math.hypot(targetX - activeFrame.x, targetY - activeFrame.y) +
-            Math.abs(targetW - activeFrame.width) +
-            Math.abs(targetH - activeFrame.height);
-          const smooth = deltaMove > 45 ? 0.42 : 0.22;
-
-          const nextX = lerp(activeFrame.x, targetX, smooth);
-          const nextY = lerp(activeFrame.y, targetY, smooth);
-          const nextW = lerp(activeFrame.width, targetW, smooth);
-          const nextH = lerp(activeFrame.height, targetH, smooth);
-          const nextAngle = lerp(activeFrame.angle, targetAngle, 0.28);
-
-          this.onUpdateActiveFrame({
-            x: nextX,
-            y: nextY,
-            width: nextW,
-            height: nextH,
-            angle: nextAngle
-          });
-
-          // 4. Tahan diam selama 2 detik untuk MENGUNCI bingkai
-          if (this.prevPose && handSpan > 125) {
-            const moveScore =
-              Math.hypot(nextX - this.prevPose.x, nextY - this.prevPose.y) +
-              Math.abs(nextW - this.prevPose.w) * 0.6 +
-              Math.abs(nextH - this.prevPose.h) * 0.6 +
-              Math.abs(nextAngle - this.prevPose.angle) * 140;
-
-            if (moveScore < 10.5) {
-              this.holdMs += dtMs;
-            } else {
-              this.holdMs = Math.max(0, this.holdMs - dtMs * 1.9);
-            }
-          }
-
-          this.prevPose = { x: nextX, y: nextY, w: nextW, h: nextH, angle: nextAngle };
-        } else {
-          this.holdMs = Math.max(0, this.holdMs - dtMs * 1.6);
-        }
-
-        const holdProgress = clamp(this.holdMs / lockHoldMs, 0, 1);
-        if (holdProgress >= 1) {
-          this.resetHold();
-          this.onLockFrame();
-        }
-        return { mappedHands, holdProgress };
+    if (mappedHands.length < 2) {
+      this.spawnHoldMs = 0;
+      this.holdMs = Math.max(0, this.holdMs - dtMs * 2);
+      if (!activeFrame) {
+        this.smoothedCorners = null;
+        this.holdAnchorCorners = null;
       }
-    } else {
-      this.holdMs = Math.max(0, this.holdMs - dtMs * 1.8);
+      return {
+        mappedHands,
+        holdProgress: activeFrame ? Math.min(1, this.holdMs / Math.max(500, lockHoldMs)) : 0
+      };
     }
 
-    return { mappedHands, holdProgress: clamp(this.holdMs / lockHoldMs, 0, 1) };
+    const [h0, h1] = mappedHands;
+    const rawPts = [
+      clampPoint({ x: h0[4].x * stageW, y: h0[4].y * stageH }, stageW, stageH),
+      clampPoint({ x: h0[8].x * stageW, y: h0[8].y * stageH }, stageW, stageH),
+      clampPoint({ x: h1[4].x * stageW, y: h1[4].y * stageH }, stageW, stageH),
+      clampPoint({ x: h1[8].x * stageW, y: h1[8].y * stageH }, stageW, stageH)
+    ];
+
+    // =========================================================
+    // 1. BELUM ADA BINGKAI AKTIF -> DETEKSI GESTUR SPAWN
+    // =========================================================
+    if (!activeFrame) {
+      this.smoothedCorners = null;
+      this.holdAnchorCorners = null;
+      this.holdMs = 0;
+
+      if (now - this.lastSpawnAt < 550) {
+        return { mappedHands, holdProgress: 0 };
+      }
+
+      const idxDist = dist2D(h0[8], h1[8]);
+      const thDist = dist2D(h0[4], h1[4]);
+      const open0 = dist2D(h0[4], h0[8]);
+      const open1 = dist2D(h1[4], h1[8]);
+
+      const isDiamondPose =
+        idxDist < 0.145 && thDist < 0.145 && open0 > 0.045 && open1 > 0.045;
+
+      const ordered = orderQuadCorners(rawPts, null);
+      const area = polygonArea(ordered);
+      const isTwoLFramePose =
+        isLFrameHand(h0) && isLFrameHand(h1) && area >= 15000;
+
+      if (isDiamondPose || isTwoLFramePose) {
+        this.spawnHoldMs += dtMs;
+        const neededMs = isDiamondPose ? 110 : 250;
+        if (this.spawnHoldMs >= neededMs) {
+          this.spawnHoldMs = 0;
+          this.lastSpawnAt = now;
+          const initialCorners = expandInitialQuad(ordered, stageW, stageH, 175);
+          this.smoothedCorners = initialCorners.map((p) => ({ ...p }));
+          this.holdAnchorCorners = initialCorners.map((p) => ({ ...p }));
+          this.onSpawnFrame(quadToRectMeta(initialCorners));
+        }
+      } else {
+        this.spawnHoldMs = Math.max(0, this.spawnHoldMs - dtMs * 2);
+      }
+
+      return { mappedHands, holdProgress: 0 };
+    }
+
+    // =========================================================
+    // 2. BINGKAI AKTIF -> 4 SUDUT BEBAS IKUTI 4 UJUNG JARI (TRAPESIUM / POLIGON)
+    // =========================================================
+    const prevRef = this.smoothedCorners || activeFrame.corners || null;
+    const orderedTarget = orderQuadCorners(rawPts, prevRef);
+    const targetArea = polygonArea(orderedTarget);
+
+    // Abaikan jika jari masih terlalu rapat (misal baru mulai membuka dari Diamond)
+    if (targetArea < 7200) {
+      this.holdMs = Math.max(0, this.holdMs - dtMs * 2);
+      return {
+        mappedHands,
+        holdProgress: Math.min(1, this.holdMs / Math.max(500, lockHoldMs))
+      };
+    }
+
+    const lerpAlpha = 1 - Math.exp(-dtMs / 52);
+    if (!this.smoothedCorners || this.smoothedCorners.length !== 4) {
+      this.smoothedCorners = orderedTarget.map((p) => ({ ...p }));
+    } else {
+      this.smoothedCorners = this.smoothedCorners.map((cur, i) => ({
+        x: cur.x + (orderedTarget[i].x - cur.x) * lerpAlpha,
+        y: cur.y + (orderedTarget[i].y - cur.y) * lerpAlpha
+      }));
+    }
+
+    const updatedCorners = this.smoothedCorners.map((p) => ({ ...p }));
+    this.onUpdateActiveFrame(quadToRectMeta(updatedCorners));
+
+    // Deteksi diam (Hold Steady) pada seluruh 4 sudut untuk mengunci bingkai
+    if (!this.holdAnchorCorners || this.holdAnchorCorners.length !== 4) {
+      this.holdAnchorCorners = updatedCorners.map((p) => ({ ...p }));
+    }
+
+    let maxDrift = 0;
+    for (let i = 0; i < 4; i += 1) {
+      maxDrift = Math.max(maxDrift, dist2D(updatedCorners[i], this.holdAnchorCorners[i]));
+    }
+
+    if (maxDrift < 20) {
+      this.holdMs += dtMs;
+      if (this.holdMs >= lockHoldMs) {
+        this.resetHold();
+        this.onLockFrame();
+        return { mappedHands, holdProgress: 1 };
+      }
+    } else {
+      this.holdMs = Math.max(0, this.holdMs - dtMs * 2.8);
+      this.holdAnchorCorners = this.holdAnchorCorners.map((a, i) => ({
+        x: a.x + (updatedCorners[i].x - a.x) * 0.38,
+        y: a.y + (updatedCorners[i].y - a.y) * 0.38
+      }));
+    }
+
+    return {
+      mappedHands,
+      holdProgress: Math.min(1, this.holdMs / Math.max(500, lockHoldMs))
+    };
   }
 }

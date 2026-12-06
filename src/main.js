@@ -1,6 +1,13 @@
 import './styles/main.css';
 import { loadConfig, saveConfig, resetConfig } from './modules/config.js';
-import { FILTERS, getFilterById, renderFilteredViewport } from './modules/filters.js';
+import {
+  FILTERS,
+  getFilterById,
+  renderFilteredViewport,
+  getFrameCorners,
+  getFrameInnerCorners,
+  getQuadBounds
+} from './modules/filters.js';
 import { RetroAudio } from './modules/audio.js';
 import { RetroMusicPlayer } from './modules/musicPlayer.js';
 import { CameraManager } from './modules/camera.js';
@@ -92,11 +99,49 @@ const state = {
   remoteHud: null,
 
   isMouseDragging: false,
-  dragStart: { x: 0, y: 0 }
+  dragCornerIdx: -1,
+  isMovingFrame: false,
+  dragStart: { x: 0, y: 0 },
+  dragOriginCorners: null
 };
 
 function isLdrGuest() {
   return Boolean(ldr && ldr.isActive && ldr.role === 'guest');
+}
+
+function makeRectCorners(x, y, width, height) {
+  const hw = width * 0.5;
+  const hh = height * 0.5;
+  return [
+    { x: x - hw, y: y - hh },
+    { x: x + hw, y: y - hh },
+    { x: x + hw, y: y + hh },
+    { x: x - hw, y: y + hh }
+  ];
+}
+
+function syncFrameMetaFromCorners(frame) {
+  const [tl, tr, br, bl] = frame.corners;
+  frame.x = (tl.x + tr.x + br.x + bl.x) * 0.25;
+  frame.y = (tl.y + tr.y + br.y + bl.y) * 0.25;
+  frame.width = (Math.hypot(tr.x - tl.x, tr.y - tl.y) + Math.hypot(br.x - bl.x, br.y - bl.y)) * 0.5;
+  frame.height = (Math.hypot(bl.x - tl.x, bl.y - tl.y) + Math.hypot(br.x - tr.x, br.y - tr.y)) * 0.5;
+  frame.angle = Math.atan2(tr.y - tl.y, tr.x - tl.x);
+}
+
+function pointInPolygon(pt, poly) {
+  let inside = false;
+  for (let i = 0, j = poly.length - 1; i < poly.length; j = i, i += 1) {
+    const xi = poly[i].x;
+    const yi = poly[i].y;
+    const xj = poly[j].x;
+    const yj = poly[j].y;
+    const intersect =
+      yi > pt.y !== yj > pt.y &&
+      pt.x < ((xj - xi) * (pt.y - yi)) / (yj - yi + 1e-6) + xi;
+    if (intersect) inside = !inside;
+  }
+  return inside;
 }
 
 function setupBootLogoFallback() {
@@ -137,9 +182,6 @@ function selectFilterByIndex(idx) {
   return true;
 }
 
-// =========================================================
-// INJEKSI TOMBOL TAHAP 2 (PRO BADGE, PICKER 18 FILTER, STUDIO STIKER)
-// =========================================================
 let proTopBtn = null;
 let filterPickerModal = null;
 
@@ -365,16 +407,24 @@ function spawnFrame(rect) {
   if (state.frames.length >= config.maxFrames) return;
   if (state.phase === 'FRAME_COUNTDOWN' || state.phase === 'RESULT') return;
 
-  state.activeFrame = {
+  const corners =
+    Array.isArray(rect.corners) && rect.corners.length === 4
+      ? rect.corners.map((p) => ({ x: p.x, y: p.y }))
+      : makeRectCorners(rect.x, rect.y, rect.width || 220, rect.height || 160);
+
+  const frame = {
     id: crypto.randomUUID(),
+    corners,
     x: rect.x,
     y: rect.y,
-    width: rect.width,
-    height: rect.height,
+    width: rect.width || 220,
+    height: rect.height || 160,
     angle: rect.angle || 0,
     filterId: currentFilter().id,
     snapshotCanvas: null
   };
+  syncFrameMetaFromCorners(frame);
+  state.activeFrame = frame;
   audio.playSpawn();
   syncHud();
 }
@@ -384,7 +434,10 @@ function lockActiveFrame() {
   if (!state.activeFrame) return;
   if (state.frames.length >= config.maxFrames) return;
 
-  state.frames.push({ ...state.activeFrame });
+  state.frames.push({
+    ...state.activeFrame,
+    corners: state.activeFrame.corners.map((p) => ({ ...p }))
+  });
   state.activeFrame = null;
   audio.playLockComplete();
 
@@ -464,9 +517,13 @@ function captureSnapshot(liveSourceCanvas) {
     const frame = state.frames[state.shootingFrameIdx];
     const filter = getFilterById(frame.filterId);
 
-    const innerW = Math.max(80, frame.width - 12);
-    const innerH = Math.max(80, frame.height - 36);
-    const upScale = Math.min(2, Math.max(1, 360 / Math.min(innerW, innerH)));
+    const corners = getFrameCorners(frame);
+    const { innerCorners } = getFrameInnerCorners(corners);
+    const bounds = getQuadBounds(innerCorners);
+
+    const innerW = Math.max(80, bounds.w);
+    const innerH = Math.max(80, bounds.h);
+    const upScale = Math.min(2, Math.max(1, 380 / Math.min(innerW, innerH)));
 
     const snap = document.createElement('canvas');
     snap.width = Math.round(innerW * upScale);
@@ -589,12 +646,10 @@ function refreshGalleryUI() {
   );
 }
 
-// Retro Music Player (Gimmick XP)
 const musicPlayer = new RetroMusicPlayer(playerVizCanvas, (pState) => {
   ui.syncPlayerUI(pState);
 });
 
-// LDR Manager (hingga 6 orang via Host-Relay stageCanvas)
 const ldr = new LDRManager(remoteVideo, {
   onStatus: (text) => ui.setLdrStatus(text),
   onRoomCreated: (code) => {
@@ -642,18 +697,23 @@ const ldr = new LDRManager(remoteVideo, {
   }
 });
 
-// Gesture Controller
 const gesture = new GestureController({
   onSpawnFrame: (rect) => spawnFrame(rect),
   onUpdateActiveFrame: (rect) => {
-    if (isLdrGuest() || !state.activeFrame || state.isMouseDragging) return;
-    Object.assign(state.activeFrame, rect);
+    if (isLdrGuest() || !state.activeFrame || state.isMouseDragging || state.dragCornerIdx >= 0 || state.isMovingFrame) {
+      return;
+    }
+    if (Array.isArray(rect.corners) && rect.corners.length === 4) {
+      state.activeFrame.corners = rect.corners.map((p) => ({ ...p }));
+      syncFrameMetaFromCorners(state.activeFrame);
+    } else {
+      Object.assign(state.activeFrame, rect);
+    }
   },
   onPinchFilter: () => cycleFilter(),
   onLockFrame: () => lockActiveFrame()
 });
 
-// UI Manager
 const ui = new UIManager({
   onWindowStateChange: (name, isOpen) => {
     audio.playClick();
@@ -753,7 +813,6 @@ const ui = new UIManager({
     await ensureCameraStarted();
     const selectedLayout = ui.el.ldrLayoutSelect ? ui.el.ldrLayoutSelect.value : ldr.layout;
     ldr.setLayout(selectedLayout);
-    // Stream langsung stageCanvas agar seluruh device tamu melihat bingkai & timer Host secara real-time
     ldr.createRoom(camera.getActiveStream(), () => {
       return stageCanvas && stageCanvas.captureStream
         ? stageCanvas.captureStream(24)
@@ -834,7 +893,6 @@ const ui = new UIManager({
 });
 
 function syncHud(syncOpts = {}) {
-  // Jika perangkat ini adalah Tamu LDR, tampilkan panduan & status langsung dari Host
   if (isLdrGuest()) {
     const rh = state.remoteHud;
     ui.updateHud({
@@ -853,10 +911,10 @@ function syncHud(syncOpts = {}) {
 
   const proTag = pro.isProActive() ? ' • PRO' : '';
   let badge = `${camera.isDemoMode ? 'DEMO CAM' : 'WEBCAM LIVE'}${proTag}`;
-  let prompt = 'Bentuk DIAMOND dengan kedua tangan untuk membuat bingkai — atau klik & tarik dengan mouse.';
+  let prompt = 'Bentuk DIAMOND / 2 tangan huruf L untuk buat bingkai bebas (bisa trapesium!) — atau tarik dengan mouse.';
 
   if (state.activeFrame) {
-    prompt = 'Tarik & putar bingkai dengan ujung jari / PINCH atau [F] ganti filter / Tahan 2 detik atau [L] kunci.';
+    prompt = 'Gerakkan 4 ujung jari (atau seret 4 titik hijau) buat bentuk trapesium / PINCH [F] ganti filter / Tahan 2d [L] kunci.';
   } else if (state.phase === 'BG_COUNTDOWN') {
     badge = 'BG COUNTDOWN';
     prompt = `Pose untuk LATAR BELAKANG! (${Math.ceil(state.countdownTimerMs / 1000)}d) — atau gambar bingkai tambahan.`;
@@ -882,7 +940,6 @@ function syncHud(syncOpts = {}) {
     isShooting: state.phase === 'FRAME_COUNTDOWN'
   });
 
-  // Kirim status HUD + bunyi countdown/shutter ke seluruh perangkat tamu LDR
   if (ldr.isConnected && ldr.role === 'host') {
     ldr.sendData({
       type: 'SYNC_HOST_HUD',
@@ -920,8 +977,8 @@ function getCanvasCoords(ev) {
   const y = ((ev.clientY - rect.top - offsetY) * STAGE_H) / drawH;
 
   return {
-    x: Math.max(0, Math.min(STAGE_W, x)),
-    y: Math.max(0, Math.min(STAGE_H, y))
+    x: Math.max(14, Math.min(STAGE_W - 14, x)),
+    y: Math.max(14, Math.min(STAGE_H - 14, y))
   };
 }
 
@@ -931,29 +988,78 @@ stageCanvas.addEventListener('pointerdown', (ev) => {
   if (state.frames.length >= config.maxFrames) return;
 
   const pt = getCanvasCoords(ev);
+
+  // Jika sudah ada bingkai aktif, cek apakah klik di salah satu dari 4 titik sudut (untuk bentuk trapesium)
+  if (state.activeFrame) {
+    const corners = getFrameCorners(state.activeFrame);
+    for (let i = 0; i < 4; i += 1) {
+      if (Math.hypot(pt.x - corners[i].x, pt.y - corners[i].y) <= 28) {
+        state.dragCornerIdx = i;
+        return;
+      }
+    }
+    // Jika klik di dalam badan bingkai, geser seluruh bingkai
+    if (pointInPolygon(pt, corners)) {
+      state.isMovingFrame = true;
+      state.dragStart = pt;
+      state.dragOriginCorners = corners.map((p) => ({ ...p }));
+      return;
+    }
+  }
+
   state.isMouseDragging = true;
   state.dragStart = pt;
   spawnFrame({ x: pt.x, y: pt.y, width: 180, height: 130, angle: 0 });
 });
 
 stageCanvas.addEventListener('pointermove', (ev) => {
-  if (isLdrGuest() || !state.isMouseDragging || !state.activeFrame) return;
+  if (isLdrGuest() || !state.activeFrame) return;
   const pt = getCanvasCoords(ev);
-  const dx = pt.x - state.dragStart.x;
-  const dy = pt.y - state.dragStart.y;
 
-  state.activeFrame.x = (state.dragStart.x + pt.x) / 2;
-  state.activeFrame.y = (state.dragStart.y + pt.y) / 2;
-  state.activeFrame.width = Math.max(170, Math.min(STAGE_W - 24, Math.abs(dx)));
-  state.activeFrame.height = Math.max(145, Math.min(STAGE_H - 24, Math.abs(dy)));
+  // Seret 1 sudut bebas membentuk trapesium
+  if (state.dragCornerIdx >= 0) {
+    state.activeFrame.corners[state.dragCornerIdx] = { x: pt.x, y: pt.y };
+    syncFrameMetaFromCorners(state.activeFrame);
+    return;
+  }
+
+  // Geser seluruh bingkai
+  if (state.isMovingFrame && state.dragOriginCorners) {
+    const dx = pt.x - state.dragStart.x;
+    const dy = pt.y - state.dragStart.y;
+    state.activeFrame.corners = state.dragOriginCorners.map((c) => ({
+      x: Math.max(14, Math.min(STAGE_W - 14, c.x + dx)),
+      y: Math.max(14, Math.min(STAGE_H - 14, c.y + dy))
+    }));
+    syncFrameMetaFromCorners(state.activeFrame);
+    return;
+  }
+
+  if (!state.isMouseDragging) return;
+  const x0 = Math.min(state.dragStart.x, pt.x);
+  const x1 = Math.max(state.dragStart.x, pt.x);
+  const y0 = Math.min(state.dragStart.y, pt.y);
+  const y1 = Math.max(state.dragStart.y, pt.y);
+
+  const w = Math.max(170, Math.min(STAGE_W - 28, x1 - x0));
+  const h = Math.max(145, Math.min(STAGE_H - 28, y1 - y0));
+  const cx = (state.dragStart.x + pt.x) * 0.5;
+  const cy = (state.dragStart.y + pt.y) * 0.5;
+
+  state.activeFrame.corners = makeRectCorners(cx, cy, w, h);
+  syncFrameMetaFromCorners(state.activeFrame);
 });
 
 window.addEventListener('pointerup', () => {
+  state.dragCornerIdx = -1;
+  state.isMovingFrame = false;
+  state.dragOriginCorners = null;
+
   if (!state.isMouseDragging) return;
   state.isMouseDragging = false;
   if (state.activeFrame && state.activeFrame.width < 175 && state.activeFrame.height < 150) {
-    state.activeFrame.width = 320;
-    state.activeFrame.height = 220;
+    state.activeFrame.corners = makeRectCorners(state.activeFrame.x, state.activeFrame.y, 320, 220);
+    syncFrameMetaFromCorners(state.activeFrame);
   }
 });
 
@@ -963,7 +1069,20 @@ stageCanvas.addEventListener(
     if (isLdrGuest() || !state.activeFrame) return;
     ev.preventDefault();
     const delta = ev.deltaY > 0 ? 0.06 : -0.06;
-    state.activeFrame.angle = Math.max(-1.22, Math.min(1.22, state.activeFrame.angle + delta));
+    const cos = Math.cos(delta);
+    const sin = Math.sin(delta);
+    const cx = state.activeFrame.x;
+    const cy = state.activeFrame.y;
+
+    state.activeFrame.corners = state.activeFrame.corners.map((p) => {
+      const dx = p.x - cx;
+      const dy = p.y - cy;
+      return {
+        x: Math.max(14, Math.min(STAGE_W - 14, cx + dx * cos - dy * sin)),
+        y: Math.max(14, Math.min(STAGE_H - 14, cy + dx * sin + dy * cos))
+      };
+    });
+    syncFrameMetaFromCorners(state.activeFrame);
   },
   { passive: false }
 );
@@ -1028,6 +1147,8 @@ function loop(now) {
       state.inputMode === 'gesture' &&
       !camera.isDemoMode &&
       !state.isMouseDragging &&
+      state.dragCornerIdx < 0 &&
+      !state.isMovingFrame &&
       (state.phase === 'IDLE' || state.phase === 'BG_COUNTDOWN');
 
     const { mappedHands, holdProgress } = gesture.update({

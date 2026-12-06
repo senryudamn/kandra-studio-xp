@@ -1,7 +1,10 @@
 import {
   getFilterById,
   renderFilteredViewport,
-  drawRetroFrameChrome,
+  drawQuadRetroFrameChrome,
+  getFrameCorners,
+  traceQuadPath,
+  bilerpQuad,
   drawCover
 } from './filters.js';
 import { BRAND_INFO } from './config.js';
@@ -97,13 +100,11 @@ export function createComposedSourceCanvas({
   const remotes =
     remoteSources.length > 0 ? remoteSources : remoteSource ? [remoteSource] : [];
 
-  // Tamu (Guest) langsung menampilkan seluruh kanvas studio (grid + bingkai + timer) yang dikirim Host
   if (ldrActive && ldrRole === 'guest' && remotes[0]) {
     drawSourceInRect(ctx, remotes[0], 0, 0, width, height, false, 1);
     return c;
   }
 
-  // Mode Solo (1 kamera)
   if (!ldrActive || remotes.length === 0) {
     drawSourceInRect(ctx, localSource, 0, 0, width, height, mirrorLocal, brightnessBoost);
     return c;
@@ -155,7 +156,6 @@ export function createComposedSourceCanvas({
       ctx.fillRect(halfW - 3, 0, 6, height);
     }
   } else {
-    // Pilihan eksplisit Grid 2x2 (4 kotak) atau Grid 3x2 (6 kotak), otomatis meluas ke 3x2 bila >4 orang
     const cols = forceGrid3x2 || allSources.length > 4 ? 3 : 2;
     const rows = 2;
     const gap = 5;
@@ -208,35 +208,38 @@ export function createComposedSourceCanvas({
   return c;
 }
 
-function drawWaitingPlaceholder(ctx, ix, iy, iw, ih, frameIndex, filterName) {
+function drawQuadWaitingPlaceholder(ctx, innerCorners, bounds, frameIndex, filterName) {
   ctx.save();
-  ctx.fillStyle = 'rgba(245, 240, 224, 0.72)';
-  ctx.fillRect(ix, iy, iw, ih);
+  traceQuadPath(ctx, innerCorners);
+  ctx.clip();
+
+  ctx.fillStyle = 'rgba(245, 240, 224, 0.74)';
+  ctx.fillRect(bounds.x, bounds.y, bounds.w, bounds.h);
 
   ctx.strokeStyle = 'rgba(110, 120, 130, 0.25)';
   ctx.lineWidth = 1;
   const step = 18;
-  for (let gx = ix; gx < ix + iw; gx += step) {
+  for (let gx = bounds.x; gx < bounds.x + bounds.w; gx += step) {
     ctx.beginPath();
-    ctx.moveTo(gx, iy);
-    ctx.lineTo(gx, iy + ih);
+    ctx.moveTo(gx, bounds.y);
+    ctx.lineTo(gx, bounds.y + bounds.h);
     ctx.stroke();
   }
-  for (let gy = iy; gy < iy + ih; gy += step) {
+  for (let gy = bounds.y; gy < bounds.y + bounds.h; gy += step) {
     ctx.beginPath();
-    ctx.moveTo(ix, gy);
-    ctx.lineTo(ix + iw, gy);
+    ctx.moveTo(bounds.x, gy);
+    ctx.lineTo(bounds.x + bounds.w, gy);
     ctx.stroke();
   }
 
   ctx.fillStyle = '#1c2430';
-  ctx.font = 'bold 14px "Space Mono", monospace';
+  ctx.font = 'bold 13px "Space Mono", monospace';
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
-  ctx.fillText(`FRAME #${frameIndex + 1} • LOCKED`, ix + iw / 2, iy + ih / 2 - 10);
-  ctx.font = '12px "Space Mono", monospace';
+  ctx.fillText(`FRAME #${frameIndex + 1} • LOCKED`, bounds.cx, bounds.cy - 9);
+  ctx.font = '11px "Space Mono", monospace';
   ctx.fillStyle = '#3f4a5a';
-  ctx.fillText(filterName, ix + iw / 2, iy + ih / 2 + 12);
+  ctx.fillText(filterName, bounds.cx, bounds.cy + 11);
   ctx.restore();
 }
 
@@ -266,71 +269,117 @@ export function renderStage(ctx, state) {
     ctx.drawImage(liveSourceCanvas, 0, 0, W, H);
   }
 
+  // Render semua bingkai terkunci (bisa berbentuk trapesium / poligon 4 sudut bebas)
   frames.forEach((frame, idx) => {
     const filter = getFilterById(frame.filterId);
     const isCurrentlyShooting = phase === 'FRAME_COUNTDOWN' && idx === shootingFrameIdx;
+    const corners = getFrameCorners(frame);
 
-    ctx.save();
-    ctx.translate(frame.x, frame.y);
-    ctx.rotate(frame.angle);
-
-    const { ix, iy, iw, ih } = drawRetroFrameChrome(ctx, frame.width, frame.height, filter, {
+    const { innerCorners, bounds } = drawQuadRetroFrameChrome(ctx, corners, filter, {
       isShooting: isCurrentlyShooting,
       indexLabel: `#${idx + 1}`
     });
 
     if (frame.snapshotCanvas) {
-      ctx.drawImage(frame.snapshotCanvas, ix, iy, iw, ih);
+      ctx.save();
+      traceQuadPath(ctx, innerCorners);
+      ctx.clip();
+      ctx.drawImage(frame.snapshotCanvas, bounds.x, bounds.y, bounds.w, bounds.h);
+      ctx.restore();
     } else if (isCurrentlyShooting && liveSourceCanvas) {
-      renderFilteredViewport(ctx, liveSourceCanvas, ix, iy, iw, ih, filter, timeSec);
+      ctx.save();
+      traceQuadPath(ctx, innerCorners);
+      ctx.clip();
+      renderFilteredViewport(
+        ctx,
+        liveSourceCanvas,
+        bounds.x,
+        bounds.y,
+        bounds.w,
+        bounds.h,
+        filter,
+        timeSec
+      );
+      ctx.restore();
     } else {
-      drawWaitingPlaceholder(ctx, ix, iy, iw, ih, idx, filter.name);
+      drawQuadWaitingPlaceholder(ctx, innerCorners, bounds, idx, filter.name);
     }
 
+    // Garis bezel dalam poligon
+    ctx.save();
+    traceQuadPath(ctx, innerCorners);
+    ctx.strokeStyle = isCurrentlyShooting ? '#a7f432' : 'rgba(15, 23, 42, 0.45)';
+    ctx.lineWidth = isCurrentlyShooting ? 2 : 1.2;
+    ctx.stroke();
     ctx.restore();
   });
 
+  // Render bingkai aktif yang 4 sudutnya mengikuti jari / mouse
   if (activeFrame && liveSourceCanvas) {
     const filter = getFilterById(activeFrame.filterId);
+    const corners = getFrameCorners(activeFrame);
+
+    const { innerCorners, bounds } = drawQuadRetroFrameChrome(ctx, corners, filter, {
+      isActive: true,
+      lockProgress: holdProgress,
+      indexLabel: 'NEW'
+    });
+
     ctx.save();
-    ctx.translate(activeFrame.x, activeFrame.y);
-    ctx.rotate(activeFrame.angle);
-
-    const { ix, iy, iw, ih } = drawRetroFrameChrome(
+    traceQuadPath(ctx, innerCorners);
+    ctx.clip();
+    renderFilteredViewport(
       ctx,
-      activeFrame.width,
-      activeFrame.height,
+      liveSourceCanvas,
+      bounds.x,
+      bounds.y,
+      bounds.w,
+      bounds.h,
       filter,
-      {
-        isActive: true,
-        lockProgress: holdProgress,
-        indexLabel: 'NEW'
-      }
+      timeSec
     );
+    ctx.restore();
 
-    renderFilteredViewport(ctx, liveSourceCanvas, ix, iy, iw, ih, filter, timeSec);
+    // Bezel dalam
+    ctx.save();
+    traceQuadPath(ctx, innerCorners);
+    ctx.strokeStyle = 'rgba(56, 189, 248, 0.7)';
+    ctx.lineWidth = 1.4;
+    ctx.stroke();
+
+    // 4 titik sudut aktif (menandakan tiap sudut bisa dibentuk bebas jadi trapesium)
+    corners.forEach((pt) => {
+      ctx.fillStyle = '#0f172a';
+      ctx.fillRect(pt.x - 6, pt.y - 6, 12, 12);
+      ctx.fillStyle = '#a7f432';
+      ctx.fillRect(pt.x - 4, pt.y - 4, 8, 8);
+    });
 
     if (holdProgress > 0.08) {
-      ctx.fillStyle = 'rgba(10, 14, 22, 0.78)';
-      ctx.fillRect(ix + iw / 2 - 86, iy + ih - 32, 172, 24);
+      const badgePt = bilerpQuad(innerCorners, 0.5, 0.86);
+      ctx.fillStyle = 'rgba(10, 14, 22, 0.82)';
+      ctx.fillRect(badgePt.x - 86, badgePt.y - 12, 172, 24);
+      ctx.strokeStyle = '#a7f432';
+      ctx.lineWidth = 1.2;
+      ctx.strokeRect(badgePt.x - 86, badgePt.y - 12, 172, 24);
       ctx.fillStyle = '#a7f432';
       ctx.font = 'bold 12px "Space Mono", monospace';
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
-      ctx.fillText(`HOLD STEADY ${Math.round(holdProgress * 100)}%`, ix + iw / 2, iy + ih - 20);
+      ctx.fillText(`HOLD STEADY ${Math.round(holdProgress * 100)}%`, badgePt.x, badgePt.y);
       ctx.textAlign = 'left';
     }
-
     ctx.restore();
   }
 
+  // Indikator ujung jari & garis penghubung
   if (mappedHands && mappedHands.length > 0 && phase !== 'FRAME_COUNTDOWN') {
     ctx.save();
     const keyTips = [4, 8, 12, 16, 20];
     mappedHands.forEach((hand) => {
       const thumb = hand[4];
       const index = hand[8];
-      ctx.strokeStyle = activeFrame ? 'rgba(167, 244, 50, 0.7)' : 'rgba(255, 255, 255, 0.35)';
+      ctx.strokeStyle = activeFrame ? 'rgba(167, 244, 50, 0.72)' : 'rgba(255, 255, 255, 0.35)';
       ctx.lineWidth = 1.5;
       ctx.setLineDash([4, 4]);
       ctx.beginPath();
@@ -374,7 +423,6 @@ export function renderStage(ctx, state) {
     ctx.restore();
   }
 
-  // Timer + Label Fase (langsung terlihat di Host dan seluruh perangkat tamu LDR)
   if ((phase === 'BG_COUNTDOWN' || phase === 'FRAME_COUNTDOWN') && countdownValue > 0) {
     ctx.save();
     const badgeY = H - 148;
@@ -426,17 +474,25 @@ export function renderCompositeRaw(backgroundCanvas, frames) {
 
   frames.forEach((frame, idx) => {
     const filter = getFilterById(frame.filterId);
-    ctx.save();
-    ctx.translate(frame.x, frame.y);
-    ctx.rotate(frame.angle);
+    const corners = getFrameCorners(frame);
 
-    const { ix, iy, iw, ih } = drawRetroFrameChrome(ctx, frame.width, frame.height, filter, {
+    const { innerCorners, bounds } = drawQuadRetroFrameChrome(ctx, corners, filter, {
       indexLabel: `#${idx + 1}`
     });
 
     if (frame.snapshotCanvas) {
-      ctx.drawImage(frame.snapshotCanvas, ix, iy, iw, ih);
+      ctx.save();
+      traceQuadPath(ctx, innerCorners);
+      ctx.clip();
+      ctx.drawImage(frame.snapshotCanvas, bounds.x, bounds.y, bounds.w, bounds.h);
+      ctx.restore();
     }
+
+    ctx.save();
+    traceQuadPath(ctx, innerCorners);
+    ctx.strokeStyle = 'rgba(15, 23, 42, 0.45)';
+    ctx.lineWidth = 1.2;
+    ctx.stroke();
     ctx.restore();
   });
 
