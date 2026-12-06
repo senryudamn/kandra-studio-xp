@@ -34,7 +34,6 @@ function orderQuadCorners(rawPts, prevCorners = null) {
     (a, b) => Math.atan2(a.y - cy, a.x - cx) - Math.atan2(b.y - cy, b.x - cx)
   );
 
-  // Jika sudah ada sudut sebelumnya, pilih pergeseran siklis terdekat agar titlebar tidak melompat 90°
   if (prevCorners && prevCorners.length === 4) {
     let bestShift = 0;
     let bestCost = Infinity;
@@ -51,7 +50,6 @@ function orderQuadCorners(rawPts, prevCorners = null) {
     return [0, 1, 2, 3].map((i) => sorted[(i + bestShift) % 4]);
   }
 
-  // Untuk bingkai baru, pilih sisi paling atas (midpoint Y terkecil) sebagai sisi atas [TL -> TR]
   let bestShift = 0;
   let bestScore = Infinity;
   for (let shift = 0; shift < 4; shift += 1) {
@@ -77,7 +75,7 @@ function quadToRectMeta(corners) {
   return { corners, x, y, width, height, angle };
 }
 
-function expandInitialQuad(corners, stageW, stageH, minSpan = 165) {
+function expandInitialQuad(corners, stageW, stageH, minSpan = 175) {
   const meta = quadToRectMeta(corners);
   const currentSpan = Math.min(meta.width, meta.height);
   if (currentSpan >= minSpan) return corners;
@@ -92,24 +90,6 @@ function expandInitialQuad(corners, stageW, stageH, minSpan = 165) {
       stageH
     )
   );
-}
-
-function isLFrameHand(hand) {
-  const wrist = hand[0];
-  const thumb = hand[4];
-  const indexPip = hand[6];
-  const indexTip = hand[8];
-  const ringPip = hand[14];
-  const ringTip = hand[16];
-  const pinkyPip = hand[18];
-  const pinkyTip = hand[20];
-
-  const indexExtended = dist2D(wrist, indexTip) > dist2D(wrist, indexPip) * 1.12;
-  const thumbOpen = dist2D(thumb, indexTip) > 0.062;
-  const ringCurled = dist2D(wrist, ringTip) < dist2D(wrist, ringPip) * 1.12;
-  const pinkyCurled = dist2D(wrist, pinkyTip) < dist2D(wrist, pinkyPip) * 1.12;
-
-  return indexExtended && thumbOpen && ringCurled && pinkyCurled;
 }
 
 export class GestureController {
@@ -132,6 +112,7 @@ export class GestureController {
     this.wasPinching = false;
     this.lastPinchAt = 0;
     this.lastSpawnAt = 0;
+    this.lastLockAt = 0;
   }
 
   init({ gestureConfidence = 0.62, pinchSensitivity = 0.048 } = {}) {
@@ -178,6 +159,12 @@ export class GestureController {
     this.wasPinching = false;
   }
 
+  // Dipanggil setiap kali bingkai dikunci agar tidak langsung muncul bingkai baru saat tangan masih di udara
+  notifyFrameLocked() {
+    this.resetHold();
+    this.lastLockAt = performance.now();
+  }
+
   async processVideoFrame(videoEl) {
     if (!this.hands || this.isSending || !videoEl || videoEl.readyState < 2) return;
     this.isSending = true;
@@ -217,7 +204,7 @@ export class GestureController {
 
     const now = performance.now();
 
-    // Deteksi pinch untuk ganti filter saat bingkai aktif (bisa pakai 1 atau 2 tangan)
+    // Deteksi pinch untuk ganti filter saat bingkai aktif
     const anyPinching = mappedHands.some(
       (hand) => dist2D(hand[4], hand[8]) < this.pinchSensitivity
     );
@@ -258,14 +245,16 @@ export class GestureController {
     ];
 
     // =========================================================
-    // 1. BELUM ADA BINGKAI AKTIF -> DETEKSI GESTUR SPAWN
+    // 1. BELUM ADA BINGKAI AKTIF -> WAJIB GESTUR DIAMOND (◇) + COOLDOWN 1.8 DETIK
     // =========================================================
     if (!activeFrame) {
       this.smoothedCorners = null;
       this.holdAnchorCorners = null;
       this.holdMs = 0;
 
-      if (now - this.lastSpawnAt < 550) {
+      // Jeda pengaman 1.8 detik setelah mengunci bingkai agar tangan sempat turun / berganti pose
+      if (now - this.lastLockAt < 1800 || now - this.lastSpawnAt < 750) {
+        this.spawnHoldMs = 0;
         return { mappedHands, holdProgress: 0 };
       }
 
@@ -273,28 +262,25 @@ export class GestureController {
       const thDist = dist2D(h0[4], h1[4]);
       const open0 = dist2D(h0[4], h0[8]);
       const open1 = dist2D(h1[4], h1[8]);
+      const wristsApart = dist2D(h0[0], h1[0]) > 0.08;
 
+      // Khusus gestur Diamond (kedua ujung telunjuk bertemu + kedua ujung ibu jari bertemu)
       const isDiamondPose =
-        idxDist < 0.145 && thDist < 0.145 && open0 > 0.045 && open1 > 0.045;
+        idxDist < 0.115 && thDist < 0.115 && open0 > 0.055 && open1 > 0.055 && wristsApart;
 
-      const ordered = orderQuadCorners(rawPts, null);
-      const area = polygonArea(ordered);
-      const isTwoLFramePose =
-        isLFrameHand(h0) && isLFrameHand(h1) && area >= 15000;
-
-      if (isDiamondPose || isTwoLFramePose) {
+      if (isDiamondPose) {
         this.spawnHoldMs += dtMs;
-        const neededMs = isDiamondPose ? 110 : 250;
-        if (this.spawnHoldMs >= neededMs) {
+        if (this.spawnHoldMs >= 220) {
           this.spawnHoldMs = 0;
           this.lastSpawnAt = now;
-          const initialCorners = expandInitialQuad(ordered, stageW, stageH, 175);
+          const ordered = orderQuadCorners(rawPts, null);
+          const initialCorners = expandInitialQuad(ordered, stageW, stageH, 185);
           this.smoothedCorners = initialCorners.map((p) => ({ ...p }));
           this.holdAnchorCorners = initialCorners.map((p) => ({ ...p }));
           this.onSpawnFrame(quadToRectMeta(initialCorners));
         }
       } else {
-        this.spawnHoldMs = Math.max(0, this.spawnHoldMs - dtMs * 2);
+        this.spawnHoldMs = Math.max(0, this.spawnHoldMs - dtMs * 2.5);
       }
 
       return { mappedHands, holdProgress: 0 };
@@ -307,7 +293,6 @@ export class GestureController {
     const orderedTarget = orderQuadCorners(rawPts, prevRef);
     const targetArea = polygonArea(orderedTarget);
 
-    // Abaikan jika jari masih terlalu rapat (misal baru mulai membuka dari Diamond)
     if (targetArea < 7200) {
       this.holdMs = Math.max(0, this.holdMs - dtMs * 2);
       return {
@@ -329,7 +314,7 @@ export class GestureController {
     const updatedCorners = this.smoothedCorners.map((p) => ({ ...p }));
     this.onUpdateActiveFrame(quadToRectMeta(updatedCorners));
 
-    // Deteksi diam (Hold Steady) pada seluruh 4 sudut untuk mengunci bingkai
+    // Deteksi diam (Hold Steady) pada 4 sudut untuk mengunci bingkai
     if (!this.holdAnchorCorners || this.holdAnchorCorners.length !== 4) {
       this.holdAnchorCorners = updatedCorners.map((p) => ({ ...p }));
     }
@@ -342,7 +327,7 @@ export class GestureController {
     if (maxDrift < 20) {
       this.holdMs += dtMs;
       if (this.holdMs >= lockHoldMs) {
-        this.resetHold();
+        this.notifyFrameLocked();
         this.onLockFrame();
         return { mappedHands, holdProgress: 1 };
       }

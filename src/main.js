@@ -184,6 +184,7 @@ function selectFilterByIndex(idx) {
 
 let proTopBtn = null;
 let filterPickerModal = null;
+let hudMaxFramesSelect = null;
 
 function syncProButtons() {
   if (!proTopBtn) return;
@@ -194,6 +195,38 @@ function syncProButtons() {
     proTopBtn.textContent = '★ PRO 5K';
     proTopBtn.className = 'win-btn btn-support';
   }
+}
+
+function syncQuickFrameSelector() {
+  if (hudMaxFramesSelect) {
+    hudMaxFramesSelect.value = String(config.maxFrames);
+  }
+}
+
+function setTargetMaxFrames(nextCount) {
+  const clamped = Math.max(1, Math.min(6, Number(nextCount) || 1));
+  config = saveConfig({ ...config, maxFrames: clamped });
+  ui.syncConfig(config);
+  syncQuickFrameSelector();
+
+  // Jika target diturunkan di bawah jumlah bingkai yang sudah ada (sebelum sesi jepret mulai), sesuaikan
+  if (state.phase !== 'FRAME_COUNTDOWN' && state.phase !== 'RESULT') {
+    if (state.frames.length > clamped) {
+      state.frames = state.frames.slice(0, clamped);
+    }
+    if (state.frames.length >= clamped) {
+      state.activeFrame = null;
+      gesture.notifyFrameLocked();
+      if (state.phase === 'IDLE' && state.frames.length > 0) {
+        state.phase = 'BG_COUNTDOWN';
+        state.countdownTimerMs = config.countdownSec * 1000;
+        state.lastCountdownTick = config.countdownSec + 1;
+        startRecapRecording();
+      }
+    }
+  }
+  audio.playClick();
+  syncHud();
 }
 
 function mountStage2Controls() {
@@ -216,6 +249,23 @@ function mountStage2Controls() {
     pickerBtn.textContent = `✦ Filter (${FILTERS.length})`;
     pickerBtn.addEventListener('click', openFilterPicker);
     quickActions.prepend(pickerBtn);
+  }
+
+  // Pemilih cepat jumlah target bingkai (1–6) langsung di layar Photobooth
+  if (quickActions && !document.getElementById('hudMaxFramesSelect')) {
+    hudMaxFramesSelect = document.createElement('select');
+    hudMaxFramesSelect.id = 'hudMaxFramesSelect';
+    hudMaxFramesSelect.className = 'win-btn';
+    hudMaxFramesSelect.title = 'Atur jumlah maksimal bingkai yang ingin dibuat';
+    hudMaxFramesSelect.style.cursor = 'pointer';
+    hudMaxFramesSelect.innerHTML = [1, 2, 3, 4, 5, 6]
+      .map((n) => `<option value="${n}">Target: ${n} Bingkai</option>`)
+      .join('');
+    hudMaxFramesSelect.value = String(config.maxFrames);
+    hudMaxFramesSelect.addEventListener('change', (ev) => {
+      setTargetMaxFrames(ev.target.value);
+    });
+    quickActions.prepend(hudMaxFramesSelect);
   }
 
   const resultActions = document.querySelector('.result-actions');
@@ -439,6 +489,7 @@ function lockActiveFrame() {
     corners: state.activeFrame.corners.map((p) => ({ ...p }))
   });
   state.activeFrame = null;
+  gesture.notifyFrameLocked();
   audio.playLockComplete();
 
   state.phase = 'BG_COUNTDOWN';
@@ -454,6 +505,8 @@ function undoLastFrame() {
   if (state.phase === 'FRAME_COUNTDOWN') return;
   if (state.activeFrame) state.activeFrame = null;
   else state.frames.pop();
+
+  gesture.notifyFrameLocked();
 
   if (state.frames.length === 0) {
     abortRecapRecording();
@@ -486,6 +539,7 @@ function triggerShootNow() {
   if (state.phase === 'FRAME_COUNTDOWN') return;
 
   state.activeFrame = null;
+  gesture.notifyFrameLocked();
   state.phase = 'BG_COUNTDOWN';
   state.countdownTimerMs = 2200;
   state.lastCountdownTick = 3;
@@ -700,7 +754,13 @@ const ldr = new LDRManager(remoteVideo, {
 const gesture = new GestureController({
   onSpawnFrame: (rect) => spawnFrame(rect),
   onUpdateActiveFrame: (rect) => {
-    if (isLdrGuest() || !state.activeFrame || state.isMouseDragging || state.dragCornerIdx >= 0 || state.isMovingFrame) {
+    if (
+      isLdrGuest() ||
+      !state.activeFrame ||
+      state.isMouseDragging ||
+      state.dragCornerIdx >= 0 ||
+      state.isMovingFrame
+    ) {
       return;
     }
     if (Array.isArray(rect.corners) && rect.corners.length === 4) {
@@ -863,6 +923,7 @@ const ui = new UIManager({
 
     config = saveConfig({ ...config, ...nextCfg });
     ui.syncConfig(config);
+    syncQuickFrameSelector();
     gesture.setCalibration({
       gestureConfidence: config.gestureConfidence,
       pinchSensitivity: config.pinchSensitivity
@@ -883,6 +944,7 @@ const ui = new UIManager({
     musicPlayer.setVolume(config.masterVolume);
     musicPlayer.setMuted(config.isMuted);
     ui.syncConfig(config);
+    syncQuickFrameSelector();
     gesture.setCalibration({
       gestureConfidence: config.gestureConfidence,
       pinchSensitivity: config.pinchSensitivity
@@ -911,13 +973,17 @@ function syncHud(syncOpts = {}) {
 
   const proTag = pro.isProActive() ? ' • PRO' : '';
   let badge = `${camera.isDemoMode ? 'DEMO CAM' : 'WEBCAM LIVE'}${proTag}`;
-  let prompt = 'Bentuk DIAMOND / 2 tangan huruf L untuk buat bingkai bebas (bisa trapesium!) — atau tarik dengan mouse.';
+  let prompt = `Bentuk DIAMOND (◇) untuk buat bingkai bebas (target ${config.maxFrames} bingkai) — atau tarik dengan mouse.`;
 
   if (state.activeFrame) {
-    prompt = 'Gerakkan 4 ujung jari (atau seret 4 titik hijau) buat bentuk trapesium / PINCH [F] ganti filter / Tahan 2d [L] kunci.';
+    prompt = 'Gerakkan 4 ujung jari buat bentuk trapesium / PINCH [F] ganti filter / Tahan 2d [L] kunci / [Z] batal.';
   } else if (state.phase === 'BG_COUNTDOWN') {
     badge = 'BG COUNTDOWN';
-    prompt = `Pose untuk LATAR BELAKANG! (${Math.ceil(state.countdownTimerMs / 1000)}d) — atau gambar bingkai tambahan.`;
+    if (state.frames.length >= config.maxFrames) {
+      prompt = `Target ${config.maxFrames} bingkai tercapai! Siap pose LATAR BELAKANG (${Math.ceil(state.countdownTimerMs / 1000)}d) — gestur dikunci agar bebas bergaya!`;
+    } else {
+      prompt = `Pose LATAR BELAKANG (${Math.ceil(state.countdownTimerMs / 1000)}d) — atau bentuk DIAMOND (◇) untuk tambah bingkai (${state.frames.length}/${config.maxFrames}).`;
+    }
   } else if (state.phase === 'FRAME_COUNTDOWN') {
     badge = `SHOOTING #${state.shootingFrameIdx + 1}`;
     prompt = `Pose di dalam BINGKAI #${state.shootingFrameIdx + 1} (${getFilterById(state.frames[state.shootingFrameIdx].filterId).name})!`;
@@ -985,11 +1051,10 @@ function getCanvasCoords(ev) {
 stageCanvas.addEventListener('pointerdown', (ev) => {
   if (isLdrGuest()) return;
   if (state.phase === 'FRAME_COUNTDOWN' || state.phase === 'RESULT') return;
-  if (state.frames.length >= config.maxFrames) return;
+  if (state.frames.length >= config.maxFrames && !state.activeFrame) return;
 
   const pt = getCanvasCoords(ev);
 
-  // Jika sudah ada bingkai aktif, cek apakah klik di salah satu dari 4 titik sudut (untuk bentuk trapesium)
   if (state.activeFrame) {
     const corners = getFrameCorners(state.activeFrame);
     for (let i = 0; i < 4; i += 1) {
@@ -998,7 +1063,6 @@ stageCanvas.addEventListener('pointerdown', (ev) => {
         return;
       }
     }
-    // Jika klik di dalam badan bingkai, geser seluruh bingkai
     if (pointInPolygon(pt, corners)) {
       state.isMovingFrame = true;
       state.dragStart = pt;
@@ -1007,6 +1071,7 @@ stageCanvas.addEventListener('pointerdown', (ev) => {
     }
   }
 
+  if (state.frames.length >= config.maxFrames) return;
   state.isMouseDragging = true;
   state.dragStart = pt;
   spawnFrame({ x: pt.x, y: pt.y, width: 180, height: 130, angle: 0 });
@@ -1016,14 +1081,12 @@ stageCanvas.addEventListener('pointermove', (ev) => {
   if (isLdrGuest() || !state.activeFrame) return;
   const pt = getCanvasCoords(ev);
 
-  // Seret 1 sudut bebas membentuk trapesium
   if (state.dragCornerIdx >= 0) {
     state.activeFrame.corners[state.dragCornerIdx] = { x: pt.x, y: pt.y };
     syncFrameMetaFromCorners(state.activeFrame);
     return;
   }
 
-  // Geser seluruh bingkai
   if (state.isMovingFrame && state.dragOriginCorners) {
     const dx = pt.x - state.dragStart.x;
     const dy = pt.y - state.dragStart.y;
@@ -1093,7 +1156,7 @@ window.addEventListener('keydown', (ev) => {
   const key = ev.key.toLowerCase();
   if (key === 'f') cycleFilter();
   if (key === 'l' || key === 'enter') lockActiveFrame();
-  if (key === 'z') undoLastFrame();
+  if (key === 'z' || key === 'escape') undoLastFrame();
   if (key === 'r') resetSession();
   if (ev.code === 'Space') {
     ev.preventDefault();
@@ -1137,13 +1200,15 @@ function loop(now) {
     });
 
     const guestMode = isLdrGuest();
+    const canAddMoreFrames = state.frames.length < config.maxFrames || Boolean(state.activeFrame);
 
-    if (!guestMode && state.inputMode === 'gesture' && !camera.isDemoMode) {
+    if (!guestMode && canAddMoreFrames && state.inputMode === 'gesture' && !camera.isDemoMode) {
       gesture.processVideoFrame(webcamVideo);
     }
 
     const allowGestures =
       !guestMode &&
+      canAddMoreFrames &&
       state.inputMode === 'gesture' &&
       !camera.isDemoMode &&
       !state.isMouseDragging &&
@@ -1193,7 +1258,7 @@ function loop(now) {
       countdownValue: guestMode ? 0 : countdownValue,
       flashAlpha: guestMode ? 0 : state.flashAlpha,
       holdProgress: guestMode ? 0 : holdProgress,
-      mappedHands: guestMode ? [] : mappedHands,
+      mappedHands: allowGestures ? mappedHands : [],
       isRecordingRecap: guestMode ? false : state.isRecordingRecap,
       timeSec
     });
@@ -1253,6 +1318,7 @@ async function boot() {
   musicPlayer.setVolume(config.masterVolume);
   musicPlayer.setMuted(config.isMuted);
   ui.syncConfig(config);
+  syncQuickFrameSelector();
   ui.syncPlayerUI(musicPlayer.getState());
 
   if (window.innerWidth <= 960) {
