@@ -149,11 +149,15 @@ export class CameraManager {
     ctx.arc(cx, cy + 12, 22, 0.15 * Math.PI, 0.85 * Math.PI);
     ctx.stroke();
 
-    ctx.fillStyle = 'rgba(0,0,0,0.55)';
-    ctx.fillRect(20, 20, 240, 34);
+    const badgeW = 248;
+    const badgeX = Math.round((w - badgeW) / 2);
+    ctx.fillStyle = 'rgba(0,0,0,0.62)';
+    ctx.fillRect(badgeX, 14, badgeW, 32);
     ctx.fillStyle = '#a7f432';
-    ctx.font = 'bold 15px "Space Mono", monospace';
-    ctx.fillText('VIRTUAL DEMO CAM • LIVE', 34, 42);
+    ctx.font = 'bold 14px "Space Mono", monospace';
+    ctx.textAlign = 'center';
+    ctx.fillText('VIRTUAL DEMO CAM • LIVE', w / 2, 35);
+    ctx.textAlign = 'left';
   }
 
   getSource(timeSec) {

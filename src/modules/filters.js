@@ -275,7 +275,8 @@ export function getFrameInnerCorners(corners) {
   };
 }
 
-export function drawCover(ctx, source, dx, dy, dw, dh) {
+export function drawCover(ctx, rawSource, dx, dy, dw, dh) {
+  const source = rawSource?.canvas || rawSource;
   if (!source) return;
   const sw = source.videoWidth || source.naturalWidth || source.width || 0;
   const sh = source.videoHeight || source.naturalHeight || source.height || 0;

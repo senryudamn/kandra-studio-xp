@@ -1,4 +1,10 @@
-import { PRINT_TEMPLATES, STRIP_TEMPLATES, BG_PATTERNS, buildFinalPrintCanvas } from './renderer.js';
+import {
+  PRINT_TEMPLATES,
+  STRIP_TEMPLATES,
+  BG_PATTERNS,
+  buildFinalPrintCanvas,
+  renderTemplatePreviewDataUrl
+} from './renderer.js';
 
 export const STICKER_CATEGORIES = [
   { id: 'pita', label: 'Pita & Coquette' },
@@ -1977,16 +1983,22 @@ function injectStudioStyles() {
     .se-tab-body {
       flex: 1; overflow-y: auto; -webkit-overflow-scrolling: touch;
       padding: 10px; display: flex; flex-direction: column; gap: 10px;
+      min-height: 0;
     }
-    .se-cat-row { display: flex; gap: 5px; overflow-x: auto; padding-bottom: 4px; scrollbar-width: none; }
+    .se-cat-row {
+      display: flex; flex-shrink: 0; align-items: center; gap: 6px;
+      overflow-x: auto; padding-bottom: 4px; min-height: 38px;
+      scrollbar-width: none;
+    }
     .se-cat-row::-webkit-scrollbar { display: none; }
     .se-cat-btn {
-      padding: 5px 9px; border-radius: 3px; border: 1px solid #7f9db9;
+      padding: 6px 10px; min-height: 34px; border-radius: 4px; border: 1px solid #7f9db9;
       background: #ffffff; color: #0a246a; font-family: 'Space Mono', monospace;
-      font-size: 10px; font-weight: 700; cursor: pointer; white-space: nowrap; flex-shrink: 0;
+      font-size: 10.5px; font-weight: 700; cursor: pointer; white-space: nowrap; flex-shrink: 0;
     }
     .se-cat-btn.active { background: #0058e6; color: #ffffff; border-color: #003c9d; }
     .se-sticker-grid {
+      flex-shrink: 0;
       display: grid; grid-template-columns: repeat(auto-fill, minmax(78px, 1fr)); gap: 6px;
     }
     .se-st-btn {
@@ -2004,16 +2016,26 @@ function injectStudioStyles() {
       padding: 1px 4px; border-radius: 2px; font-family: 'Space Mono', monospace;
     }
     .se-photo-upload-box {
+      flex-shrink: 0;
       padding: 10px; border-radius: 4px; background: #fffbeb;
-      border: 1.5px dashed #d97706; display: flex; flex-direction: column; gap: 7px;
+      border: 1.5px solid #d97706; display: flex; flex-direction: column; gap: 7px;
     }
-    .se-template-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 7px; }
+    .se-template-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; }
     .se-tpl-btn {
-      position: relative; padding: 9px 8px; text-align: left;
-      background: #ffffff; border: 1.5px solid #cbd5e1; border-radius: 4px;
-      font-family: 'Space Mono', monospace; font-size: 10.5px; font-weight: 700; cursor: pointer;
+      position: relative; padding: 6px; text-align: left;
+      background: #ffffff; border: 1.5px solid #cbd5e1; border-radius: 5px;
+      font-family: 'Space Mono', monospace; font-size: 10px; font-weight: 700; cursor: pointer;
+      display: flex; flex-direction: column; gap: 5px; color: #0f172a;
+      transition: border-color 0.14s ease, background 0.14s ease;
     }
+    .se-tpl-btn:hover { border-color: #2563eb; background: #f8fafc; }
     .se-tpl-btn.active { border-color: #0058e6; background: #dbeafe; color: #0a246a; }
+    .se-tpl-thumb {
+      width: 100%; height: 92px; object-fit: contain; border-radius: 3px;
+      background: #0f172a; border: 1px solid #cbd5e1; pointer-events: none;
+    }
+    .se-tpl-name { font-size: 10px; line-height: 1.25; }
+    .se-tpl-desc { font-size: 8.5px; font-weight: 400; color: #475569; line-height: 1.2; }
     .se-bg-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
     .se-bg-btn {
       position: relative; padding: 4px; background: #ffffff; border: 1.5px solid #cbd5e1;
@@ -2033,6 +2055,7 @@ function injectStudioStyles() {
       .se-panel-col { border-left: none; border-top: 2px solid #aca899; }
       .se-tip { display: none; }
       .se-sticker-grid { grid-template-columns: repeat(auto-fill, minmax(70px, 1fr)); }
+      .se-cat-btn, .se-tab, .se-footer .win-btn, .se-selected-bar .win-btn { min-height: 44px; }
     }
   `;
   document.head.appendChild(style);
@@ -2301,15 +2324,20 @@ export class StickerEditor {
       const isStrip = Boolean(this.rawComposite?._stripData?.isStrip);
       const activeTemplates = isStrip ? STRIP_TEMPLATES : PRINT_TEMPLATES;
       tabBody.innerHTML = `
-        <div class="field-label">Pilih ${isStrip ? 'Bingkai Foto Strip' : 'Template Bingkai'} (${activeTemplates.length} Gaya)</div>
+        <div class="field-label">Pilih Desain ${isStrip ? 'Bingkai Foto Strip' : 'Template Bingkai'} (${activeTemplates.length} Gaya)</div>
         <div class="se-template-grid">
           ${activeTemplates.map(
-            (t) => `
-              <button type="button" class="se-tpl-btn ${t.id === this.layout ? 'active' : ''}" data-tpl="${t.id}">
-                ${t.isPro && !isPro ? '<span class="se-pro-tag">PRO</span>' : ''}
-                ${t.name}
-              </button>
-            `
+            (t) => {
+              const previewUrl = renderTemplatePreviewDataUrl(t.id, isStrip, this.rawComposite);
+              return `
+                <button type="button" class="se-tpl-btn ${t.id === this.layout ? 'active' : ''}" data-tpl="${t.id}">
+                  ${t.isPro && !isPro ? '<span class="se-pro-tag">PRO</span>' : ''}
+                  <img class="se-tpl-thumb" src="${previewUrl}" alt="Preview ${t.name}" loading="lazy" />
+                  <span class="se-tpl-name">${t.name}</span>
+                  ${t.desc ? `<span class="se-tpl-desc">${t.desc}</span>` : ''}
+                </button>
+              `;
+            }
           ).join('')}
         </div>
 
@@ -2435,7 +2463,7 @@ export class StickerEditor {
           </div>
           <div class="titlebar-controls">
             <button type="button" id="btnSeClearStickers" class="win-btn">Hapus Semua Stiker</button>
-            <button type="button" id="btnSeClose" class="xp-ctrl-btn xp-ctrl-close" title="Tutup">×</button>
+            <button type="button" id="btnSeClose" class="xp-ctrl-btn xp-ctrl-close" title="Tutup" aria-label="Tutup studio stiker">×</button>
           </div>
         </div>
 

@@ -1,3 +1,5 @@
+@import "tailwindcss";
+
 :root {
   --xp-blue-1: #0058e6;
   --xp-blue-2: #2478f8;
@@ -9,30 +11,41 @@
   --win-shadow: #6e6c64;
   --accent-lime: #a7f432;
   --accent-ldr: #0f766e;
-  --accent-support: #d97706;
-  --accent-danger: #d94141;
+  --accent-support: #f59e0b;
+  --accent-danger: #dc2626;
   --ink-dark: #111318;
   --font-ui: 'Tahoma', 'Inter', system-ui, sans-serif;
   --font-mono: 'Space Mono', monospace;
   --font-retro: 'VT323', monospace;
 }
 
-* {
-  box-sizing: border-box;
-  margin: 0;
-  padding: 0;
+@layer base {
+  * {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+  }
+
+  html,
+  body {
+    width: 100%;
+    height: 100%;
+    overflow: hidden;
+    font-family: var(--font-ui);
+    background: #000000;
+    color: var(--ink-dark);
+    user-select: none;
+    -webkit-tap-highlight-color: transparent;
+  }
 }
 
-html,
-body {
-  width: 100%;
-  height: 100%;
-  overflow: hidden;
-  font-family: var(--font-ui);
-  background: #000000;
-  color: var(--ink-dark);
-  user-select: none;
-  -webkit-tap-highlight-color: transparent;
+@keyframes rbPixelFade {
+  0% {
+    opacity: 0.95;
+  }
+  100% {
+    opacity: 0;
+  }
 }
 
 .svg-sprite {
@@ -376,24 +389,27 @@ body {
 /* Desktop Shortcut Icons */
 .xp-desktop-icons {
   position: absolute;
-  top: 18px;
-  left: 16px;
+  top: 16px;
+  left: 14px;
+  bottom: 46px;
   z-index: 5;
   display: flex;
   flex-direction: column;
-  gap: 14px;
+  flex-wrap: wrap;
+  align-content: flex-start;
+  gap: 10px 14px;
 }
 
 .xp-shortcut {
-  width: 92px;
+  width: 112px;
   background: transparent;
   border: 1px solid transparent;
-  border-radius: 4px;
-  padding: 6px 4px;
+  border-radius: 6px;
+  padding: 6px 5px;
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 5px;
+  gap: 6px;
   cursor: pointer;
   color: #ffffff;
   transition: background 0.12s ease, border-color 0.12s ease;
@@ -421,7 +437,9 @@ body {
 .xp-art-note { background: linear-gradient(135deg, #f8fafc, #dbeafe); color: #1e3a8a; }
 .xp-art-folder { background: linear-gradient(135deg, #fde68a, #f59e0b); color: #78350f; }
 .xp-art-music { background: linear-gradient(135deg, #0f172a, #0f766e); color: #a7f432; }
-.xp-art-support { background: linear-gradient(135deg, #f59e0b, #b45309); color: #ffffff; }
+.xp-art-ldr { background: linear-gradient(135deg, #0f766e, #14b8a6); color: #ffffff; }
+.xp-art-pro-active { background: linear-gradient(135deg, #16a34a, #15803d); color: #ffffff; }
+.xp-art-support { background: linear-gradient(135deg, #fde68a, #f59e0b); color: #1c1917; border-color: #b45309; }
 
 .ico-desktop {
   width: 26px;
@@ -429,11 +447,30 @@ body {
 }
 
 .xp-shortcut-label {
+  max-width: 100%;
   font-size: 11px;
-  font-weight: 600;
+  font-weight: 700;
   line-height: 1.25;
   text-align: center;
-  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.92);
+  word-break: break-word;
+  color: #ffffff;
+  background: rgba(10, 26, 58, 0.78);
+  border: 1px solid rgba(255, 255, 255, 0.24);
+  border-radius: 4px;
+  padding: 2px 6px;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.85);
+}
+
+.xp-shortcut:hover .rb-folder-paper.rb-paper-1 {
+  transform: translate(-5px, -5px) rotate(-6deg);
+}
+
+.xp-shortcut:hover .rb-folder-paper.rb-paper-2 {
+  transform: translate(5px, -6px) rotate(6deg);
+}
+
+.xp-shortcut:hover .rb-folder-front {
+  transform: scaleY(0.92) skewX(-3deg);
 }
 
 /* =========================================================
@@ -521,7 +558,7 @@ body {
   position: absolute;
   top: 28px;
   left: 126px;
-  width: min(670px, calc(100vw - 146px));
+  width: min(670px, calc(100vw - 442px));
   max-height: calc(100dvh - 86px);
   z-index: 20;
 }
@@ -610,8 +647,8 @@ body {
   gap: 7px;
   padding: 9px 16px;
   border-radius: 4px;
-  border: 1px solid #1b5c14;
-  background: linear-gradient(180deg, #52b83e 0%, #2f8b22 100%);
+  border: 1px solid #14532d;
+  background: linear-gradient(180deg, #15803d 0%, #166534 100%);
   color: #ffffff;
   font-family: var(--font-mono);
   font-size: 12px;
@@ -772,10 +809,25 @@ body {
 
 .xp-task-head {
   background: linear-gradient(90deg, #ffffff 0%, #c6d3f7 100%);
-  color: #215dc6;
+  color: #0f3a8a;
   font-weight: 700;
   font-size: 12px;
-  padding: 6px 10px;
+  padding: 7px 10px;
+}
+
+.hud-select {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-weight: 700;
+  color: #0f172a;
+  background: #ffffff;
+  border-top: 2px solid #94a3b8;
+  border-left: 2px solid #94a3b8;
+  border-right: 2px solid #ffffff;
+  border-bottom: 2px solid #ffffff;
+  border-radius: 3px;
+  padding: 4px 8px;
+  cursor: pointer;
 }
 
 .comment-form {
@@ -867,7 +919,30 @@ body {
   z-index: 40;
 }
 
+.main-booth-window {
+  max-width: 100%;
+}
+
 .main-booth-window .xp-titlebar {
+  flex-wrap: nowrap;
+}
+
+.booth-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 5px;
+  padding: 5px 8px;
+  background: #dedad0;
+  border-bottom: 1px solid #aca899;
+  width: 100%;
+  min-width: 0;
+}
+
+.booth-toolbar-group {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
   flex-wrap: wrap;
 }
 
@@ -922,14 +997,21 @@ body {
 }
 .win-btn:disabled { opacity: 0.48; cursor: not-allowed; }
 .win-btn-square { padding: 5px 7px; min-width: 28px; }
-.btn-primary { background: #2254d1; color: #ffffff; }
-.btn-primary:hover:not(:disabled) { background: #1b44ad; }
+.btn-primary { background: #1d4ed8; color: #ffffff; }
+.btn-primary:hover:not(:disabled) { background: #1e40af; }
 .btn-ldr { background: var(--accent-ldr); color: #ffffff; }
 .btn-ldr:hover:not(:disabled) { background: #0d625c; }
-.btn-support { background: var(--accent-support); color: #ffffff; }
-.btn-support:hover:not(:disabled) { background: #b45309; }
+.btn-support {
+  background: linear-gradient(180deg, #fcd34d 0%, #f59e0b 100%);
+  color: #1c1917;
+  border-top-color: #fef3c7;
+  border-left-color: #fef3c7;
+  border-right-color: #b45309;
+  border-bottom-color: #b45309;
+}
+.btn-support:hover:not(:disabled) { filter: brightness(1.04); }
 .btn-danger { background: var(--accent-danger); color: #ffffff; }
-.btn-danger:hover:not(:disabled) { background: #b83232; }
+.btn-danger:hover:not(:disabled) { background: #b91c1c; }
 .full-width { width: 100%; padding: 8px 11px; font-size: 11.5px; }
 
 .stage-wrapper {
@@ -990,11 +1072,14 @@ body {
   justify-content: space-between;
   align-items: center;
   gap: 10px;
-  padding: 4px 10px;
+  min-height: 26px;
+  padding: 5px 12px;
   font-family: var(--font-mono);
   font-size: 10.5px;
+  line-height: 1.3;
   border-top: 1px solid #aca899;
   background: #ece9d8;
+  flex-shrink: 0;
 }
 
 /* =========================================================
@@ -1069,6 +1154,11 @@ body {
   cursor: pointer;
   white-space: nowrap;
   flex-shrink: 0;
+  min-width: 0;
+}
+
+.xp-taskbar-tasks {
+  min-width: 0;
 }
 
 .xp-task-btn.active {
@@ -1244,18 +1334,18 @@ body {
 /* XP Taskbar Volume Popup */
 .xp-volume-popup {
   position: fixed;
-  right: 54px;
+  right: 16px;
   bottom: 42px;
-  width: 96px;
+  width: 224px;
   z-index: 85;
   background: #ece9d8;
   border: 2px outset #ffffff;
   box-shadow: 0 8px 22px rgba(0, 0, 0, 0.45);
-  padding: 10px 8px;
+  padding: 12px;
   display: flex;
   flex-direction: column;
-  align-items: center;
-  gap: 8px;
+  align-items: stretch;
+  gap: 9px;
 }
 
 .vol-popup-title {
@@ -1529,6 +1619,7 @@ body {
     top: 14px;
     left: 12px;
     right: 12px;
+    bottom: auto;
     display: grid;
     grid-template-columns: repeat(3, minmax(0, 1fr));
     gap: 10px 6px;
@@ -1633,34 +1724,44 @@ body {
     text-overflow: ellipsis;
   }
 
-  /* Photobooth Kandra Studio.exe: toolbar 1 baris bisa di-swipe + HUD di bawah kamera */
+  /* Photobooth Kandra Studio.exe: titlebar terpisah dari toolbar scroll aman 100% lebar HP */
   .main-booth-window {
     top: 4px;
     left: 4px;
     right: 4px;
-    bottom: 40px;
+    bottom: 42px;
   }
 
   .main-booth-window .xp-titlebar {
     padding: 5px 6px;
     gap: 6px;
-  }
-
-  .main-booth-window .titlebar-controls {
-    width: 100%;
-    overflow-x: auto;
     flex-wrap: nowrap;
-    padding-bottom: 2px;
-    scrollbar-width: none;
   }
 
-  .main-booth-window .titlebar-controls::-webkit-scrollbar {
+  .booth-toolbar {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    padding: 6px;
+    gap: 8px;
+    scrollbar-width: none;
+    -webkit-overflow-scrolling: touch;
+  }
+
+  .booth-toolbar-group {
+    flex-wrap: nowrap;
+    flex-shrink: 0;
+    margin-left: 0 !important;
+  }
+
+  .booth-toolbar::-webkit-scrollbar {
     display: none;
   }
 
-  .main-booth-window .titlebar-controls .win-btn {
-    padding: 4px 8px;
-    font-size: 10px;
+  .booth-toolbar .win-btn,
+  .booth-toolbar .hud-select {
+    min-height: 40px;
+    padding: 6px 10px;
+    font-size: 11px;
     flex-shrink: 0;
   }
 
@@ -1687,19 +1788,25 @@ body {
 
   .hud-guide-text {
     width: 100%;
-    padding: 5px 8px;
-    font-size: 10.5px;
+    padding: 6px 8px;
+    font-size: 11px;
   }
 
   .hud-quick-actions {
     width: 100%;
-    gap: 5px;
+    gap: 6px;
   }
 
   .hud-quick-actions .win-btn {
-    padding: 6px 8px;
-    font-size: 10px;
+    min-height: 44px;
+    padding: 8px 10px;
+    font-size: 11px;
     flex: 1 1 auto;
+  }
+
+  .xp-ctrl-btn {
+    width: 30px;
+    height: 30px;
   }
 
   #statusCenter {
@@ -1708,18 +1815,21 @@ body {
 
   /* Taskbar lebih ringkas agar tidak terpotong di layar HP */
   .xp-start-btn {
-    padding: 0 12px 0 9px;
-    font-size: 14px;
+    padding: 0 10px 0 8px;
+    font-size: 13px;
   }
 
   .xp-taskbar-tasks {
-    padding: 4px 5px;
+    padding: 4px 4px;
+    gap: 4px;
   }
 
   .xp-task-btn {
     padding: 0 8px;
     font-size: 10.5px;
-    max-width: 132px;
+    flex: 1 1 0;
+    min-width: 44px;
+    max-width: 116px;
     overflow: hidden;
   }
 
@@ -1730,7 +1840,7 @@ body {
   }
 
   .xp-systray {
-    padding: 0 7px;
+    padding: 0 6px;
     gap: 3px;
   }
 
@@ -1776,5 +1886,22 @@ body {
   .start-col-right {
     border-left: none;
     border-top: 1px solid #95bdee;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+
+  .xp-boot-bar-fill {
+    animation: none !important;
+    left: 20% !important;
+    width: 60% !important;
   }
 }

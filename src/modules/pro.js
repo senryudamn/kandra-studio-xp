@@ -1,7 +1,7 @@
 import { getApps, getApp, initializeApp } from 'firebase/app';
 import { getFirestore, doc, getDoc, onSnapshot } from 'firebase/firestore';
 
-const SAWERIA_URL = 'https://saweria.co/Imammajid';
+export const SAWERIA_URL = 'https://saweria.co/Imammajid';
 const SESSION_CODE_KEY = 'kandra_pro_session_code_v1';
 const ACTIVE_PASS_KEY = 'kandra_pro_active_pass_v1';
 
@@ -177,15 +177,14 @@ function injectProStyles() {
       width: 100%;
       padding: 10px 14px;
       border-radius: 4px;
-      border: 1px solid #92400e;
-      background: linear-gradient(180deg, #f59e0b 0%, #d97706 58%, #b45309 100%);
-      color: #ffffff;
+      border: 1px solid #b45309;
+      background: linear-gradient(180deg, #fcd34d 0%, #f59e0b 68%, #d97706 100%);
+      color: #1c1917;
       font-family: var(--font-mono, 'Space Mono', monospace);
       font-size: 11.5px;
       font-weight: 700;
       cursor: pointer;
-      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.45), 0 2px 5px rgba(0, 0, 0, 0.22);
-      text-shadow: 0 1px 1px rgba(0, 0, 0, 0.4);
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.55), 0 2px 5px rgba(0, 0, 0, 0.22);
     }
     .pro-xp-cta:hover {
       filter: brightness(1.07);
@@ -226,7 +225,7 @@ function injectProStyles() {
     }
     .pro-xp-details summary {
       background: linear-gradient(90deg, #ffffff 0%, #c6d3f7 100%);
-      color: #215dc6;
+      color: #0f3a8a;
       font-size: 12px;
       font-weight: 700;
       padding: 7px 10px;
@@ -242,7 +241,7 @@ function injectProStyles() {
     .pro-xp-details summary::after {
       content: '▾';
       font-size: 12px;
-      color: #215dc6;
+      color: #0f3a8a;
       transition: transform 0.15s ease;
     }
     .pro-xp-details[open] summary::after {
@@ -318,11 +317,17 @@ export class ProManager {
     this.activePass = this._loadStoredPass();
     this.unsubscribe = null;
     this.modalEl = null;
+    this.modalHandler = null;
     this.contextReason = '';
+    this.lastStatus = null;
 
     injectProStyles();
     this._mountModal();
     this.verifyStoredPass();
+  }
+
+  setModalHandler(handler) {
+    this.modalHandler = handler;
   }
 
   _loadOrCreateSessionCode() {
@@ -467,7 +472,17 @@ export class ProManager {
   openModal(reason = '') {
     this.contextReason = reason;
     this._syncModalState();
-    this.modalEl.classList.remove('hidden');
+    if (this.modalHandler?.onOpen) {
+      this.modalHandler.onOpen({
+        reason: this.contextReason,
+        sessionCode: this.sessionCode,
+        isPro: this.isProActive(),
+        activePass: this.activePass,
+        remainingText: this.getRemainingText()
+      });
+    } else {
+      this.modalEl.classList.remove('hidden');
+    }
     if (this.isProActive()) {
       this.verifyStoredPass();
     } else {
@@ -476,7 +491,8 @@ export class ProManager {
   }
 
   closeModal() {
-    this.modalEl.classList.add('hidden');
+    this.modalEl?.classList.add('hidden');
+    this.modalHandler?.onClose?.();
     this._stopRealtimeWatch();
   }
 
@@ -609,6 +625,8 @@ export class ProManager {
   }
 
   _setStatus(text, type = '') {
+    this.lastStatus = { text, type };
+    this.modalHandler?.onStatus?.(this.lastStatus);
     const el = this.modalEl?.querySelector('#proStatusMsg');
     if (!el) return;
     el.textContent = text;
@@ -618,6 +636,13 @@ export class ProManager {
   }
 
   _syncModalState() {
+    this.modalHandler?.onSync?.({
+      reason: this.contextReason,
+      sessionCode: this.sessionCode,
+      isPro: this.isProActive(),
+      activePass: this.activePass,
+      remainingText: this.getRemainingText()
+    });
     if (!this.modalEl) return;
     const isPro = this.isProActive();
     const activeBox = this.modalEl.querySelector('#proActiveBox');
@@ -658,7 +683,7 @@ export class ProManager {
             <span class="titlebar-text">★ Kandra_Pro_Pass.exe — Aktivasi 24 Jam</span>
           </div>
           <div class="titlebar-controls">
-            <button type="button" class="xp-ctrl-btn xp-ctrl-close" id="btnCloseProModal" title="Tutup">×</button>
+            <button type="button" class="xp-ctrl-btn xp-ctrl-close" id="btnCloseProModal" title="Tutup" aria-label="Tutup jendela Kandra Pro">×</button>
           </div>
         </div>
 
@@ -705,8 +730,16 @@ export class ProManager {
             </div>
 
             <button type="button" class="pro-xp-cta" id="btnOpenSaweriaPro">
-              ★ SALIN KODE &amp; DUKUNG DI SAWERIA (MIN. RP5.000)
+              ★ SALIN KODE &amp; BUKA SAWERIA (MIN. RP5.000)
             </button>
+
+            <button type="button" class="win-btn full-width" id="btnRecheckPayment" style="min-height: 36px; font-weight: 700;">
+              Cek Status Pembayaran
+            </button>
+
+            <div class="tiny-text" style="color: #334155;">
+              Privasi aman: foto &amp; video diproses lokal di browser Anda, tidak pernah diunggah ke server kami.
+            </div>
 
             <div id="proStatusMsg" class="pro-xp-status hidden"></div>
 
@@ -737,11 +770,8 @@ export class ProManager {
                 <summary>Sudah bayar tapi belum terbuka?</summary>
                 <div class="pro-xp-details-body">
                   <span class="tiny-text">
-                    Pastikan nominal minimal <strong>Rp5.000</strong> dan kode <strong data-pro-code-mirror></strong> tertulis di kolom Pesan Saweria, lalu klik tombol cek di bawah.
+                    Pastikan nominal minimal <strong>Rp5.000</strong> dan kode <strong data-pro-code-mirror></strong> tertulis di kolom Pesan Saweria, lalu klik tombol <strong>Cek Status Pembayaran</strong> di atas.
                   </span>
-                  <button type="button" class="win-btn full-width" id="btnRecheckPayment">
-                    Cek Ulang Status Pembayaran
-                  </button>
                 </div>
               </details>
             </div>

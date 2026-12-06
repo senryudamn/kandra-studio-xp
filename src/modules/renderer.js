@@ -13,30 +13,40 @@ import { BRAND_INFO } from './config.js';
 export const STRIP_CAM_RECT = { x: 18, y: 40, w: 896, h: 504 };
 
 export const PRINT_TEMPLATES = [
-  { id: 'xp-viewer', name: 'XP Picture Viewer', isPro: false },
-  { id: 'polaroid-4r', name: 'Polaroid 4R', isPro: false },
-  { id: 'borderless', name: 'Full Borderless', isPro: false },
-  { id: 'coquette-ribbon', name: 'Coquette Ribbon ★', isPro: true },
-  { id: 'film-35mm', name: 'Film 35mm Cinema ★', isPro: true },
-  { id: 'y2k-chrome', name: 'Y2K Chrome Cyber ★', isPro: true },
-  { id: 'pixel-arcade', name: 'Pixel Arcade 8-Bit ★', isPro: true },
-  { id: 'magazine-cover', name: 'Magazine Cover ★', isPro: true }
+  { id: 'xp-viewer', name: 'XP Picture Viewer', desc: 'Jendela Windows XP Luna klasik', badge: 'KLASIK', isPro: false },
+  { id: 'polaroid-4r', name: 'Polaroid 4R', desc: 'Kertas Polaroid archival retro', badge: '4R', isPro: false },
+  { id: 'borderless', name: 'Full Borderless', desc: 'Foto penuh tanpa bingkai luar', badge: 'FULL', isPro: false },
+  { id: 'mac-aqua', name: 'Mac Aqua 2001', desc: 'Pinstripe perak & tombol Aqua', badge: 'OS9', isPro: false },
+  { id: 'zine-riso', name: 'Indie Riso Zine', desc: 'Cetakan majalah indie & halftone', badge: 'ZINE', isPro: false },
+  { id: 'postage-airmail', name: 'Kartu Pos Airmail', desc: 'Tepi perangko bergigi & cap pos', badge: 'POS', isPro: false },
+  { id: 'coquette-ribbon', name: 'Coquette Ribbon ★', desc: 'Renda pink pastel & pita satin', badge: 'PRO', isPro: true },
+  { id: 'film-35mm', name: 'Film 35mm Cinema ★', desc: 'Roll film negatif 35mm Kodak', badge: 'PRO', isPro: true },
+  { id: 'y2k-chrome', name: 'Y2K Chrome Cyber ★', desc: 'Besi krom futuristik era 2000an', badge: 'PRO', isPro: true },
+  { id: 'pixel-arcade', name: 'Pixel Arcade 8-Bit ★', desc: 'Layar konsol arcade neon 8-bit', badge: 'PRO', isPro: true },
+  { id: 'magazine-cover', name: 'Magazine Cover ★', desc: 'Sampul majalah mode editorial', badge: 'PRO', isPro: true },
+  { id: 'cassette-jcard', name: 'Kaset Tape J-Card ★', desc: 'Cover mixtape kaset era 90an', badge: 'PRO', isPro: true },
+  { id: 'manga-panel', name: 'Komik Manga Ink ★', desc: 'Panel komik hitam-putih + cap', badge: 'PRO', isPro: true },
+  { id: 'handheld-pocket', name: 'Game Pocket LCD ★', desc: 'Casing konsol genggam & LED', badge: 'PRO', isPro: true }
 ];
 
-// 12 Tema Foto Strip Unik (4 Gratis + 8 Pro) — fleksibel untuk semua grid 1x1 s.d. 3x2 / 2x3
+// 16 Tema Foto Strip Unik (6 Gratis + 10 Pro) — fleksibel untuk semua grid 1x1 s.d. 3x2 / 2x3
 export const STRIP_TEMPLATES = [
-  { id: 'strip-xp', name: 'XP Photo Strip', isPro: false, pBg: '#ece9d8', pAcc: '#0058e6', pTxt: '#0a246a' },
-  { id: 'strip-classic-white', name: 'Classic 4-Cut Putih', isPro: false, pBg: '#faf8f3', pAcc: '#1e293b', pTxt: '#111827' },
-  { id: 'strip-noir', name: 'Midnight Noir', isPro: false, pBg: '#0f172a', pAcc: '#94a3b8', pTxt: '#f8fafc' },
-  { id: 'strip-newspaper', name: 'Koran Vintage 1998', isPro: false, pBg: '#efe5cf', pAcc: '#292524', pTxt: '#1c1917' },
-  { id: 'strip-coquette', name: 'Coquette Ribbon ★', isPro: true, pBg: '#fff1f5', pAcc: '#f472b6', pTxt: '#9d174d' },
-  { id: 'strip-film35', name: 'Film 35mm Roll ★', isPro: true, pBg: '#141414', pAcc: '#f59e0b', pTxt: '#fde68a' },
-  { id: 'strip-y2k', name: 'Y2K Chrome Cyber ★', isPro: true, pBg: '#e2e8f0', pAcc: '#0284c7', pTxt: '#0f172a' },
-  { id: 'strip-arcade', name: 'Pixel Arcade 8-Bit ★', isPro: true, pBg: '#090d16', pAcc: '#a7f432', pTxt: '#a7f432' },
-  { id: 'strip-boarding', name: 'Boarding Pass LDR ★', isPro: true, pBg: '#f0f9ff', pAcc: '#0284c7', pTxt: '#0c4a6e' },
-  { id: 'strip-scrapbook', name: 'Scrapbook Washi ★', isPro: true, pBg: '#fef3c7', pAcc: '#d97706', pTxt: '#78350f' },
-  { id: 'strip-receipt', name: 'Struk Matcha Cafe ★', isPro: true, pBg: '#f7fee7', pAcc: '#3f6212', pTxt: '#1a2e05' },
-  { id: 'strip-vhs-sleeve', name: 'VHS Tape Sleeve ★', isPro: true, pBg: '#18181b', pAcc: '#ef4444', pTxt: '#facc15' }
+  { id: 'strip-xp', name: 'XP Photo Strip', desc: 'Jendela biru Windows XP Luna', isPro: false, pBg: '#ece9d8', pAcc: '#0058e6', pTxt: '#0a246a' },
+  { id: 'strip-classic-white', name: 'Classic 4-Cut Putih', desc: 'Minimalis galeri Korea putih', isPro: false, pBg: '#faf8f3', pAcc: '#1e293b', pTxt: '#111827' },
+  { id: 'strip-noir', name: 'Midnight Noir', desc: 'Gelap elegan kontras tinggi', isPro: false, pBg: '#0f172a', pAcc: '#94a3b8', pTxt: '#f8fafc' },
+  { id: 'strip-newspaper', name: 'Koran Vintage 1998', desc: 'Arsip surat kabar klasik', isPro: false, pBg: '#efe5cf', pAcc: '#292524', pTxt: '#1c1917' },
+  { id: 'strip-mac-aqua', name: 'Aqua Pinstripe 2001', desc: 'Header Aqua dot & garis perak', isPro: false, pBg: '#f1f5f9', pAcc: '#2563eb', pTxt: '#0f172a' },
+  { id: 'strip-postage', name: 'Prangko Pos Airmail', desc: 'Lubang perangko bergigi & pos', isPro: false, pBg: '#fffdf7', pAcc: '#dc2626', pTxt: '#1e3a8a' },
+  { id: 'strip-coquette', name: 'Coquette Ribbon ★', desc: 'Gingham pink & pita sudut', isPro: true, pBg: '#fff1f5', pAcc: '#f472b6', pTxt: '#9d174d' },
+  { id: 'strip-film35', name: 'Film 35mm Roll ★', desc: 'Bingkai seluloid lubang sprocket', isPro: true, pBg: '#141414', pAcc: '#f59e0b', pTxt: '#fde68a' },
+  { id: 'strip-y2k', name: 'Y2K Chrome Cyber ★', desc: 'Krom metalik + barcode cyber', isPro: true, pBg: '#e2e8f0', pAcc: '#0284c7', pTxt: '#0f172a' },
+  { id: 'strip-arcade', name: 'Pixel Arcade 8-Bit ★', desc: 'HI-SCORE neon retro 8-bit', isPro: true, pBg: '#090d16', pAcc: '#a7f432', pTxt: '#a7f432' },
+  { id: 'strip-boarding', name: 'Boarding Pass LDR ★', desc: 'Tiket penerbangan jarak jauh', isPro: true, pBg: '#f0f9ff', pAcc: '#0284c7', pTxt: '#0c4a6e' },
+  { id: 'strip-scrapbook', name: 'Scrapbook Washi ★', desc: 'Selotip washi kertas grid', isPro: true, pBg: '#fef3c7', pAcc: '#d97706', pTxt: '#78350f' },
+  { id: 'strip-receipt', name: 'Struk Matcha Cafe ★', desc: 'Struk kasir bergerigi Matcha', isPro: true, pBg: '#f7fee7', pAcc: '#3f6212', pTxt: '#1a2e05' },
+  { id: 'strip-vhs-sleeve', name: 'VHS Tape Sleeve ★', desc: 'Sampul kaset video retro 80an', isPro: true, pBg: '#18181b', pAcc: '#ef4444', pTxt: '#facc15' },
+  { id: 'strip-manga', name: 'Komik 4-Koma Manga ★', desc: 'Panel manga Jepang & stempel', isPro: true, pBg: '#fafafa', pAcc: '#18181b', pTxt: '#111827' },
+  { id: 'strip-handheld', name: 'Game Pocket Strip ★', desc: 'Casing konsol 90an & tombol A/B', isPro: true, pBg: '#d4d4d8', pAcc: '#374151', pTxt: '#1f2937' }
 ];
 
 export const BG_PATTERNS = [
@@ -1095,6 +1105,114 @@ function drawBarcodeRow(ctx, cx, y, width = 200, height = 38, color = '#0f172a')
   ctx.restore();
 }
 
+function drawTrafficLights(ctx, x, y, r = 9) {
+  const cols = ['#ef4444', '#f59e0b', '#22c55e'];
+  cols.forEach((c, idx) => {
+    ctx.save();
+    ctx.beginPath();
+    ctx.arc(x + idx * (r * 3), y, r, 0, Math.PI * 2);
+    ctx.fillStyle = c;
+    ctx.fill();
+    ctx.strokeStyle = 'rgba(0,0,0,0.28)';
+    ctx.lineWidth = 1.5;
+    ctx.stroke();
+    ctx.restore();
+  });
+}
+
+function drawPerforatedBorder(ctx, rx, ry, rw, rh, notchR = 11, step = 30, fillColor = '#0f172a') {
+  ctx.save();
+  ctx.fillStyle = fillColor;
+  for (let x = rx + step * 0.5; x < rx + rw - 6; x += step) {
+    ctx.beginPath();
+    ctx.arc(x, ry, notchR, 0, Math.PI * 2);
+    ctx.arc(x, ry + rh, notchR, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  for (let y = ry + step * 0.5; y < ry + rh - 6; y += step) {
+    ctx.beginPath();
+    ctx.arc(rx, y, notchR, 0, Math.PI * 2);
+    ctx.arc(rx + rw, y, notchR, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  ctx.restore();
+}
+
+function drawAirmailStripeRect(ctx, x, y, w, h, thickness = 16) {
+  ctx.save();
+  ctx.beginPath();
+  ctx.rect(x, y, w, h);
+  ctx.clip();
+  const colors = ['#dc2626', '#ffffff', '#1d4ed8', '#ffffff'];
+  let idx = 0;
+  for (let d = -h; d < w + h; d += thickness * 1.4) {
+    ctx.fillStyle = colors[idx % colors.length];
+    ctx.beginPath();
+    ctx.moveTo(x + d, y);
+    ctx.lineTo(x + d + thickness, y);
+    ctx.lineTo(x + d + thickness - h, y + h);
+    ctx.lineTo(x + d - h, y + h);
+    ctx.closePath();
+    ctx.fill();
+    idx += 1;
+  }
+  ctx.restore();
+}
+
+function drawHalftoneCorner(ctx, cx, cy, count = 6, color = '#111827') {
+  ctx.save();
+  ctx.fillStyle = color;
+  for (let r = 0; r < count; r += 1) {
+    for (let c = 0; c < count - r; c += 1) {
+      const radius = Math.max(2, 6 - (r + c) * 0.65);
+      ctx.beginPath();
+      ctx.arc(cx + c * 16, cy + r * 16, radius, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  }
+  ctx.restore();
+}
+
+function drawHankouSeal(ctx, x, y, charText = '写') {
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.rotate(-0.08);
+  ctx.fillStyle = '#dc2626';
+  ctx.fillRect(-26, -26, 52, 52);
+  ctx.strokeStyle = '#fef2f2';
+  ctx.lineWidth = 3;
+  ctx.strokeRect(-22, -22, 44, 44);
+  ctx.fillStyle = '#ffffff';
+  ctx.font = 'bold 26px serif';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillText(charText, 0, 2);
+  ctx.restore();
+}
+
+function drawCassetteSpool(ctx, cx, cy, r = 24) {
+  ctx.save();
+  ctx.beginPath();
+  ctx.arc(cx, cy, r, 0, Math.PI * 2);
+  ctx.fillStyle = '#ffffff';
+  ctx.fill();
+  ctx.strokeStyle = '#0f172a';
+  ctx.lineWidth = 3;
+  ctx.stroke();
+
+  ctx.fillStyle = '#0f172a';
+  for (let i = 0; i < 6; i += 1) {
+    const a = (i * Math.PI) / 3;
+    ctx.beginPath();
+    ctx.arc(cx + Math.cos(a) * (r * 0.55), cy + Math.sin(a) * (r * 0.55), r * 0.16, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  ctx.beginPath();
+  ctx.arc(cx, cy, r * 0.28, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.restore();
+}
+
 function buildPhotoStripCanvas(stripData, layout, footerTitle, footerSub, watermarkLine, studioOptions = {}) {
   const photos = stripData.photos || [];
   const cols = Math.max(1, Math.min(3, Number(stripData.cols) || 1));
@@ -1175,6 +1293,25 @@ function buildPhotoStripCanvas(stripData, layout, footerTitle, footerSub, waterm
     ctx.fillRect(0, 0, out.width, out.height);
   } else if (layout === 'strip-vhs-sleeve' && !customBgSelected) {
     ctx.fillStyle = '#18181b';
+    ctx.fillRect(0, 0, out.width, out.height);
+  } else if (layout === 'strip-mac-aqua' && !customBgSelected) {
+    ctx.fillStyle = '#eef2f7';
+    ctx.fillRect(0, 0, out.width, out.height);
+    ctx.fillStyle = 'rgba(148, 163, 184, 0.16)';
+    for (let y = 0; y < out.height; y += 6) ctx.fillRect(0, y, out.width, 2);
+  } else if (layout === 'strip-postage' && !customBgSelected) {
+    ctx.fillStyle = '#1e293b';
+    ctx.fillRect(0, 0, out.width, out.height);
+    ctx.fillStyle = '#fffdf7';
+    ctx.fillRect(18, 18, out.width - 36, out.height - 36);
+    drawPerforatedBorder(ctx, 18, 18, out.width - 36, out.height - 36, 9, 26, '#1e293b');
+  } else if (layout === 'strip-manga' && !customBgSelected) {
+    ctx.fillStyle = '#f8fafc';
+    ctx.fillRect(0, 0, out.width, out.height);
+    drawHalftoneCorner(ctx, 32, 32, 6, '#0f172a');
+    drawHalftoneCorner(ctx, out.width - 110, out.height - 110, 6, '#0f172a');
+  } else if (layout === 'strip-handheld' && !customBgSelected) {
+    ctx.fillStyle = '#d4d4d8';
     ctx.fillRect(0, 0, out.width, out.height);
   } else {
     let effBg = bgChoice;
@@ -1386,6 +1523,57 @@ function buildPhotoStripCanvas(stripData, layout, footerTitle, footerSub, waterm
     ctx.textAlign = 'center';
     ctx.fillText(`1UP • ${footerTitle} • HI-SCORE`, out.width / 2, 68);
     ctx.textAlign = 'left';
+  } else if (layout === 'strip-mac-aqua') {
+    const mx = 24;
+    const my = 20;
+    ctx.strokeStyle = '#64748b';
+    ctx.lineWidth = 3;
+    ctx.strokeRect(mx, my, out.width - mx * 2, out.height - my * 2);
+
+    const g = ctx.createLinearGradient(0, my, 0, my + 56);
+    g.addColorStop(0, '#ffffff');
+    g.addColorStop(1, '#cbd5e1');
+    ctx.fillStyle = g;
+    ctx.fillRect(mx + 2, my + 2, out.width - mx * 2 - 4, 52);
+    drawTrafficLights(ctx, mx + 24, my + 28, 8);
+
+    ctx.fillStyle = '#0f172a';
+    ctx.font = 'bold 21px "Space Mono", monospace';
+    ctx.textAlign = 'center';
+    ctx.fillText(`${footerTitle.slice(0, 16)}.PNG`, out.width / 2 + 24, my + 35);
+    ctx.textAlign = 'left';
+  } else if (layout === 'strip-postage') {
+    drawAirmailStripeRect(ctx, 32, 32, out.width - 64, 16, 18);
+    drawAirmailStripeRect(ctx, 32, out.height - 48, out.width - 64, 16, 18);
+    ctx.fillStyle = '#1e3a8a';
+    ctx.font = 'bold 24px "Space Mono", monospace';
+    ctx.textAlign = 'center';
+    ctx.fillText(`PAR AVION ✈ ${footerTitle.slice(0, 16)}`, out.width / 2, 82);
+    ctx.textAlign = 'left';
+  } else if (layout === 'strip-manga') {
+    ctx.strokeStyle = '#09090b';
+    ctx.lineWidth = 8;
+    ctx.strokeRect(20, 20, out.width - 40, out.height - 40);
+    ctx.fillStyle = '#09090b';
+    ctx.fillRect(36, 36, out.width - 72, 44);
+    ctx.fillStyle = '#ffffff';
+    ctx.font = 'bold 24px "Space Mono", monospace';
+    ctx.textAlign = 'center';
+    ctx.fillText(`★ ${footerTitle.slice(0, 14)} // 4-KOMA!!`, out.width / 2, 66);
+    ctx.textAlign = 'left';
+    drawHankouSeal(ctx, out.width - 66, out.height - 76, '写');
+  } else if (layout === 'strip-handheld') {
+    ctx.fillStyle = '#3f3f46';
+    ctx.beginPath();
+    ctx.roundRect(22, 22, out.width - 44, out.height - footerH - 22, 18);
+    ctx.fill();
+    ctx.fillStyle = '#ef4444';
+    ctx.beginPath();
+    ctx.arc(46, 62, 6, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = '#e4e4e7';
+    ctx.font = 'bold 17px "Space Mono", monospace';
+    ctx.fillText('BATTERY   •   DOT MATRIX POCKET STUDIO', 62, 68);
   } else {
     ctx.strokeStyle = darkTheme ? 'rgba(255,255,255,0.22)' : 'rgba(15,23,42,0.16)';
     ctx.lineWidth = 4;
@@ -1432,18 +1620,26 @@ function buildPhotoStripCanvas(stripData, layout, footerTitle, footerSub, waterm
           ? '#38bdf8'
           : layout === 'strip-xp'
             ? '#003c9d'
-            : layout === 'strip-boarding'
-              ? '#0284c7'
-              : layout === 'strip-vhs-sleeve'
-                ? '#facc15'
-                : layout === 'strip-film35'
-                  ? '#57534e'
-                  : layout === 'strip-receipt'
-                    ? '#3f6212'
-                    : darkTheme
-                      ? '#e2e8f0'
-                      : '#1c1917';
-    ctx.lineWidth = layout === 'strip-coquette' ? 6 : 4;
+            : layout === 'strip-mac-aqua'
+              ? '#64748b'
+              : layout === 'strip-postage'
+                ? '#1e3a8a'
+                : layout === 'strip-handheld'
+                  ? '#8bac0f'
+                  : layout === 'strip-manga'
+                    ? '#09090b'
+                    : layout === 'strip-boarding'
+                      ? '#0284c7'
+                      : layout === 'strip-vhs-sleeve'
+                        ? '#facc15'
+                        : layout === 'strip-film35'
+                          ? '#57534e'
+                          : layout === 'strip-receipt'
+                            ? '#3f6212'
+                            : darkTheme
+                              ? '#e2e8f0'
+                              : '#1c1917';
+    ctx.lineWidth = layout === 'strip-coquette' || layout === 'strip-manga' ? 6 : 4;
     ctx.strokeRect(sx, sy, slotW, slotH);
 
     if (layout === 'strip-coquette') {
@@ -1457,6 +1653,15 @@ function buildPhotoStripCanvas(stripData, layout, footerTitle, footerSub, waterm
       ctx.fillStyle = '#f59e0b';
       ctx.font = 'bold 16px "Space Mono", monospace';
       ctx.fillText(`0${i + 1}A`, sx + 10, sy + slotH + 22);
+    } else if (layout === 'strip-manga') {
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(sx + 10, sy + 10, 48, 30);
+      ctx.strokeStyle = '#09090b';
+      ctx.lineWidth = 3;
+      ctx.strokeRect(sx + 10, sy + 10, 48, 30);
+      ctx.fillStyle = '#09090b';
+      ctx.font = 'bold 18px "Space Mono", monospace';
+      ctx.fillText(`#${i + 1}`, sx + 18, sy + 31);
     }
   }
 
@@ -1501,6 +1706,25 @@ function buildPhotoStripCanvas(stripData, layout, footerTitle, footerSub, waterm
     ctx.fillStyle = '#facc15';
     ctx.font = '19px "Space Mono", monospace';
     ctx.fillText(watermarkLine || footerSub, out.width / 2, footCenterY + 12);
+  } else if (layout === 'strip-handheld') {
+    const dcx = 112;
+    const dcy = footCenterY + 2;
+    ctx.fillStyle = '#27272a';
+    ctx.fillRect(dcx - 28, dcy - 9, 56, 18);
+    ctx.fillRect(dcx - 9, dcy - 28, 18, 56);
+
+    ctx.fillStyle = '#be185d';
+    ctx.beginPath();
+    ctx.arc(out.width - 134, dcy + 10, 17, 0, Math.PI * 2);
+    ctx.arc(out.width - 88, dcy - 10, 17, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.fillStyle = '#1e3a8a';
+    ctx.font = 'italic bold 28px Georgia, serif';
+    ctx.fillText(`${footerTitle.slice(0, 14)} POCKET`, out.width / 2, footCenterY - 6);
+    ctx.font = '16px "Space Mono", monospace';
+    ctx.fillStyle = '#3f3f46';
+    ctx.fillText(watermarkLine || footerSub, out.width / 2, footCenterY + 28);
   } else {
     ctx.fillStyle =
       layout === 'strip-coquette'
@@ -1857,6 +2081,293 @@ export function buildFinalPrintCanvas(rawComposite, config, layoutOverride, stud
       ctx.fillStyle = '#e2e8f0';
       ctx.fillText(watermarkLine, 64, out.height - 72);
     }
+  } else if (layout === 'mac-aqua') {
+    out.width = 1520;
+    out.height = 1040;
+    ctx = out.getContext('2d');
+    drawBackgroundPattern(ctx, out.width, out.height, studioOptions.bgPatternId || 'baby-blue');
+
+    const wx = 72;
+    const wy = 58;
+    const ww = out.width - 144;
+    const wh = out.height - 116;
+
+    ctx.save();
+    ctx.shadowColor = 'rgba(15, 23, 42, 0.32)';
+    ctx.shadowBlur = 24;
+    ctx.fillStyle = '#f8fafc';
+    ctx.beginPath();
+    ctx.roundRect(wx, wy, ww, wh, 14);
+    ctx.fill();
+    ctx.restore();
+
+    ctx.fillStyle = 'rgba(148, 163, 184, 0.14)';
+    for (let y = wy + 52; y < wy + wh - 6; y += 6) ctx.fillRect(wx + 2, y, ww - 4, 2);
+
+    const bar = ctx.createLinearGradient(0, wy, 0, wy + 52);
+    bar.addColorStop(0, '#ffffff');
+    bar.addColorStop(1, '#cbd5e1');
+    ctx.fillStyle = bar;
+    ctx.beginPath();
+    ctx.roundRect(wx, wy, ww, 52, [14, 14, 0, 0]);
+    ctx.fill();
+
+    ctx.strokeStyle = '#64748b';
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.roundRect(wx, wy, ww, wh, 14);
+    ctx.stroke();
+
+    drawTrafficLights(ctx, wx + 28, wy + 26, 9);
+
+    ctx.fillStyle = '#0f172a';
+    ctx.font = 'bold 20px "Space Mono", monospace';
+    ctx.textAlign = 'center';
+    ctx.fillText(`${footerTitle} — Aqua Preview`, out.width / 2, wy + 33);
+    ctx.textAlign = 'left';
+
+    const imgX = wx + 24;
+    const imgY = wy + 68;
+    const imgW = ww - 48;
+    const imgH = wh - 134;
+    drawCover(ctx, rawComposite, imgX, imgY, imgW, imgH);
+    ctx.strokeStyle = '#475569';
+    ctx.lineWidth = 2;
+    ctx.strokeRect(imgX, imgY, imgW, imgH);
+
+    ctx.fillStyle = '#1e293b';
+    ctx.font = 'bold 17px "Space Mono", monospace';
+    ctx.fillText(footerSub, imgX, wy + wh - 24);
+    if (watermarkLine) {
+      ctx.textAlign = 'right';
+      ctx.fillText(watermarkLine, imgX + imgW, wy + wh - 24);
+      ctx.textAlign = 'left';
+    }
+  } else if (layout === 'zine-riso') {
+    out.width = 1520;
+    out.height = 1080;
+    ctx = out.getContext('2d');
+    ctx.fillStyle = '#faf5ea';
+    ctx.fillRect(0, 0, out.width, out.height);
+
+    drawHalftoneCorner(ctx, 36, 36, 8, '#0284c7');
+    drawHalftoneCorner(ctx, out.width - 150, 36, 8, '#e11d48');
+
+    ctx.fillStyle = '#111827';
+    ctx.fillRect(88, 92, out.width - 140, out.height - 170);
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(72, 74, out.width - 144, out.height - 170);
+    ctx.strokeStyle = '#111827';
+    ctx.lineWidth = 6;
+    ctx.strokeRect(72, 74, out.width - 144, out.height - 170);
+
+    const imgX = 96;
+    const imgY = 148;
+    const imgW = out.width - 192;
+    const imgH = out.height - 300;
+    drawCover(ctx, rawComposite, imgX, imgY, imgW, imgH);
+    ctx.strokeStyle = '#111827';
+    ctx.lineWidth = 4;
+    ctx.strokeRect(imgX, imgY, imgW, imgH);
+
+    ctx.fillStyle = '#111827';
+    ctx.font = 'bold 28px "Space Mono", monospace';
+    ctx.fillText(`RISO-ZINE // ${footerTitle}`, imgX, 124);
+    drawBarcodeRow(ctx, out.width - 196, out.height - 72, 190, 40, '#111827');
+    ctx.font = '18px "Space Mono", monospace';
+    ctx.fillText(watermarkLine || footerSub, 72, out.height - 46);
+  } else if (layout === 'postage-airmail') {
+    out.width = 1540;
+    out.height = 1080;
+    ctx = out.getContext('2d');
+    ctx.fillStyle = '#1e293b';
+    ctx.fillRect(0, 0, out.width, out.height);
+
+    const sx = 38;
+    const sy = 38;
+    const sw = out.width - 76;
+    const sh = out.height - 76;
+    ctx.fillStyle = '#fffdf7';
+    ctx.fillRect(sx, sy, sw, sh);
+    drawPerforatedBorder(ctx, sx, sy, sw, sh, 12, 34, '#1e293b');
+    drawAirmailStripeRect(ctx, sx + 26, sy + 24, sw - 52, 20, 22);
+    drawAirmailStripeRect(ctx, sx + 26, sy + sh - 44, sw - 52, 20, 22);
+
+    const imgX = sx + 56;
+    const imgY = sy + 64;
+    const imgW = sw - 112;
+    const imgH = sh - 190;
+    drawCover(ctx, rawComposite, imgX, imgY, imgW, imgH);
+    ctx.strokeStyle = '#1e3a8a';
+    ctx.lineWidth = 4;
+    ctx.strokeRect(imgX, imgY, imgW, imgH);
+
+    ctx.fillStyle = '#1e3a8a';
+    ctx.font = 'bold 28px "Space Mono", monospace';
+    ctx.fillText(`✈ PAR AVION • ${footerTitle}`, imgX, sy + sh - 78);
+    if (watermarkLine) {
+      ctx.textAlign = 'right';
+      ctx.fillStyle = '#dc2626';
+      ctx.font = 'bold 19px "Space Mono", monospace';
+      ctx.fillText(watermarkLine, imgX + imgW, sy + sh - 78);
+      ctx.textAlign = 'left';
+    }
+  } else if (layout === 'cassette-jcard') {
+    out.width = 1560;
+    out.height = 1080;
+    ctx = out.getContext('2d');
+    drawBackgroundPattern(ctx, out.width, out.height, studioOptions.bgPatternId || 'midnight-dark');
+
+    const pad = 64;
+    const cw = out.width - pad * 2;
+    const ch = out.height - pad * 2;
+    ctx.fillStyle = '#fef3c7';
+    ctx.fillRect(pad, pad, cw, ch);
+    ctx.fillStyle = '#0f172a';
+    ctx.fillRect(pad, pad, 130, ch);
+    ctx.fillRect(pad + 130, pad, cw - 130, 88);
+
+    ctx.save();
+    ctx.translate(pad + 72, out.height / 2);
+    ctx.rotate(-Math.PI / 2);
+    ctx.fillStyle = '#f59e0b';
+    ctx.font = 'bold 28px "Space Mono", monospace';
+    ctx.textAlign = 'center';
+    ctx.fillText(`SIDE A  //  ${footerTitle.slice(0, 18)}  //  C-60`, 0, 0);
+    ctx.restore();
+
+    drawCassetteSpool(ctx, pad + 205, pad + 44, 24);
+    drawCassetteSpool(ctx, pad + cw - 75, pad + 44, 24);
+
+    ctx.fillStyle = '#ffffff';
+    ctx.font = 'bold 26px "Space Mono", monospace';
+    ctx.textAlign = 'center';
+    ctx.fillText('HI-FI STEREO MIXTAPE MEMORIES', pad + 130 + (cw - 130) / 2, pad + 54);
+    ctx.textAlign = 'left';
+
+    const imgX = pad + 158;
+    const imgY = pad + 114;
+    const imgW = cw - 186;
+    const imgH = ch - 216;
+    drawCover(ctx, rawComposite, imgX, imgY, imgW, imgH);
+    ctx.strokeStyle = '#0f172a';
+    ctx.lineWidth = 4;
+    ctx.strokeRect(imgX, imgY, imgW, imgH);
+
+    ctx.fillStyle = '#78350f';
+    ctx.font = 'bold 21px "Space Mono", monospace';
+    ctx.fillText(watermarkLine || footerSub, imgX, pad + ch - 40);
+  } else if (layout === 'manga-panel') {
+    out.width = 1520;
+    out.height = 1080;
+    ctx = out.getContext('2d');
+    ctx.fillStyle = '#f8fafc';
+    ctx.fillRect(0, 0, out.width, out.height);
+
+    drawHalftoneCorner(ctx, 28, 28, 9, '#0f172a');
+    drawHalftoneCorner(ctx, out.width - 170, out.height - 170, 9, '#0f172a');
+
+    ctx.strokeStyle = '#09090b';
+    ctx.lineWidth = 10;
+    ctx.strokeRect(48, 48, out.width - 96, out.height - 96);
+
+    const imgX = 82;
+    const imgY = 82;
+    const imgW = out.width - 164;
+    const imgH = out.height - 220;
+    drawCover(ctx, rawComposite, imgX, imgY, imgW, imgH);
+    ctx.strokeStyle = '#09090b';
+    ctx.lineWidth = 8;
+    ctx.strokeRect(imgX, imgY, imgW, imgH);
+
+    // Label komik di pojok atas kiri
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(imgX + 18, imgY + 18, 260, 48);
+    ctx.strokeStyle = '#09090b';
+    ctx.lineWidth = 4;
+    ctx.strokeRect(imgX + 18, imgY + 18, 260, 48);
+    ctx.fillStyle = '#09090b';
+    ctx.font = 'bold 24px "Space Mono", monospace';
+    ctx.fillText('SNAP!! ★ カシャッ', imgX + 32, imgY + 50);
+
+    drawHankouSeal(ctx, out.width - 96, out.height - 92, '写');
+
+    ctx.fillStyle = '#09090b';
+    ctx.font = 'bold 28px "Space Mono", monospace';
+    ctx.fillText(`${footerTitle} // MANGA EDITION`, imgX, out.height - 86);
+    if (watermarkLine) {
+      ctx.font = '18px "Space Mono", monospace';
+      ctx.fillText(watermarkLine, imgX, out.height - 56);
+    }
+  } else if (layout === 'handheld-pocket') {
+    out.width = 1480;
+    out.height = 1140;
+    ctx = out.getContext('2d');
+    drawBackgroundPattern(ctx, out.width, out.height, studioOptions.bgPatternId || 'pastel-aura');
+
+    const pad = 64;
+    const cw = out.width - pad * 2;
+    const ch = out.height - pad * 2;
+    ctx.fillStyle = '#d4d4d8';
+    ctx.beginPath();
+    ctx.roundRect(pad, pad, cw, ch, [18, 18, 86, 18]);
+    ctx.fill();
+    ctx.strokeStyle = '#52525b';
+    ctx.lineWidth = 5;
+    ctx.stroke();
+
+    // Bezel layar dark gray
+    const bx = pad + 42;
+    const by = pad + 38;
+    const bw = cw - 84;
+    const bh = ch - 180;
+    ctx.fillStyle = '#3f3f46';
+    ctx.beginPath();
+    ctx.roundRect(bx, by, bw, bh, [14, 14, 48, 14]);
+    ctx.fill();
+
+    ctx.fillStyle = '#ef4444';
+    ctx.beginPath();
+    ctx.arc(bx + 36, by + 34, 8, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = '#e4e4e7';
+    ctx.font = 'bold 18px "Space Mono", monospace';
+    ctx.fillText('BATTERY    DOT MATRIX WITH STEREO SOUND', bx + 62, by + 40);
+
+    const imgX = bx + 68;
+    const imgY = by + 64;
+    const imgW = bw - 136;
+    const imgH = bh - 102;
+    drawCover(ctx, rawComposite, imgX, imgY, imgW, imgH);
+    ctx.strokeStyle = '#8bac0f';
+    ctx.lineWidth = 8;
+    ctx.strokeRect(imgX, imgY, imgW, imgH);
+
+    // D-pad & A/B button decorative vector in bottom console chin
+    const dcx = pad + 118;
+    const dcy = pad + ch - 68;
+    ctx.fillStyle = '#27272a';
+    ctx.fillRect(dcx - 30, dcy - 10, 60, 20);
+    ctx.fillRect(dcx - 10, dcy - 30, 20, 60);
+
+    ctx.fillStyle = '#be185d';
+    ctx.beginPath();
+    ctx.arc(pad + cw - 170, dcy + 10, 20, 0, Math.PI * 2);
+    ctx.arc(pad + cw - 112, dcy - 12, 20, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.fillStyle = '#1e3a8a';
+    ctx.font = 'italic bold 28px Georgia, serif';
+    ctx.textAlign = 'center';
+    ctx.fillText(`${footerTitle} POCKET`, out.width / 2, dcy + 6);
+    ctx.textAlign = 'left';
+    if (watermarkLine) {
+      ctx.font = '16px "Space Mono", monospace';
+      ctx.fillStyle = '#3f3f46';
+      ctx.textAlign = 'center';
+      ctx.fillText(watermarkLine, out.width / 2, dcy + 36);
+      ctx.textAlign = 'left';
+    }
   } else {
     out.width = 1500;
     out.height = 1000;
@@ -1917,4 +2428,97 @@ export function buildFinalPrintCanvas(rawComposite, config, layoutOverride, stud
   }
 
   return out;
+}
+
+// =========================================================
+// GENERATOR PRATINJAU VISUAL BINGKAI (TERCACHE)
+// =========================================================
+let cachedSamplePhoto = null;
+const frameThumbCache = new Map();
+
+function getSamplePreviewComposite(isStrip) {
+  if (!isStrip && cachedSamplePhoto) return cachedSamplePhoto;
+
+  const sample = document.createElement('canvas');
+  sample.width = 480;
+  sample.height = 320;
+  const ctx = sample.getContext('2d');
+
+  // Latar studio pastel retro & siluet estetik
+  const sky = ctx.createLinearGradient(0, 0, 0, 320);
+  sky.addColorStop(0, '#38bdf8');
+  sky.addColorStop(0.55, '#bae6fd');
+  sky.addColorStop(0.57, '#84cc16');
+  sky.addColorStop(1, '#3f6212');
+  ctx.fillStyle = sky;
+  ctx.fillRect(0, 0, 480, 320);
+
+  // Jendela XP kecil di dalam foto sampel
+  ctx.fillStyle = '#ffffff';
+  ctx.fillRect(150, 62, 180, 178);
+  ctx.fillStyle = '#1d4ed8';
+  ctx.fillRect(150, 62, 180, 22);
+  ctx.fillStyle = '#fde68a';
+  ctx.beginPath();
+  ctx.arc(240, 146, 36, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = '#0f172a';
+  ctx.beginPath();
+  ctx.arc(240, 218, 42, Math.PI, 0);
+  ctx.fill();
+
+  if (isStrip) {
+    sample._stripData = {
+      isStrip: true,
+      photos: [sample, sample, sample],
+      cols: 1,
+      rows: 3
+    };
+  } else {
+    cachedSamplePhoto = sample;
+  }
+  return sample;
+}
+
+export function renderTemplatePreviewDataUrl(templateId, isStrip = false, userRawCanvas = null) {
+  const modeKey = isStrip ? 'strip' : 'print';
+  const hasUserSource = Boolean(userRawCanvas);
+  const cacheKey = `${modeKey}:${templateId}:${hasUserSource ? 'user' : 'sample'}`;
+
+  if (!hasUserSource && frameThumbCache.has(cacheKey)) {
+    return frameThumbCache.get(cacheKey);
+  }
+
+  const raw = userRawCanvas || getSamplePreviewComposite(isStrip);
+  const rendered = buildFinalPrintCanvas(
+    raw,
+    { showWatermark: false, printLayout: templateId },
+    templateId,
+    {
+      isPro: true,
+      showDate: false,
+      customTitle: 'KANDRA',
+      customSubtitle: 'MEMORIES'
+    }
+  );
+
+  const thumb = document.createElement('canvas');
+  const maxDim = 250;
+  const ratio = rendered.width / rendered.height;
+  if (ratio >= 1) {
+    thumb.width = maxDim;
+    thumb.height = Math.round(maxDim / ratio);
+  } else {
+    thumb.height = maxDim;
+    thumb.width = Math.round(maxDim * ratio);
+  }
+  const tCtx = thumb.getContext('2d');
+  tCtx.drawImage(rendered, 0, 0, thumb.width, thumb.height);
+  const url = thumb.toDataURL('image/jpeg', 0.82);
+
+  if (!hasUserSource) {
+    if (frameThumbCache.size > 48) frameThumbCache.clear();
+    frameThumbCache.set(cacheKey, url);
+  }
+  return url;
 }

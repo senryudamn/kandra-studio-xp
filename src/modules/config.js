@@ -11,7 +11,7 @@ export const DEFAULT_CONFIG = {
   countdownSec: 5,
   lockHoldMs: 2000,
   maxFrames: 6,
-  printLayout: 'retro-os', // 'retro-os' | 'polaroid-4r' | 'borderless'
+  printLayout: 'xp-viewer', // 'xp-viewer' | 'polaroid-4r' | 'borderless'
   mirrorCamera: true,
   soundEnabled: true,
   masterVolume: 0.6,
@@ -30,7 +30,11 @@ export function loadConfig() {
   try {
     const saved = localStorage.getItem(STORAGE_KEY);
     if (!saved) return { ...DEFAULT_CONFIG };
-    return { ...DEFAULT_CONFIG, ...JSON.parse(saved) };
+    const merged = { ...DEFAULT_CONFIG, ...JSON.parse(saved) };
+    if (!merged.printLayout || merged.printLayout === 'retro-os') {
+      merged.printLayout = 'xp-viewer';
+    }
+    return merged;
   } catch {
     return { ...DEFAULT_CONFIG };
   }

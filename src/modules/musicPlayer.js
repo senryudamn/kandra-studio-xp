@@ -206,9 +206,14 @@ export class RetroMusicPlayer {
   }
 
   getState() {
+    const track = this.getCurrentTrack();
     return {
       isPlaying: this.isPlaying,
-      track: this.getCurrentTrack()
+      trackIndex: this.trackIdx,
+      track,
+      trackTitle: track?.title || 'XP Breeze',
+      volume: this.volume,
+      isMuted: this.isMuted
     };
   }
 

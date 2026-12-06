@@ -1,0 +1,362 @@
+import { PRINT_TEMPLATES } from '../modules/renderer.js';
+import { FILTERS } from '../modules/filters.js';
+import { SAWERIA_URL } from '../modules/pro.js';
+import { AnimatedList } from './reactbits/AnimatedList.jsx';
+import { CountUp } from './reactbits/CountUp.jsx';
+import { PixelTransition } from './reactbits/PixelTransition.jsx';
+import { TiltedCard } from './reactbits/TiltedCard.jsx';
+
+export function SetupModal({ open, config, onClose, onUpdateConfig, onResetConfig }) {
+  if (!open) return null;
+
+  const freeLayouts = PRINT_TEMPLATES.filter((t) => !t.isPro);
+  const validIds = freeLayouts.map((t) => t.id);
+  const currentPrintLayout = validIds.includes(config.printLayout) ? config.printLayout : 'xp-viewer';
+
+  return (
+    <div id="setupModal" className="modal-backdrop" role="dialog" aria-modal="true" aria-label="Pengaturan Control Panel">
+      <div className="xp-window modal-window modal-setup">
+        <div className="xp-titlebar">
+          <div className="titlebar-left">
+            <svg className="ico" aria-hidden="true">
+              <use href="#ico-setup" />
+            </svg>
+            <span className="titlebar-text">Control_Panel.cpl — Pengaturan Kamera &amp; Gestur</span>
+          </div>
+          <button
+            type="button"
+            className="xp-ctrl-btn xp-ctrl-close"
+            onClick={onClose}
+            aria-label="Tutup pengaturan"
+          >
+            <svg className="ico" aria-hidden="true">
+              <use href="#ico-close" />
+            </svg>
+          </button>
+        </div>
+
+        <div className="modal-body form-grid">
+          <div className="form-group">
+            <label htmlFor="cfgPrintLayout">Template Bingkai Default</label>
+            <select
+              id="cfgPrintLayout"
+              className="win-input"
+              value={currentPrintLayout}
+              onChange={(e) => onUpdateConfig({ printLayout: e.target.value })}
+            >
+              {freeLayouts.map((tpl) => (
+                <option key={tpl.id} value={tpl.id}>
+                  {tpl.name}
+                </option>
+              ))}
+            </select>
+          </div>
+
+          <div className="form-group">
+            <label htmlFor="cfgCountdown">Hitungan Mundur (Detik)</label>
+            <select
+              id="cfgCountdown"
+              className="win-input"
+              value={String(config.countdownSec)}
+              onChange={(e) => onUpdateConfig({ countdownSec: Number(e.target.value) })}
+            >
+              {[3, 5, 7, 10].map((s) => (
+                <option key={s} value={String(s)}>
+                  {s} Detik
+                </option>
+              ))}
+            </select>
+          </div>
+
+          <div className="form-group">
+            <label htmlFor="cfgMaxFrames">Target Maksimal Bingkai Bebas</label>
+            <select
+              id="cfgMaxFrames"
+              className="win-input"
+              value={String(config.maxFrames)}
+              onChange={(e) => onUpdateConfig({ maxFrames: Number(e.target.value) })}
+            >
+              {[1, 2, 3, 4, 5, 6, 8].map((n) => (
+                <option key={n} value={String(n)}>
+                  {n} Bingkai
+                </option>
+              ))}
+            </select>
+          </div>
+
+          <div className="form-group">
+            <label htmlFor="cfgLockHoldMs">Durasi Tahan Tangan Kunci ({config.lockHoldMs} ms)</label>
+            <input
+              id="cfgLockHoldMs"
+              type="range"
+              min={800}
+              max={3500}
+              step={100}
+              value={config.lockHoldMs}
+              onChange={(e) => onUpdateConfig({ lockHoldMs: Number(e.target.value) })}
+            />
+          </div>
+
+          <div className="form-group checkbox-group">
+            <label className="inline-flex items-center gap-2 font-normal text-slate-800 cursor-pointer">
+              <input
+                type="checkbox"
+                checked={config.mirrorCamera !== false}
+                onChange={(e) => onUpdateConfig({ mirrorCamera: e.target.checked })}
+              />
+              Mirror Kamera Selfie (Cermin)
+            </label>
+
+            <label className="inline-flex items-center gap-2 font-normal text-slate-800 cursor-pointer">
+              <input
+                type="checkbox"
+                checked={config.brightnessBoost !== false}
+                onChange={(e) => onUpdateConfig({ brightnessBoost: e.target.checked })}
+              />
+              Auto Cerah Wajah
+            </label>
+
+            <label className="inline-flex items-center gap-2 font-normal text-slate-800 cursor-pointer">
+              <input
+                type="checkbox"
+                checked={config.showWatermark !== false}
+                onChange={(e) => onUpdateConfig({ showWatermark: e.target.checked })}
+              />
+              Tampilkan Watermark Tanggal
+            </label>
+
+            <label className="inline-flex items-center gap-2 font-normal text-slate-800 cursor-pointer">
+              <input
+                type="checkbox"
+                checked={config.recordRecap !== false}
+                onChange={(e) => onUpdateConfig({ recordRecap: e.target.checked })}
+              />
+              Rekam Video Recap Sesi
+            </label>
+          </div>
+
+          <div className="form-group col-span-full flex flex-wrap justify-between gap-2 pt-2 border-t border-slate-300">
+            <button type="button" onClick={onResetConfig} className="win-btn">
+              Reset Pengaturan Awal
+            </button>
+            <button type="button" onClick={onClose} className="win-btn btn-primary min-w-[110px]">
+              Simpan &amp; Tutup
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+export function SupportModal({ open, saweriaQrUrl, onClose, onOpenPro }) {
+  if (!open) return null;
+
+  return (
+    <div id="supportModal" className="modal-backdrop" role="dialog" aria-modal="true" aria-label="Dukung Kandra Studio">
+      <div className="xp-window modal-window modal-support">
+        <div className="xp-titlebar">
+          <div className="titlebar-left">
+            <svg className="ico" aria-hidden="true">
+              <use href="#ico-support" />
+            </svg>
+            <span className="titlebar-text">Dukung Kandra Studio</span>
+          </div>
+          <button
+            type="button"
+            className="xp-ctrl-btn xp-ctrl-close"
+            onClick={onClose}
+            aria-label="Tutup jendela dukungan Saweria"
+          >
+            <svg className="ico" aria-hidden="true">
+              <use href="#ico-close" />
+            </svg>
+          </button>
+        </div>
+
+        <div className="modal-body flex flex-col gap-3">
+          <div className="saweria-card">
+            {saweriaQrUrl && (
+              <img src={saweriaQrUrl} alt="QR Code Saweria Kandra Studio" className="saweria-qr" />
+            )}
+            <div className="flex flex-col gap-2">
+              <h3 className="text-sm font-bold text-[#0a246a]">Suka Photobooth Retro Ini?</h3>
+              <p className="text-xs leading-relaxed text-slate-700">
+                Scan QR Saweria di samping atau buka link Saweria untuk traktir kopi &amp; bantu server peer-to-peer tetap gratis!
+              </p>
+              <a
+                href={SAWERIA_URL}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="win-btn btn-support min-h-[40px]"
+              >
+                Buka Halaman Saweria
+              </a>
+              <button type="button" onClick={onOpenPro} className="win-btn btn-primary min-h-[38px]">
+                Atau Aktifkan Kandra Pro (24 Jam)
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+export function FilterPickerModal({ open, activeFilterIndex, isPro, onSelectFilter, onClose }) {
+  if (!open) return null;
+
+  const activeFilter = FILTERS[activeFilterIndex] || FILTERS[0];
+
+  return (
+    <div
+      id="kandraFilterPickerModal"
+      className="fixed inset-0 z-[130] flex items-center justify-center bg-slate-950/80 p-3"
+      role="dialog"
+      aria-modal="true"
+      aria-label="Pilih Filter Kandra Studio"
+    >
+      <div className="xp-window w-full max-w-[660px] max-h-[88dvh] flex flex-col">
+        <div className="xp-titlebar">
+          <div className="titlebar-left">
+            <svg className="ico" aria-hidden="true">
+              <use href="#ico-filter" />
+            </svg>
+            <span className="titlebar-text">
+              Pilih Filter Kamera ({FILTERS.length} Koleksi)
+            </span>
+          </div>
+          <button
+            type="button"
+            className="xp-ctrl-btn xp-ctrl-close"
+            onClick={onClose}
+            aria-label="Tutup daftar filter"
+          >
+            <svg className="ico" aria-hidden="true">
+              <use href="#ico-close" />
+            </svg>
+          </button>
+        </div>
+
+        <div className="border-b border-[#aca899] bg-[#eef4ff] px-3 py-2 flex items-center justify-between gap-2">
+          <PixelTransition triggerKey={activeFilter.id} pixelColor={activeFilter.accent} gridSize={6} durationMs={220}>
+            <div className="flex items-center gap-2 rounded bg-white px-2.5 py-1 border border-slate-300">
+              <span
+                className="inline-block h-3.5 w-3.5 rounded-full border border-slate-700"
+                style={{ backgroundColor: activeFilter.accent }}
+              />
+              <span className="font-mono text-xs font-bold text-[#0a246a]">
+                Aktif: {activeFilter.name} ({activeFilter.badge})
+              </span>
+            </div>
+          </PixelTransition>
+          <span className="font-mono text-[10.5px] text-slate-600">
+            6 Gratis • 12 Filter Pro ★
+          </span>
+        </div>
+
+        <div className="overflow-y-auto p-3 grid grid-cols-2 sm:grid-cols-3 gap-2 bg-[#ece9d8]">
+          {FILTERS.map((f, idx) => {
+            const isSelected = idx === activeFilterIndex;
+            const locked = f.isPro && !isPro;
+            return (
+              <button
+                key={f.id}
+                type="button"
+                onClick={() => {
+                  const ok = onSelectFilter(f.id);
+                  if (ok) onClose();
+                }}
+                className={`min-h-[54px] flex items-center justify-between gap-2 rounded-[4px] border-2 px-2.5 py-2 text-left font-mono text-[11px] font-bold transition-colors ${
+                  isSelected
+                    ? 'border-[#0058e6] bg-[#dbeafe] text-[#0a246a]'
+                    : 'border-[#aca899] bg-white text-slate-900 hover:border-[#2563eb]'
+                }`}
+              >
+                <span className="flex items-center gap-2 min-w-0">
+                  <span
+                    className="h-3.5 w-3.5 shrink-0 rounded-full border border-slate-700"
+                    style={{ backgroundColor: f.accent }}
+                  />
+                  <span className="truncate">{f.name}</span>
+                </span>
+                <span
+                  className={`shrink-0 rounded px-1.5 py-0.5 text-[9px] font-extrabold ${
+                    locked
+                      ? 'bg-[#fcd34d] text-[#1c1917]'
+                      : 'bg-slate-200 text-slate-800'
+                  }`}
+                >
+                  {locked ? 'PRO' : f.badge}
+                </span>
+              </button>
+            );
+          })}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+export function GalleryModal({ open, items, onClose, onSelectItem }) {
+  if (!open) return null;
+
+  return (
+    <div id="galleryModal" className="modal-backdrop" role="dialog" aria-modal="true" aria-label="Galeri Sesi Foto">
+      <div className="xp-window modal-window modal-gallery">
+        <div className="xp-titlebar">
+          <div className="titlebar-left">
+            <svg className="ico" aria-hidden="true">
+              <use href="#ico-gallery" />
+            </svg>
+            <span className="titlebar-text">
+              C:\Kandra_Studio\Sesi_Foto\ (<CountUp to={items.length} /> Foto)
+            </span>
+          </div>
+          <button
+            type="button"
+            className="xp-ctrl-btn xp-ctrl-close"
+            onClick={onClose}
+            aria-label="Tutup galeri foto"
+          >
+            <svg className="ico" aria-hidden="true">
+              <use href="#ico-close" />
+            </svg>
+          </button>
+        </div>
+
+        <div className="modal-body">
+          <AnimatedList
+            items={items}
+            getKey={(item) => item.id}
+            className="gallery-grid"
+            emptyContent={
+              <p className="col-span-full py-6 text-center font-mono text-xs text-slate-600">
+                Belum ada foto tersimpan di sesi ini. Yuk buka Kandra Studio dan mulai jepret!
+              </p>
+            }
+            renderItem={(item) => (
+              <TiltedCard maxTilt={4}>
+                <button
+                  type="button"
+                  onClick={() => onSelectItem(item)}
+                  className="w-full rounded-[4px] border border-[#aca899] bg-white p-2 text-left shadow-xs hover:border-[#0058e6]"
+                >
+                  <img
+                    src={item.dataUrl}
+                    alt={`Hasil foto filter ${item.filterName}`}
+                    className="h-36 w-full rounded-[2px] bg-slate-900 object-contain"
+                  />
+                  <div className="mt-1.5 flex items-center justify-between text-[10.5px] font-mono text-slate-700">
+                    <strong className="truncate">{item.filterName}</strong>
+                    <span>{item.timestamp}</span>
+                  </div>
+                </button>
+              </TiltedCard>
+            )}
+          />
+        </div>
+      </div>
+    </div>
+  );
+}
