@@ -97,11 +97,13 @@ export function createComposedSourceCanvas({
   const remotes =
     remoteSources.length > 0 ? remoteSources : remoteSource ? [remoteSource] : [];
 
+  // Tamu (Guest) langsung menampilkan seluruh kanvas studio (grid + bingkai + timer) yang dikirim Host
   if (ldrActive && ldrRole === 'guest' && remotes[0]) {
     drawSourceInRect(ctx, remotes[0], 0, 0, width, height, false, 1);
     return c;
   }
 
+  // Mode Solo (1 kamera)
   if (!ldrActive || remotes.length === 0) {
     drawSourceInRect(ctx, localSource, 0, 0, width, height, mirrorLocal, brightnessBoost);
     return c;
@@ -116,7 +118,13 @@ export function createComposedSourceCanvas({
     }))
   ];
 
-  if (allSources.length === 2) {
+  const forceGrid2x2 = ldrLayout === 'grid-2x2';
+  const forceGrid3x2 = ldrLayout === 'grid-3x2';
+  const useGrid = allSources.length >= 3 || forceGrid2x2 || forceGrid3x2;
+
+  let badgeText = 'LDR DUO • CONNECTED';
+
+  if (!useGrid && allSources.length === 2) {
     const [p1, p2] = allSources;
     if (ldrLayout === 'split-v') {
       const halfH = Math.floor(height / 2);
@@ -147,12 +155,15 @@ export function createComposedSourceCanvas({
       ctx.fillRect(halfW - 3, 0, 6, height);
     }
   } else {
-    const cols = allSources.length <= 4 ? 2 : 3;
+    // Pilihan eksplisit Grid 2x2 (4 kotak) atau Grid 3x2 (6 kotak), otomatis meluas ke 3x2 bila >4 orang
+    const cols = forceGrid3x2 || allSources.length > 4 ? 3 : 2;
     const rows = 2;
     const gap = 5;
     const tileW = Math.floor((width - gap * (cols - 1)) / cols);
     const tileH = Math.floor((height - gap * (rows - 1)) / rows);
     const totalSlots = cols * rows;
+
+    badgeText = `LDR GRID ${cols}×${rows} (${allSources.length}/${totalSlots}) • LIVE`;
 
     for (let i = 0; i < totalSlots; i += 1) {
       const col = i % cols;
@@ -168,24 +179,20 @@ export function createComposedSourceCanvas({
       } else {
         ctx.fillStyle = '#111827';
         ctx.fillRect(dx, dy, dw, dh);
-        ctx.strokeStyle = 'rgba(94, 234, 212, 0.25)';
+        ctx.strokeStyle = 'rgba(94, 234, 212, 0.28)';
         ctx.lineWidth = 2;
         ctx.strokeRect(dx + 12, dy + 12, dw - 24, dh - 24);
-        ctx.fillStyle = 'rgba(203, 213, 225, 0.55)';
+        ctx.fillStyle = 'rgba(203, 213, 225, 0.62)';
         ctx.font = 'bold 14px "Space Mono", monospace';
         ctx.textAlign = 'center';
         ctx.textBaseline = 'middle';
-        ctx.fillText('MENUNGGU TEMAN...', dx + dw / 2, dy + dh / 2);
+        ctx.fillText(`SLOT #${i + 1} • MENUNGGU TEMAN`, dx + dw / 2, dy + dh / 2);
         ctx.textAlign = 'left';
         ctx.textBaseline = 'alphabetic';
       }
     }
   }
 
-  const badgeText =
-    allSources.length === 2
-      ? 'LDR DUO • CONNECTED'
-      : `LDR SQUAD (${allSources.length}/6) • LIVE`;
   ctx.save();
   ctx.font = 'bold 12px "Space Mono", monospace';
   const badgeW = Math.max(178, ctx.measureText(badgeText).width + 24);
@@ -367,21 +374,38 @@ export function renderStage(ctx, state) {
     ctx.restore();
   }
 
+  // Timer + Label Fase (langsung terlihat di Host dan seluruh perangkat tamu LDR)
   if ((phase === 'BG_COUNTDOWN' || phase === 'FRAME_COUNTDOWN') && countdownValue > 0) {
     ctx.save();
     const badgeY = H - 148;
-    ctx.fillStyle = 'rgba(12, 16, 24, 0.78)';
+    const phaseLabel =
+      phase === 'BG_COUNTDOWN'
+        ? 'POSE LATAR BELAKANG'
+        : `POSE BINGKAI #${shootingFrameIdx + 1}`;
+
+    ctx.font = 'bold 15px "Space Mono", monospace';
+    const labelW = ctx.measureText(phaseLabel).width + 28;
+    ctx.fillStyle = 'rgba(12, 16, 24, 0.84)';
+    ctx.fillRect(W / 2 - labelW / 2, badgeY - 82, labelW, 28);
+    ctx.strokeStyle = '#a7f432';
+    ctx.lineWidth = 1.8;
+    ctx.strokeRect(W / 2 - labelW / 2, badgeY - 82, labelW, 28);
+
+    ctx.fillStyle = '#a7f432';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(phaseLabel, W / 2, badgeY - 68);
+
+    ctx.fillStyle = 'rgba(12, 16, 24, 0.82)';
     ctx.beginPath();
     ctx.arc(W / 2, badgeY, 44, 0, Math.PI * 2);
     ctx.fill();
     ctx.strokeStyle = '#a7f432';
-    ctx.lineWidth = 3;
+    ctx.lineWidth = 3.5;
     ctx.stroke();
 
     ctx.fillStyle = '#ffffff';
     ctx.font = 'bold 46px "Space Mono", monospace';
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'middle';
     ctx.fillText(String(countdownValue), W / 2, badgeY + 2);
     ctx.restore();
   }
@@ -480,8 +504,8 @@ function drawBackgroundPattern(ctx, w, h, patternId = 'bliss-xp') {
     ctx.fillRect(0, 0, w, h);
     ctx.fillStyle = 'rgba(255, 255, 255, 0.72)';
     for (let i = 0; i < 85; i += 1) {
-      const sx = ((i * 197) % w);
-      const sy = ((i * 131) % h);
+      const sx = (i * 197) % w;
+      const sy = (i * 131) % h;
       const r = (i % 3) + 1.2;
       ctx.beginPath();
       ctx.arc(sx, sy, r, 0, Math.PI * 2);
@@ -536,7 +560,6 @@ function drawBackgroundPattern(ctx, w, h, patternId = 'bliss-xp') {
     ctx.fillStyle = g;
     ctx.fillRect(0, 0, w, h);
   } else {
-    // Default: Bliss XP
     const bg = ctx.createLinearGradient(0, 0, 0, h);
     bg.addColorStop(0, '#3e8ed0');
     bg.addColorStop(0.58, '#87c5eb');
@@ -674,7 +697,6 @@ export function buildFinalPrintCanvas(rawComposite, config, layoutOverride, stud
     const cw = out.width - mx * 2;
     const ch = out.height - my * 2;
 
-    // Kartu krem lembut + renda garis putus-putus
     ctx.save();
     ctx.shadowColor = 'rgba(157, 23, 77, 0.25)';
     ctx.shadowBlur = 24;
@@ -699,7 +721,6 @@ export function buildFinalPrintCanvas(rawComposite, config, layoutOverride, stud
     ctx.lineWidth = 6;
     ctx.strokeRect(imgX, imgY, imgW, imgH);
 
-    // Pita sudut
     drawMiniCornerBow(ctx, imgX + 8, imgY + 8, 1.35, '#f472b6');
     drawMiniCornerBow(ctx, imgX + imgW - 8, imgY + 8, 1.35, '#f472b6');
 
@@ -719,14 +740,12 @@ export function buildFinalPrintCanvas(rawComposite, config, layoutOverride, stud
     ctx.fillStyle = '#121212';
     ctx.fillRect(0, 0, out.width, out.height);
 
-    // Lubang rol film 35mm atas & bawah
     ctx.fillStyle = '#f8fafc';
     for (let sx = 34; sx < out.width - 34; sx += 76) {
       ctx.fillRect(sx, 26, 42, 54);
       ctx.fillRect(sx, out.height - 80, 42, 54);
     }
 
-    // Teks oranye Kodak di pinggir film
     ctx.fillStyle = '#f59e0b';
     ctx.font = 'bold 20px "Space Mono", monospace';
     ctx.fillText(`◀ 35A  KANDRA PORTRA 400  •  ${footerTitle}`, 44, 114);
@@ -766,7 +785,6 @@ export function buildFinalPrintCanvas(rawComposite, config, layoutOverride, stud
     ctx.lineWidth = 4;
     ctx.strokeRect(pad, pad, cw, ch);
 
-    // Header chrome cyber
     ctx.fillStyle = '#0f172a';
     ctx.fillRect(pad + 18, pad + 18, cw - 36, 48);
     ctx.fillStyle = '#38bdf8';
@@ -782,7 +800,6 @@ export function buildFinalPrintCanvas(rawComposite, config, layoutOverride, stud
     ctx.lineWidth = 3;
     ctx.strokeRect(imgX, imgY, imgW, imgH);
 
-    // Barcode dekoratif di pojok kanan bawah
     const bx = pad + cw - 190;
     const by = pad + ch - 72;
     ctx.fillStyle = '#0f172a';
@@ -851,7 +868,6 @@ export function buildFinalPrintCanvas(rawComposite, config, layoutOverride, stud
 
     drawCover(ctx, rawComposite, 0, 0, out.width, out.height);
 
-    // Gradasi atas & bawah agar teks majalah selalu terbaca tajam
     const topGrad = ctx.createLinearGradient(0, 0, 0, 380);
     topGrad.addColorStop(0, 'rgba(0,0,0,0.62)');
     topGrad.addColorStop(1, 'rgba(0,0,0,0)');
@@ -864,7 +880,6 @@ export function buildFinalPrintCanvas(rawComposite, config, layoutOverride, stud
     ctx.fillStyle = botGrad;
     ctx.fillRect(0, out.height - 340, out.width, 340);
 
-    // Bingkai putih editorial
     ctx.strokeStyle = 'rgba(255,255,255,0.85)';
     ctx.lineWidth = 10;
     ctx.strokeRect(26, 26, out.width - 52, out.height - 52);
@@ -889,7 +904,6 @@ export function buildFinalPrintCanvas(rawComposite, config, layoutOverride, stud
       ctx.fillText(watermarkLine, 64, out.height - 72);
     }
   } else {
-    // Default: XP Picture Viewer
     out.width = 1500;
     out.height = 1000;
     ctx = out.getContext('2d');
@@ -944,7 +958,6 @@ export function buildFinalPrintCanvas(rawComposite, config, layoutOverride, stud
     }
   }
 
-  // Render seluruh stiker & foto pasangan di atas bingkai cetak dengan resolusi penuh
   if (typeof studioOptions.drawStickers === 'function') {
     studioOptions.drawStickers(ctx, out.width, out.height);
   }

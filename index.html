@@ -4,6 +4,8 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Kandra Studio XP — Interactive Gesture &amp; LDR Retro Photobooth</title>
+  <link rel="icon" type="image/png" href="/logo.png?v=1" />
+  <link rel="apple-touch-icon" href="/logo.png?v=1" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link
@@ -370,10 +372,10 @@
 
       <div class="about-body">
         <div class="about-hero">
-          <div class="about-hero-badge">KANDRA STUDIO XP • FREE EDITION</div>
+          <div class="about-hero-badge">KANDRA STUDIO XP • INTERACTIVE BOOTH</div>
           <h1>Selamat datang di Kandra Studio</h1>
           <p>
-            Photobooth retro interaktif berbasis <strong>gestur tangan</strong> dan <strong>foto bareng jarak jauh (LDR Duo)</strong>.
+            Photobooth retro interaktif berbasis <strong>gestur tangan</strong> dan <strong>foto bareng jarak jauh (LDR hingga 6 orang)</strong>.
             Dirancang agar kamu, teman, atau pasangan bisa menyusun bingkai bergaya komputer klasik langsung di udara tanpa perlu menyentuh tombol.
           </p>
         </div>
@@ -384,17 +386,17 @@
             <ul>
               <li>Bentuk <strong>Diamond</strong> dengan kedua tangan untuk memunculkan bingkai.</li>
               <li>Tarik &amp; miringkan tangan untuk mengatur ukuran serta sudut jendela.</li>
-              <li>Cubit (<strong>Pinch</strong>) jari untuk berganti di antara <strong>12 filter retro</strong>.</li>
+              <li>Cubit (<strong>Pinch</strong>) jari untuk berganti di antara <strong>18 filter retro</strong>.</li>
               <li>Tahan posisi 2 detik untuk mengunci bingkai (bisa hingga 6 bingkai).</li>
             </ul>
           </div>
 
           <div class="about-card">
-            <h3>2. Foto Bareng LDR &amp; Gimmick XP</h3>
+            <h3>2. Foto Bareng LDR &amp; Studio Stiker</h3>
             <ul>
-              <li>Buka <strong>Mode LDR Duo</strong>, bagikan kode room, lalu foto satu bingkai meski beda kota.</li>
-              <li>Putar musik nostalgia lewat <strong>Kandra Player</strong> dan atur suaranya di ikon speaker pojok kanan bawah.</li>
-              <li>Tinggalkan kesanmu di folder <strong>Komentar Pengunjung</strong> setelah selesai berfoto.</li>
+              <li>Buka <strong>Mode LDR (2–6 Orang)</strong>, pilih layout <strong>Split, Grid 2×2, atau 3×2</strong>, lalu foto bareng meski beda kota.</li>
+              <li>Bingkai dan timer yang dibuat Host langsung tampil real-time di seluruh perangkat temanmu.</li>
+              <li>Hias hasil foto dengan <strong>126 stiker ilustrasi unik</strong>, 8 template bingkai, &amp; 16 pola latar.</li>
             </ul>
           </div>
         </div>
@@ -406,7 +408,7 @@
           </button>
           <button id="btnLaunchLdrFromAbout" class="win-btn btn-ldr">
             <svg class="ico"><use href="#ico-ldr" /></svg>
-            <span>Coba Mode LDR Duo</span>
+            <span>Coba Mode LDR Squad</span>
           </button>
           <button id="btnOpenCommentsFromAbout" class="win-btn">
             <svg class="ico"><use href="#ico-comment" /></svg>
@@ -501,13 +503,13 @@
 
               <label class="field-label" for="cmtFilter">Filter Favorit</label>
               <select id="cmtFilter" class="win-input">
-                <option value="Win98 Classic">Win98 Classic</option>
-                <option value="DV Camcorder 99">DV Camcorder 99</option>
-                <option value="Y2K Digicam">Y2K Digicam</option>
-                <option value="Kodak Film 98">Kodak Film 98</option>
-                <option value="Pocket 8-Bit">Pocket 8-Bit</option>
-                <option value="Dreamy Y2K">Dreamy Y2K</option>
-                <option value="Mode LDR Duo">Mode LDR Duo</option>
+                <option value="XP Classic">XP Classic</option>
+                <option value="Digicam 2006">Digicam 2006</option>
+                <option value="Coquette Blush">Coquette Blush</option>
+                <option value="VHS Camcorder">VHS Camcorder</option>
+                <option value="Kodak Gold">Kodak Gold</option>
+                <option value="Y2K Chrome">Y2K Chrome</option>
+                <option value="Mode LDR Squad">Mode LDR Squad</option>
               </select>
 
               <label class="field-label" for="cmtMessage">Kesan Setelah Foto</label>
@@ -570,9 +572,9 @@
             <svg class="ico"><use href="#ico-democam" /></svg>
             <span>DEMO CAM</span>
           </button>
-          <button id="btnOpenLdr" class="win-btn btn-ldr" title="Foto Bareng Jarak Jauh (LDR Mode)">
+          <button id="btnOpenLdr" class="win-btn btn-ldr" title="Foto Bareng Jarak Jauh (LDR hingga 6 Orang)">
             <svg class="ico"><use href="#ico-ldr" /></svg>
-            <span>LDR DUO</span>
+            <span>LDR SQUAD</span>
           </button>
           <button id="btnOpenGallery" class="win-btn" title="Lihat Galeri Sesi">
             <svg class="ico"><use href="#ico-gallery" /></svg>
@@ -611,7 +613,7 @@
           <div class="hud-quick-actions">
             <button id="btnCycleFilter" class="win-btn">
               <svg class="ico"><use href="#ico-filter" /></svg>
-              <span>Filter: <strong id="activeFilterLabel">Win98 Classic</strong> [F]</span>
+              <span>Filter: <strong id="activeFilterLabel">XP Classic</strong> [F]</span>
             </button>
             <button id="btnLockFrame" class="win-btn" disabled>
               <svg class="ico"><use href="#ico-lock" /></svg>
@@ -784,14 +786,14 @@
         <div class="result-sidebar">
           <h3>Sesi Selesai!</h3>
           <p class="muted-text">
-            Unduh foto HD, simpan video recap, buat QR unduh HP lewat Cloudinary, atau tinggalkan komentar di folder pengunjung.
+            Hias dengan 126 stiker unik, unduh foto HD, simpan video recap, buat QR unduh HP lewat Cloudinary, atau tulis komentar pengunjung.
           </p>
 
           <label class="field-label" for="resultLayoutSelect">Gaya Bingkai Cetak</label>
           <select id="resultLayoutSelect" class="win-input">
-            <option value="retro-os">Retro OS Viewer (Klasik)</option>
-            <option value="polaroid-4r">Polaroid 4R Studio</option>
-            <option value="borderless">Borderless Full-Bleed</option>
+            <option value="xp-viewer">XP Picture Viewer</option>
+            <option value="polaroid-4r">Polaroid 4R</option>
+            <option value="borderless">Full Borderless</option>
           </select>
 
           <div class="result-actions">
@@ -834,7 +836,7 @@
             <div class="saweria-copy">
               <div class="saweria-title">Suka hasilnya? Traktir kopi!</div>
               <p class="tiny-text">
-                Kandra Studio gratis untuk semua. Dukung pengembangan filter &amp; mode LDR lewat Saweria.
+                Dukung Kandra Studio lewat Saweria untuk bantu biaya server &amp; buka akses Pro 24 Jam.
               </p>
               <a
                 id="resultSaweriaLink"
@@ -854,14 +856,14 @@
   </div>
 
   <!-- =========================================================
-       MODAL: LDR MODE (FOTO BARENG JARAK JAUH)
+       MODAL: LDR MODE (FOTO BARENG JARAK JAUH HINGGA 6 ORANG)
        ========================================================= -->
   <div id="ldrModal" class="modal-backdrop hidden">
     <div class="xp-window modal-window modal-ldr">
       <div class="xp-titlebar">
         <div class="titlebar-left">
           <svg class="ico"><use href="#ico-ldr" /></svg>
-          <span class="titlebar-text">LDR_Duo_Booth.net — Foto Bareng Jarak Jauh</span>
+          <span class="titlebar-text">LDR_Squad_Booth.net — Foto Bareng Jarak Jauh (Hingga 6 Orang)</span>
         </div>
         <button id="btnCloseLdr" class="xp-ctrl-btn xp-ctrl-close" aria-label="Tutup">
           <svg class="ico"><use href="#ico-close" /></svg>
@@ -870,13 +872,13 @@
 
       <div class="modal-body ldr-body">
         <div id="ldrStatusBanner" class="ldr-status-banner">
-          Status: Belum terhubung. Buat Room baru atau masukkan kode dari pasangan/temanmu.
+          Status: Belum terhubung. Buat Room baru (Host) atau masukkan kode dari teman/pasanganmu.
         </div>
 
         <div class="ldr-grid">
           <div class="ldr-panel">
-            <h4>1. Buat Room (Host)</h4>
-            <p class="tiny-text">Buat ruang privat lalu kirim kode atau scan QR ke pasangan/temanmu.</p>
+            <h4>1. Buat Room (Host — Hingga 6 Orang)</h4>
+            <p class="tiny-text">Buat ruang privat lalu kirim kode atau QR. Bingkai &amp; timer yang kamu atur akan tampil langsung di semua perangkat temanmu.</p>
             <button id="btnLdrCreate" class="win-btn btn-primary full-width">
               <svg class="ico"><use href="#ico-ldr" /></svg>
               <span>Buat Room LDR Baru</span>
@@ -900,7 +902,7 @@
           </div>
 
           <div class="ldr-panel">
-            <h4>2. Gabung Room (Partner)</h4>
+            <h4>2. Gabung Room (Partner / Teman — Gratis)</h4>
             <p class="tiny-text">Masukkan kode dari Host (contoh: KDR-4829).</p>
             <input
               id="ldrJoinInput"
@@ -916,11 +918,13 @@
 
             <hr class="retro-divider" />
 
-            <h4>Tata Letak Kamera Berdua</h4>
+            <h4>Tata Letak Bingkai Kamera LDR</h4>
             <select id="ldrLayoutSelect" class="win-input full-width">
-              <option value="split-h">Split Kiri - Kanan (Sebelahan)</option>
-              <option value="split-v">Split Atas - Bawah (Bertumpuk)</option>
+              <option value="split-h">Split Kiri - Kanan (2 Orang / Otomatis)</option>
+              <option value="split-v">Split Atas - Bawah (2 Orang / Otomatis)</option>
               <option value="pip">Picture-in-Picture (Sudut)</option>
+              <option value="grid-2x2">Grid 2×2 (4 Kotak Kamera)</option>
+              <option value="grid-3x2">Grid 3×2 (6 Kotak Kamera)</option>
             </select>
 
             <div class="ldr-extra-actions">
@@ -940,7 +944,7 @@
   </div>
 
   <!-- =========================================================
-       MODAL: STUDIO SETUP (KAMERA, KALIBRASI & CETAK — TANPA WHITE-LABEL)
+       MODAL: STUDIO SETUP (KAMERA, KALIBRASI & CETAK)
        ========================================================= -->
   <div id="setupModal" class="modal-backdrop hidden">
     <div class="xp-window modal-window modal-setup">
@@ -1009,7 +1013,7 @@
           <div class="form-group">
             <label class="field-label" for="cfgPrintLayout">Layout Cetak Default</label>
             <select id="cfgPrintLayout" class="win-input">
-              <option value="retro-os">Retro OS Viewer</option>
+              <option value="xp-viewer">XP Picture Viewer</option>
               <option value="polaroid-4r">Polaroid 4R</option>
               <option value="borderless">Borderless</option>
             </select>
@@ -1066,8 +1070,8 @@
         <img id="modalSaweriaQr" class="support-qr-large" alt="QR Saweria Imam Majid" />
         <h3>Dukung Pengembangan Kandra Studio</h3>
         <p class="muted-text">
-          Kandra Studio gratis dipakai siapa saja, termasuk fitur gestur tangan, 12 filter retro, dan foto bareng LDR.
-          Kalau kamu suka hasil fotonya, dukungan kopi lewat Saweria sangat berarti untuk biaya server dan filter baru!
+          Kandra Studio gratis dipakai siapa saja, termasuk fitur gestur tangan, filter retro, dan gabung room LDR.
+          Dukungan lewat Saweria sangat berarti untuk biaya server dan membuka fitur Kandra Pro 24 Jam!
         </p>
         <a
           id="modalSaweriaLink"

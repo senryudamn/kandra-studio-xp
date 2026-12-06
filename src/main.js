@@ -17,7 +17,6 @@ import {
 import {
   PRINT_TEMPLATES,
   createComposedSourceCanvas,
-  getComposedSourceCanvas,
   renderStage,
   renderCompositeRaw
 } from './modules/renderer.js';
@@ -90,10 +89,15 @@ const state = {
   isRecordingRecap: false,
   cameraBooted: false,
   gallery: [],
+  remoteHud: null,
 
   isMouseDragging: false,
   dragStart: { x: 0, y: 0 }
 };
+
+function isLdrGuest() {
+  return Boolean(ldr && ldr.isActive && ldr.role === 'guest');
+}
 
 function setupBootLogoFallback() {
   const logoImg = document.getElementById('xpBrandLogoImg');
@@ -151,7 +155,6 @@ function syncProButtons() {
 }
 
 function mountStage2Controls() {
-  // 1. Tombol Status/Upgrade Pro di Titlebar Photobooth
   const boothControls = document.querySelector('.main-booth-window .titlebar-controls');
   if (boothControls && !document.getElementById('btnOpenKandraProTop')) {
     proTopBtn = document.createElement('button');
@@ -162,7 +165,6 @@ function mountStage2Controls() {
     syncProButtons();
   }
 
-  // 2. Tombol Picker 18 Filter di HUD Photobooth
   const quickActions = document.querySelector('.hud-quick-actions');
   if (quickActions && !document.getElementById('btnOpenFilterPicker')) {
     const pickerBtn = document.createElement('button');
@@ -174,7 +176,6 @@ function mountStage2Controls() {
     quickActions.prepend(pickerBtn);
   }
 
-  // 3. Tombol "Hias Stiker (126+), Bingkai & Watermark" di Modal Hasil Foto
   const resultActions = document.querySelector('.result-actions');
   if (resultActions && !document.getElementById('btnOpenStickerStudio')) {
     const studioBtn = document.createElement('button');
@@ -193,7 +194,6 @@ function mountStage2Controls() {
     resultActions.prepend(studioBtn);
   }
 
-  // 4. Lengkapi dropdown Layout Hasil Foto dengan 8 Template
   if (ui.el.resultLayoutSelect) {
     ui.el.resultLayoutSelect.innerHTML = PRINT_TEMPLATES.map(
       (t) => `<option value="${t.id}">${t.name}</option>`
@@ -350,6 +350,7 @@ function stopRecapRecording() {
 }
 
 function cycleFilter() {
+  if (isLdrGuest()) return;
   const allowed = getAvailableFilterIndices();
   const pos = allowed.indexOf(state.currentFilterIdx);
   const nextIdx = allowed[(pos + 1) % allowed.length];
@@ -360,6 +361,7 @@ function cycleFilter() {
 }
 
 function spawnFrame(rect) {
+  if (isLdrGuest()) return;
   if (state.frames.length >= config.maxFrames) return;
   if (state.phase === 'FRAME_COUNTDOWN' || state.phase === 'RESULT') return;
 
@@ -378,6 +380,7 @@ function spawnFrame(rect) {
 }
 
 function lockActiveFrame() {
+  if (isLdrGuest()) return;
   if (!state.activeFrame) return;
   if (state.frames.length >= config.maxFrames) return;
 
@@ -394,6 +397,7 @@ function lockActiveFrame() {
 }
 
 function undoLastFrame() {
+  if (isLdrGuest()) return;
   if (state.phase === 'FRAME_COUNTDOWN') return;
   if (state.activeFrame) state.activeFrame = null;
   else state.frames.pop();
@@ -409,6 +413,7 @@ function undoLastFrame() {
 }
 
 function resetSession() {
+  if (isLdrGuest()) return;
   abortRecapRecording();
   state.phase = 'IDLE';
   state.frames = [];
@@ -422,8 +427,9 @@ function resetSession() {
   syncHud();
 }
 
-function triggerShootNow(fromRemote = false) {
-  if (state.frames.length === 0 && !fromRemote) return;
+function triggerShootNow() {
+  if (isLdrGuest()) return;
+  if (state.frames.length === 0) return;
   if (state.phase === 'FRAME_COUNTDOWN') return;
 
   state.activeFrame = null;
@@ -431,15 +437,6 @@ function triggerShootNow(fromRemote = false) {
   state.countdownTimerMs = 2200;
   state.lastCountdownTick = 3;
   startRecapRecording();
-
-  if (!fromRemote && ldr.isConnected) {
-    ldr.sendData({
-      type: 'SYNC_SHOOT',
-      frames: state.frames.map(({ x, y, width, height, angle, filterId }) => ({
-        x, y, width, height, angle, filterId
-      }))
-    });
-  }
   syncHud();
 }
 
@@ -459,7 +456,7 @@ function captureSnapshot(liveSourceCanvas) {
     state.shootingFrameIdx = 0;
     state.countdownTimerMs = config.countdownSec * 1000;
     state.lastCountdownTick = config.countdownSec + 1;
-    syncHud();
+    syncHud({ shutter: true });
     return;
   }
 
@@ -491,10 +488,11 @@ function captureSnapshot(liveSourceCanvas) {
       state.shootingFrameIdx += 1;
       state.countdownTimerMs = config.countdownSec * 1000;
       state.lastCountdownTick = config.countdownSec + 1;
+      syncHud({ shutter: true });
     } else {
+      syncHud({ shutter: true });
       finishSession();
     }
-    syncHud();
   }
 }
 
@@ -596,7 +594,7 @@ const musicPlayer = new RetroMusicPlayer(playerVizCanvas, (pState) => {
   ui.syncPlayerUI(pState);
 });
 
-// LDR Manager (hingga 6 orang via Host-Relay)
+// LDR Manager (hingga 6 orang via Host-Relay stageCanvas)
 const ldr = new LDRManager(remoteVideo, {
   onStatus: (text) => ui.setLdrStatus(text),
   onRoomCreated: (code) => {
@@ -605,31 +603,38 @@ const ldr = new LDRManager(remoteVideo, {
   },
   onConnected: (code) => {
     audio.playConnected();
+    state.remoteHud = null;
     ui.setLdrConnectedUI(true, code);
     ui.setModeButtons(state.inputMode, camera.isDemoMode, true);
+    if (ldr.role === 'host') {
+      ldr.sendData({ type: 'SET_LAYOUT', layout: ldr.layout });
+    }
     syncHud();
   },
   onDisconnected: () => {
+    state.remoteHud = null;
     ui.setLdrConnectedUI(false);
     ui.setModeButtons(state.inputMode, camera.isDemoMode, false);
     syncHud();
   },
   onPeersChange: () => {
+    if (ldr.role === 'host' && ldr.isConnected) {
+      ldr.sendData({ type: 'SET_LAYOUT', layout: ldr.layout });
+    }
     syncHud();
   },
   onMessage: (msg) => {
     if (!msg || !msg.type) return;
     if (msg.type === 'SET_LAYOUT') {
       ldr.layout = msg.layout;
-      ui.el.ldrLayoutSelect.value = msg.layout;
-    } else if (msg.type === 'SYNC_SHOOT') {
-      state.frames = (msg.frames || []).map((f) => ({
-        ...f,
-        id: crypto.randomUUID(),
-        snapshotCanvas: null
-      }));
-      triggerShootNow(true);
+      if (ui.el.ldrLayoutSelect) ui.el.ldrLayoutSelect.value = msg.layout;
+    } else if (msg.type === 'SYNC_HOST_HUD' && ldr.role === 'guest') {
+      state.remoteHud = msg;
+      if (msg.countdownTick > 0) audio.playCountdown(msg.countdownTick);
+      if (msg.shutter) audio.playShutter();
+      syncHud();
     } else if (msg.type === 'SHARE_RESULT' && msg.dataUrl) {
+      audio.playComplete();
       state.currentResultDataUrl = msg.dataUrl;
       state.currentFilename = msg.filename || 'KANDRA_LDR.png';
       ui.showResult(state.currentResultDataUrl, config.printLayout, state.currentFilename, false);
@@ -641,7 +646,7 @@ const ldr = new LDRManager(remoteVideo, {
 const gesture = new GestureController({
   onSpawnFrame: (rect) => spawnFrame(rect),
   onUpdateActiveFrame: (rect) => {
-    if (!state.activeFrame || state.isMouseDragging) return;
+    if (isLdrGuest() || !state.activeFrame || state.isMouseDragging) return;
     Object.assign(state.activeFrame, rect);
   },
   onPinchFilter: () => cycleFilter(),
@@ -722,7 +727,7 @@ const ui = new UIManager({
   onCycleFilter: cycleFilter,
   onLockFrame: lockActiveFrame,
   onUndoFrame: undoLastFrame,
-  onShootNow: () => triggerShootNow(false),
+  onShootNow: () => triggerShootNow(),
   onResetSession: resetSession,
   onChangeResultLayout: updateResultPreview,
   onDownloadResult: () => downloadDataUrl(state.currentResultDataUrl, state.currentFilename),
@@ -746,10 +751,12 @@ const ui = new UIManager({
       return;
     }
     await ensureCameraStarted();
+    const selectedLayout = ui.el.ldrLayoutSelect ? ui.el.ldrLayoutSelect.value : ldr.layout;
+    ldr.setLayout(selectedLayout);
+    // Stream langsung stageCanvas agar seluruh device tamu melihat bingkai & timer Host secara real-time
     ldr.createRoom(camera.getActiveStream(), () => {
-      const canvas = getComposedSourceCanvas();
-      return canvas && canvas.captureStream
-        ? canvas.captureStream(20)
+      return stageCanvas && stageCanvas.captureStream
+        ? stageCanvas.captureStream(24)
         : camera.getActiveStream();
     });
   },
@@ -767,10 +774,16 @@ const ui = new UIManager({
       ui.setLdrStatus(`Salin manual kode ini: ${ldr.roomCode}`);
     }
   },
-  onLdrChangeLayout: (layout) => ldr.setLayout(layout),
+  onLdrChangeLayout: (layout) => {
+    ldr.setLayout(layout);
+    syncHud();
+  },
   onLdrSoloTest: async () => {
     await ensureCameraStarted();
-    ldr.startSoloTest(6);
+    const layout = ui.el.ldrLayoutSelect ? ui.el.ldrLayoutSelect.value : ldr.layout;
+    ldr.setLayout(layout);
+    const demoCount = layout === 'grid-3x2' ? 6 : layout === 'grid-2x2' ? 4 : 2;
+    ldr.startSoloTest(demoCount);
     ui.el.ldrModal.classList.add('hidden');
   },
   onLdrDisconnect: () => ldr.disconnect(),
@@ -780,7 +793,6 @@ const ui = new UIManager({
     ui.populateCameraDevices(devices, config.cameraDeviceId);
   },
   onSaveConfig: async (nextCfg) => {
-    // Hanya izinkan menonaktifkan watermark jika Kandra Pro aktif
     if (nextCfg.showWatermark === false && !pro.isProActive()) {
       nextCfg.showWatermark = true;
       pro.openModal('Menghapus watermark membutuhkan Kandra Pro (24 Jam).');
@@ -821,7 +833,24 @@ const ui = new UIManager({
   onRefreshGallery: refreshGalleryUI
 });
 
-function syncHud() {
+function syncHud(syncOpts = {}) {
+  // Jika perangkat ini adalah Tamu LDR, tampilkan panduan & status langsung dari Host
+  if (isLdrGuest()) {
+    const rh = state.remoteHud;
+    ui.updateHud({
+      statusBadge: rh?.badge || 'LDR GUEST • LIVE',
+      prompt:
+        rh?.prompt ||
+        'Terhubung ke Room Host! Lihat bingkai & timer di layar — siapkan pose terbaikmu.',
+      filterName: rh?.filterName || currentFilter().name,
+      frameCount: rh?.frameCount ?? 0,
+      maxFrames: rh?.maxFrames ?? config.maxFrames,
+      hasActiveFrame: false,
+      isShooting: true
+    });
+    return;
+  }
+
   const proTag = pro.isProActive() ? ' • PRO' : '';
   let badge = `${camera.isDemoMode ? 'DEMO CAM' : 'WEBCAM LIVE'}${proTag}`;
   let prompt = 'Bentuk DIAMOND dengan kedua tangan untuk membuat bingkai — atau klik & tarik dengan mouse.';
@@ -836,11 +865,11 @@ function syncHud() {
     prompt = `Pose di dalam BINGKAI #${state.shootingFrameIdx + 1} (${getFilterById(state.frames[state.shootingFrameIdx].filterId).name})!`;
   } else if (state.phase === 'RESULT') {
     badge = 'SESSION DONE';
-    prompt = 'Foto selesai! Hias dengan 126+ stiker, ganti bingkai, atau unduh PNG & MP4.';
+    prompt = 'Foto selesai! Hias dengan 126 stiker unik, ganti bingkai, atau unduh PNG & MP4.';
   } else if (ldr.isActive) {
     const total = ldr.getParticipantCount();
     badge = `LDR ${total}/6${proTag}`;
-    prompt = `Mode LDR (${total}/6 orang) Aktif! Bentuk bingkai lalu tekan [Space] atau tunggu hitung mundur.`;
+    prompt = `Mode LDR (${total}/6 orang) Aktif! Bingkai & timer yang kamu buat langsung tampil di semua device temanmu.`;
   }
 
   ui.updateHud({
@@ -852,6 +881,21 @@ function syncHud() {
     hasActiveFrame: Boolean(state.activeFrame),
     isShooting: state.phase === 'FRAME_COUNTDOWN'
   });
+
+  // Kirim status HUD + bunyi countdown/shutter ke seluruh perangkat tamu LDR
+  if (ldr.isConnected && ldr.role === 'host') {
+    ldr.sendData({
+      type: 'SYNC_HOST_HUD',
+      badge,
+      prompt,
+      filterName: currentFilter().name,
+      frameCount: state.frames.length,
+      maxFrames: config.maxFrames,
+      phase: state.phase,
+      countdownTick: syncOpts.countdownTick || 0,
+      shutter: Boolean(syncOpts.shutter)
+    });
+  }
 }
 
 function getCanvasCoords(ev) {
@@ -882,6 +926,7 @@ function getCanvasCoords(ev) {
 }
 
 stageCanvas.addEventListener('pointerdown', (ev) => {
+  if (isLdrGuest()) return;
   if (state.phase === 'FRAME_COUNTDOWN' || state.phase === 'RESULT') return;
   if (state.frames.length >= config.maxFrames) return;
 
@@ -892,7 +937,7 @@ stageCanvas.addEventListener('pointerdown', (ev) => {
 });
 
 stageCanvas.addEventListener('pointermove', (ev) => {
-  if (!state.isMouseDragging || !state.activeFrame) return;
+  if (isLdrGuest() || !state.isMouseDragging || !state.activeFrame) return;
   const pt = getCanvasCoords(ev);
   const dx = pt.x - state.dragStart.x;
   const dy = pt.y - state.dragStart.y;
@@ -915,7 +960,7 @@ window.addEventListener('pointerup', () => {
 stageCanvas.addEventListener(
   'wheel',
   (ev) => {
-    if (!state.activeFrame) return;
+    if (isLdrGuest() || !state.activeFrame) return;
     ev.preventDefault();
     const delta = ev.deltaY > 0 ? 0.06 : -0.06;
     state.activeFrame.angle = Math.max(-1.22, Math.min(1.22, state.activeFrame.angle + delta));
@@ -924,7 +969,7 @@ stageCanvas.addEventListener(
 );
 
 window.addEventListener('keydown', (ev) => {
-  if (!ui.isBoothVisible()) return;
+  if (!ui.isBoothVisible() || isLdrGuest()) return;
   if (ev.target.tagName === 'INPUT' || ev.target.tagName === 'SELECT' || ev.target.tagName === 'TEXTAREA') return;
   const key = ev.key.toLowerCase();
   if (key === 'f') cycleFilter();
@@ -933,7 +978,7 @@ window.addEventListener('keydown', (ev) => {
   if (key === 'r') resetSession();
   if (ev.code === 'Space') {
     ev.preventDefault();
-    triggerShootNow(false);
+    triggerShootNow();
   }
 });
 
@@ -972,11 +1017,14 @@ function loop(now) {
       ldrLayout: ldr.layout
     });
 
-    if (state.inputMode === 'gesture' && !camera.isDemoMode) {
+    const guestMode = isLdrGuest();
+
+    if (!guestMode && state.inputMode === 'gesture' && !camera.isDemoMode) {
       gesture.processVideoFrame(webcamVideo);
     }
 
     const allowGestures =
+      !guestMode &&
       state.inputMode === 'gesture' &&
       !camera.isDemoMode &&
       !state.isMouseDragging &&
@@ -987,20 +1035,20 @@ function loop(now) {
       stageW: STAGE_W,
       stageH: STAGE_H,
       mirrorCamera: config.mirrorCamera,
-      activeFrame: state.activeFrame,
+      activeFrame: guestMode ? null : state.activeFrame,
       lockHoldMs: config.lockHoldMs,
       allowGestures
     });
 
     let countdownValue = 0;
-    if ((state.phase === 'BG_COUNTDOWN' || state.phase === 'FRAME_COUNTDOWN') && !state.activeFrame) {
+    if (!guestMode && (state.phase === 'BG_COUNTDOWN' || state.phase === 'FRAME_COUNTDOWN') && !state.activeFrame) {
       state.countdownTimerMs -= dtMs;
       countdownValue = Math.max(0, Math.ceil(state.countdownTimerMs / 1000));
 
       if (countdownValue > 0 && countdownValue < state.lastCountdownTick) {
         state.lastCountdownTick = countdownValue;
         audio.playCountdown(countdownValue);
-        syncHud();
+        syncHud({ countdownTick: countdownValue });
       }
 
       if (state.countdownTimerMs <= 0) {
@@ -1016,16 +1064,16 @@ function loop(now) {
       width: STAGE_W,
       height: STAGE_H,
       liveSourceCanvas,
-      backgroundCanvas: state.backgroundCanvas,
-      frames: state.frames,
-      activeFrame: state.activeFrame,
-      phase: state.phase,
-      shootingFrameIdx: state.shootingFrameIdx,
-      countdownValue,
-      flashAlpha: state.flashAlpha,
-      holdProgress,
-      mappedHands,
-      isRecordingRecap: state.isRecordingRecap,
+      backgroundCanvas: guestMode ? null : state.backgroundCanvas,
+      frames: guestMode ? [] : state.frames,
+      activeFrame: guestMode ? null : state.activeFrame,
+      phase: guestMode ? 'IDLE' : state.phase,
+      shootingFrameIdx: guestMode ? -1 : state.shootingFrameIdx,
+      countdownValue: guestMode ? 0 : countdownValue,
+      flashAlpha: guestMode ? 0 : state.flashAlpha,
+      holdProgress: guestMode ? 0 : holdProgress,
+      mappedHands: guestMode ? [] : mappedHands,
+      isRecordingRecap: guestMode ? false : state.isRecordingRecap,
       timeSec
     });
   }
@@ -1057,7 +1105,7 @@ async function runXpBootAnimation() {
   setBootStatus('Memuat Desktop Kandra Studio XP & 18 filter retro...');
   await sleep(500);
 
-  setBootStatus('Menyiapkan MediaPipe Hands, 126+ Stiker & Kandra Pro...');
+  setBootStatus('Menyiapkan MediaPipe Hands, 126 Stiker & Mode LDR...');
   await sleep(550);
 
   setBootStatus('Menghubungkan folder Komentar Pengunjung...');
