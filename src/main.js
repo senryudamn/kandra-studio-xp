@@ -4,9 +4,11 @@ import {
   FILTERS,
   getFilterById,
   renderFilteredViewport,
+  drawQuadRetroFrameChrome,
   getFrameCorners,
   getFrameInnerCorners,
-  getQuadBounds
+  getQuadBounds,
+  traceQuadPath
 } from './modules/filters.js';
 import { RetroAudio } from './modules/audio.js';
 import { RetroMusicPlayer } from './modules/musicPlayer.js';
@@ -22,6 +24,7 @@ import {
   uploadPhotoToCloudinary
 } from './modules/cloud.js';
 import {
+  STRIP_CAM_RECT,
   PRINT_TEMPLATES,
   STRIP_TEMPLATES,
   getParticipantTileRect,
@@ -76,6 +79,10 @@ const stickerEditor = new StickerEditor({
   onApply: ({ dataUrl, layout }) => {
     state.currentResultDataUrl = dataUrl;
     state.currentResultLayout = layout;
+    if (layout && layout.startsWith('strip-')) {
+      state.stripThemeId = layout;
+      if (hudStripThemeSelect) hudStripThemeSelect.value = layout;
+    }
     state.currentResultCloudUrl = '';
     if (ui.el.resultPreviewImg) ui.el.resultPreviewImg.src = dataUrl;
     if (ui.el.resultLayoutSelect) ui.el.resultLayoutSelect.value = layout;
@@ -93,12 +100,15 @@ let recordedChunks = [];
 const state = {
   inputMode: 'gesture',
   boothMode: 'freeform', // 'freeform' | 'strip'
+  stripCols: 2, // Lebar: 1..3 (mentok 2 jika stripRows === 3)
+  stripRows: 2, // Panjang: 1..3 (mentok 2 jika stripCols === 3)
+  stripThemeId: 'strip-xp',
   phase: 'IDLE',
   currentFilterIdx: 0,
   frames: [],
   activeFrame: null,
-  remoteActiveFrames: {}, // senderId -> { corners, filterId, ownerLabel, holdProgress, updatedAt }
-  guestSlotMap: {}, // senderId -> slotIndex (1..5)
+  remoteActiveFrames: {},
+  guestSlotMap: {},
   myGuestSlot: 1,
   remoteTotalParticipants: 2,
   stripPhotos: [],
@@ -128,6 +138,41 @@ const state = {
   dragOriginCorners: null
 };
 
+function injectCompactHudStyles() {
+  if (document.getElementById('kandra-compact-hud-css')) return;
+  const style = document.createElement('style');
+  style.id = 'kandra-compact-hud-css';
+  style.textContent = `
+    .stage-hud-bottom {
+      gap: 5px !important;
+      padding: 6px 10px 8px !important;
+    }
+    .hud-guide-text {
+      font-size: 11px !important;
+      padding: 4px 10px !important;
+    }
+    .hud-quick-actions {
+      gap: 5px !important;
+      flex-wrap: wrap !important;
+      justify-content: center !important;
+    }
+    .hud-quick-actions .win-btn {
+      padding: 4px 8px !important;
+      font-size: 10.5px !important;
+      min-height: 27px !important;
+    }
+    .hud-strip-group {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+    }
+    .hud-strip-group.hidden {
+      display: none !important;
+    }
+  `;
+  document.head.appendChild(style);
+}
+
 function isLdrGuest() {
   return Boolean(ldr && ldr.isActive && ldr.role === 'guest');
 }
@@ -137,18 +182,57 @@ function getEffectiveBoothMode() {
 }
 
 function getEffectiveMaxFrames() {
+  if (getEffectiveBoothMode() === 'strip') return 6;
   return isLdrGuest() ? Number(state.remoteHud?.maxFrames || config.maxFrames) : config.maxFrames;
+}
+
+function getActiveClampRect() {
+  if (getEffectiveBoothMode() === 'strip') {
+    return {
+      x: STRIP_CAM_RECT.x + 8,
+      y: STRIP_CAM_RECT.y + 8,
+      w: STRIP_CAM_RECT.w - 16,
+      h: STRIP_CAM_RECT.h - 16
+    };
+  }
+  return { x: 14, y: 14, w: STAGE_W - 28, h: STAGE_H - 28 };
+}
+
+function getMyActiveTileRect() {
+  const isStrip = getEffectiveBoothMode() === 'strip';
+  const baseRect = isStrip ? STRIP_CAM_RECT : { x: 0, y: 0, w: STAGE_W, h: STAGE_H };
+
+  if (!ldr || !ldr.isActive) {
+    return isStrip ? baseRect : null;
+  }
+
+  if (ldr.role === 'host') {
+    const total = Math.min(ldr.getParticipantCount(), getMaxLdrParticipants());
+    if (total <= 1) return isStrip ? baseRect : null;
+    const effLayout = !pro.isProActive() && isProLdrLayout(ldr.layout) ? 'split-h' : ldr.layout;
+    const sub = getParticipantTileRect(0, total, effLayout, baseRect.w, baseRect.h);
+    return { x: baseRect.x + sub.x, y: baseRect.y + sub.y, w: sub.w, h: sub.h };
+  }
+
+  const total = Math.max(2, state.remoteTotalParticipants || 2);
+  const sub = getParticipantTileRect(state.myGuestSlot || 1, total, ldr.layout, baseRect.w, baseRect.h);
+  return { x: baseRect.x + sub.x, y: baseRect.y + sub.y, w: sub.w, h: sub.h };
 }
 
 function makeRectCorners(x, y, width, height) {
   const hw = width * 0.5;
   const hh = height * 0.5;
-  return [
+  const clamp = getActiveClampRect();
+  const pts = [
     { x: x - hw, y: y - hh },
     { x: x + hw, y: y - hh },
     { x: x + hw, y: y + hh },
     { x: x - hw, y: y + hh }
   ];
+  return pts.map((p) => ({
+    x: Math.max(clamp.x, Math.min(clamp.x + clamp.w, p.x)),
+    y: Math.max(clamp.y, Math.min(clamp.y + clamp.h, p.y))
+  }));
 }
 
 function syncFrameMetaFromCorners(frame) {
@@ -173,18 +257,6 @@ function pointInPolygon(pt, poly) {
     if (intersect) inside = !inside;
   }
   return inside;
-}
-
-function getMyLdrTileRect() {
-  if (!ldr || !ldr.isActive) return null;
-  if (ldr.role === 'host') {
-    const total = Math.min(ldr.getParticipantCount(), getMaxLdrParticipants());
-    if (total <= 1) return null;
-    const effLayout = !pro.isProActive() && isProLdrLayout(ldr.layout) ? 'split-h' : ldr.layout;
-    return getParticipantTileRect(0, total, effLayout, STAGE_W, STAGE_H);
-  }
-  const total = Math.max(2, state.remoteTotalParticipants || 2);
-  return getParticipantTileRect(state.myGuestSlot || 1, total, ldr.layout, STAGE_W, STAGE_H);
 }
 
 function getLocalSourceAspect() {
@@ -233,7 +305,10 @@ function broadcastSlotsFromHost() {
     totalParticipants: total,
     layout: effLayout,
     boothMode: state.boothMode,
-    maxFrames: config.maxFrames
+    maxFrames: config.maxFrames,
+    stripCols: state.stripCols,
+    stripRows: state.stripRows,
+    stripThemeId: state.stripThemeId
   });
 }
 
@@ -286,6 +361,10 @@ let proTopBtn = null;
 let filterPickerModal = null;
 let hudMaxFramesSelect = null;
 let hudBoothModeSelect = null;
+let hudStripGroup = null;
+let hudStripColsSelect = null;
+let hudStripRowsSelect = null;
+let hudStripThemeSelect = null;
 
 function syncProButtons() {
   if (!proTopBtn) return;
@@ -298,26 +377,84 @@ function syncProButtons() {
   }
 }
 
+// Batas saling kunci Lebar × Panjang: maksimal 3×2 atau 2×3 (tidak pernah 3×3)
+function setStripGridSize(nextCols, nextRows, changedAxis) {
+  if (isLdrGuest()) return;
+  let cols = Math.max(1, Math.min(3, Number(nextCols) || 1));
+  let rows = Math.max(1, Math.min(3, Number(nextRows) || 1));
+
+  if (changedAxis === 'cols' && cols === 3 && rows > 2) {
+    rows = 2;
+  } else if (changedAxis === 'rows' && rows === 3 && cols > 2) {
+    cols = 2;
+  } else if (cols === 3 && rows === 3) {
+    rows = 2;
+  }
+
+  state.stripCols = cols;
+  state.stripRows = rows;
+  state.stripPhotos = [];
+  audio.playClick();
+  syncQuickSelectors();
+  broadcastSlotsFromHost();
+  syncHud();
+}
+
+function setStripTheme(themeId) {
+  if (isLdrGuest()) return;
+  const tpl = STRIP_TEMPLATES.find((t) => t.id === themeId);
+  if (!tpl) return;
+  if (tpl.isPro && !pro.requirePro(`Tema Foto Strip "${tpl.name}" khusus Kandra Pro (24 Jam).`)) {
+    if (hudStripThemeSelect) hudStripThemeSelect.value = state.stripThemeId;
+    return;
+  }
+  state.stripThemeId = tpl.id;
+  audio.playClick();
+  broadcastSlotsFromHost();
+  syncHud();
+}
+
 function syncQuickSelectors() {
   const mode = getEffectiveBoothMode();
+  const busy = state.phase === 'FRAME_COUNTDOWN' || state.phase === 'STRIP_COUNTDOWN';
+  const locked = isLdrGuest() || busy;
+
   if (hudBoothModeSelect) {
     hudBoothModeSelect.value = mode;
-    hudBoothModeSelect.disabled = isLdrGuest() || state.phase === 'FRAME_COUNTDOWN' || state.phase === 'STRIP_COUNTDOWN';
+    hudBoothModeSelect.disabled = locked;
   }
+
   if (hudMaxFramesSelect) {
-    if (mode === 'strip') {
-      hudMaxFramesSelect.innerHTML = [2, 3, 4, 6]
-        .map((n) => `<option value="${n}">Strip: ${n} Pose</option>`)
-        .join('');
-      const validVal = [2, 3, 4, 6].includes(config.maxFrames) ? config.maxFrames : 4;
-      hudMaxFramesSelect.value = String(validVal);
-    } else {
-      hudMaxFramesSelect.innerHTML = [1, 2, 3, 4, 5, 6]
-        .map((n) => `<option value="${n}">Target: ${n} Bingkai</option>`)
-        .join('');
-      hudMaxFramesSelect.value = String(config.maxFrames);
-    }
-    hudMaxFramesSelect.disabled = isLdrGuest() || state.phase === 'FRAME_COUNTDOWN' || state.phase === 'STRIP_COUNTDOWN';
+    hudMaxFramesSelect.classList.toggle('hidden', mode === 'strip');
+    hudMaxFramesSelect.value = String(config.maxFrames);
+    hudMaxFramesSelect.disabled = locked;
+  }
+
+  if (hudStripGroup) {
+    hudStripGroup.classList.toggle('hidden', mode !== 'strip');
+  }
+
+  // Perbarui opsi Lebar (mentok 2 kalau Panjang = 3) dan Panjang (mentok 2 kalau Lebar = 3)
+  if (hudStripColsSelect && hudStripRowsSelect) {
+    const maxCols = state.stripRows >= 3 ? 2 : 3;
+    const maxRows = state.stripCols >= 3 ? 2 : 3;
+
+    hudStripColsSelect.innerHTML = Array.from({ length: maxCols }, (_, i) => i + 1)
+      .map((n) => `<option value="${n}">L:${n}</option>`)
+      .join('');
+    hudStripColsSelect.value = String(Math.min(state.stripCols, maxCols));
+    hudStripColsSelect.disabled = locked;
+
+    hudStripRowsSelect.innerHTML = Array.from({ length: maxRows }, (_, i) => i + 1)
+      .map((n) => `<option value="${n}">P:${n}</option>`)
+      .join('');
+    hudStripRowsSelect.value = String(Math.min(state.stripRows, maxRows));
+    hudStripRowsSelect.disabled = locked;
+  }
+
+  if (hudStripThemeSelect) {
+    hudStripThemeSelect.value = state.stripThemeId;
+    hudStripThemeSelect.disabled = locked;
   }
 }
 
@@ -335,11 +472,6 @@ function setBoothMode(nextMode) {
   state.stripPhotos = [];
   state.countdownTimerMs = 0;
   gesture.resetHold();
-
-  if (normalized === 'strip' && ![2, 3, 4, 6].includes(config.maxFrames)) {
-    config = saveConfig({ ...config, maxFrames: 4 });
-    ui.syncConfig(config);
-  }
 
   audio.playClick();
   syncQuickSelectors();
@@ -385,6 +517,8 @@ function syncResultLayoutDropdown(isStrip) {
 }
 
 function mountStage2Controls() {
+  injectCompactHudStyles();
+
   const boothControls = document.querySelector('.main-booth-window .titlebar-controls');
   if (boothControls && !document.getElementById('btnOpenKandraProTop')) {
     proTopBtn = document.createElement('button');
@@ -406,25 +540,62 @@ function mountStage2Controls() {
     quickActions.prepend(pickerBtn);
   }
 
+  // Grup kontrol khusus Mode Foto Strip (Lebar, Panjang, Tema Strip)
+  if (quickActions && !document.getElementById('hudStripGroup')) {
+    hudStripGroup = document.createElement('span');
+    hudStripGroup.id = 'hudStripGroup';
+    hudStripGroup.className = 'hud-strip-group hidden';
+
+    hudStripColsSelect = document.createElement('select');
+    hudStripColsSelect.id = 'hudStripColsSelect';
+    hudStripColsSelect.className = 'win-btn';
+    hudStripColsSelect.title = 'Lebar Grid Strip (Kolom: 1–3, mentok 2 bila Panjang 3)';
+    hudStripColsSelect.addEventListener('change', (ev) => {
+      setStripGridSize(ev.target.value, state.stripRows, 'cols');
+    });
+
+    hudStripRowsSelect = document.createElement('select');
+    hudStripRowsSelect.id = 'hudStripRowsSelect';
+    hudStripRowsSelect.className = 'win-btn';
+    hudStripRowsSelect.title = 'Panjang Grid Strip (Baris: 1–3, mentok 2 bila Lebar 3)';
+    hudStripRowsSelect.addEventListener('change', (ev) => {
+      setStripGridSize(state.stripCols, ev.target.value, 'rows');
+    });
+
+    hudStripThemeSelect = document.createElement('select');
+    hudStripThemeSelect.id = 'hudStripThemeSelect';
+    hudStripThemeSelect.className = 'win-btn';
+    hudStripThemeSelect.title = 'Pilih Tema Foto Strip (12 Tema Unik)';
+    hudStripThemeSelect.innerHTML = STRIP_TEMPLATES.map(
+      (t) => `<option value="${t.id}">Tema: ${t.name}</option>`
+    ).join('');
+    hudStripThemeSelect.addEventListener('change', (ev) => {
+      setStripTheme(ev.target.value);
+    });
+
+    hudStripGroup.append(hudStripColsSelect, hudStripRowsSelect, hudStripThemeSelect);
+    quickActions.prepend(hudStripGroup);
+  }
+
   if (quickActions && !document.getElementById('hudMaxFramesSelect')) {
     hudMaxFramesSelect = document.createElement('select');
     hudMaxFramesSelect.id = 'hudMaxFramesSelect';
     hudMaxFramesSelect.className = 'win-btn';
-    hudMaxFramesSelect.title = 'Atur jumlah target bingkai atau pose strip';
-    hudMaxFramesSelect.style.cursor = 'pointer';
+    hudMaxFramesSelect.title = 'Atur jumlah target bingkai pada Mode Bingkai Bebas';
+    hudMaxFramesSelect.innerHTML = [1, 2, 3, 4, 5, 6]
+      .map((n) => `<option value="${n}">Target: ${n} Bingkai</option>`)
+      .join('');
     hudMaxFramesSelect.addEventListener('change', (ev) => {
       setTargetMaxFrames(ev.target.value);
     });
     quickActions.prepend(hudMaxFramesSelect);
   }
 
-  // Pemilih Mode: Bingkai Bebas vs Foto Strip Berbingkai
   if (quickActions && !document.getElementById('hudBoothModeSelect')) {
     hudBoothModeSelect = document.createElement('select');
     hudBoothModeSelect.id = 'hudBoothModeSelect';
     hudBoothModeSelect.className = 'win-btn btn-ldr';
     hudBoothModeSelect.title = 'Pilih Mode Bingkai Bebas atau Mode Foto Strip';
-    hudBoothModeSelect.style.cursor = 'pointer';
     hudBoothModeSelect.innerHTML = `
       <option value="freeform">Mode: Bingkai Bebas (◇)</option>
       <option value="strip">Mode: Foto Strip</option>
@@ -436,6 +607,16 @@ function mountStage2Controls() {
     quickActions.prepend(hudBoothModeSelect);
   }
 
+  // Pastikan saat modal hasil ditutup lewat tombol X, gestur langsung bisa dipakai lagi
+  const btnCloseRes = document.getElementById('btnCloseResult');
+  if (btnCloseRes) {
+    btnCloseRes.addEventListener('click', () => {
+      if (state.phase === 'RESULT') {
+        resetSession();
+      }
+    });
+  }
+
   syncQuickSelectors();
 
   const resultActions = document.querySelector('.result-actions');
@@ -444,7 +625,7 @@ function mountStage2Controls() {
     studioBtn.id = 'btnOpenStickerStudio';
     studioBtn.type = 'button';
     studioBtn.className = 'win-btn btn-support full-width';
-    studioBtn.textContent = '✦ Hias Stiker (126+), Bingkai & Watermark';
+    studioBtn.textContent = '✦ Hias Stiker (126+), Tema Bingkai & Watermark';
     studioBtn.addEventListener('click', () => {
       if (!state.rawCompositeCanvas) return;
       stickerEditor.open({
@@ -624,10 +805,8 @@ function cycleFilter() {
 }
 
 function spawnFrame(rect) {
-  if (getEffectiveBoothMode() === 'strip') return;
-
   const maxF = getEffectiveMaxFrames();
-  const currentCount = isLdrGuest() ? Number(state.remoteHud?.frameCount || 0) : state.frames.length;
+  const currentCount = isLdrGuest() ? Number(state.remoteHud?.customFrameCount || 0) : state.frames.length;
   const activePhase = isLdrGuest() ? state.remoteHud?.phase || 'IDLE' : state.phase;
   if (currentCount >= maxF) return;
   if (activePhase === 'FRAME_COUNTDOWN' || activePhase === 'STRIP_COUNTDOWN' || activePhase === 'RESULT') return;
@@ -659,7 +838,6 @@ function spawnFrame(rect) {
 }
 
 function lockActiveFrame() {
-  if (getEffectiveBoothMode() === 'strip') return;
   if (!state.activeFrame) return;
 
   if (isLdrGuest()) {
@@ -672,7 +850,9 @@ function lockActiveFrame() {
     return;
   }
 
-  if (state.frames.length >= config.maxFrames) return;
+  const maxF = getEffectiveMaxFrames();
+  if (state.frames.length >= maxF) return;
+
   state.frames.push({
     ...state.activeFrame,
     corners: state.activeFrame.corners.map((p) => ({ ...p }))
@@ -681,11 +861,13 @@ function lockActiveFrame() {
   gesture.notifyFrameLocked();
   audio.playLockComplete();
 
-  state.phase = 'BG_COUNTDOWN';
-  state.countdownTimerMs = config.countdownSec * 1000;
-  state.lastCountdownTick = config.countdownSec + 1;
-
-  startRecapRecording();
+  // Pada Mode Bingkai Bebas, mulai hitung mundur BG; pada Mode Foto Strip, tetap di IDLE agar bebas tambah bingkai lalu klik Mulai Foto
+  if (state.boothMode === 'freeform') {
+    state.phase = 'BG_COUNTDOWN';
+    state.countdownTimerMs = config.countdownSec * 1000;
+    state.lastCountdownTick = config.countdownSec + 1;
+    startRecapRecording();
+  }
   syncHud();
 }
 
@@ -708,12 +890,14 @@ function undoLastFrame() {
 
   gesture.notifyFrameLocked();
 
-  if (state.frames.length === 0) {
-    abortRecapRecording();
-    state.phase = 'IDLE';
-    state.countdownTimerMs = 0;
-  } else {
-    state.countdownTimerMs = config.countdownSec * 1000;
+  if (state.boothMode === 'freeform') {
+    if (state.frames.length === 0) {
+      abortRecapRecording();
+      state.phase = 'IDLE';
+      state.countdownTimerMs = 0;
+    } else {
+      state.countdownTimerMs = config.countdownSec * 1000;
+    }
   }
   syncHud();
 }
@@ -751,9 +935,16 @@ function triggerShootNow() {
 
   if (state.boothMode === 'strip') {
     if (state.phase === 'STRIP_COUNTDOWN') return;
-    state.stripPhotos = [];
-    state.activeFrame = null;
+    // Kunci bingkai aktif terakhir jika ada sebelum mulai memotret strip
+    if (state.activeFrame && state.frames.length < 6) {
+      state.frames.push({
+        ...state.activeFrame,
+        corners: state.activeFrame.corners.map((p) => ({ ...p }))
+      });
+      state.activeFrame = null;
+    }
     state.remoteActiveFrames = {};
+    state.stripPhotos = [];
     state.phase = 'STRIP_COUNTDOWN';
     state.countdownTimerMs = config.countdownSec * 1000;
     state.lastCountdownTick = config.countdownSec + 1;
@@ -780,26 +971,44 @@ function captureSnapshot(liveSourceCanvas) {
   audio.playShutter();
   state.flashAlpha = 0.92;
 
-  // Mode Foto Strip: tangkap pose beruntun (2 / 3 / 4 / 6 pose)
+  // Mode Foto Strip: rekam pose beruntun lengkap dengan seluruh bingkai trapesium yang dibuat di dalam kamera strip
   if (state.phase === 'STRIP_COUNTDOWN') {
-    const filter = currentFilter();
+    const baseFilter = currentFilter();
     const snap = document.createElement('canvas');
-    snap.width = 1024;
-    snap.height = 614;
+    snap.width = 960;
+    snap.height = 540;
     const sCtx = snap.getContext('2d');
-    renderFilteredViewport(
-      sCtx,
-      liveSourceCanvas,
-      0,
-      0,
-      snap.width,
-      snap.height,
-      filter,
-      performance.now() / 1000
-    );
+    const nowSec = performance.now() / 1000;
+
+    renderFilteredViewport(sCtx, liveSourceCanvas, 0, 0, snap.width, snap.height, baseFilter, nowSec);
+
+    // Proyeksikan bingkai-bingkai trapesium yang dibuat di STRIP_CAM_RECT ke kanvas pose strip
+    state.frames.forEach((frame, idx) => {
+      const ff = getFilterById(frame.filterId);
+      const mappedCorners = getFrameCorners(frame).map((pt) => ({
+        x: ((pt.x - STRIP_CAM_RECT.x) / STRIP_CAM_RECT.w) * snap.width,
+        y: ((pt.y - STRIP_CAM_RECT.y) / STRIP_CAM_RECT.h) * snap.height
+      }));
+      const { innerCorners, bounds } = drawQuadRetroFrameChrome(sCtx, mappedCorners, ff, {
+        indexLabel: `#${idx + 1}`
+      });
+      sCtx.save();
+      traceQuadPath(sCtx, innerCorners);
+      sCtx.clip();
+      renderFilteredViewport(sCtx, liveSourceCanvas, bounds.x, bounds.y, bounds.w, bounds.h, ff, nowSec);
+      sCtx.restore();
+
+      sCtx.save();
+      traceQuadPath(sCtx, innerCorners);
+      sCtx.strokeStyle = 'rgba(15, 23, 42, 0.45)';
+      sCtx.lineWidth = 1.4;
+      sCtx.stroke();
+      sCtx.restore();
+    });
+
     state.stripPhotos.push(snap);
 
-    const targetPoses = [2, 3, 4, 6].includes(config.maxFrames) ? config.maxFrames : 4;
+    const targetPoses = state.stripCols * state.stripRows;
     if (state.stripPhotos.length < targetPoses) {
       state.countdownTimerMs = config.countdownSec * 1000;
       state.lastCountdownTick = config.countdownSec + 1;
@@ -903,12 +1112,12 @@ async function finishSession() {
     base._stripData = {
       isStrip: true,
       photos: [...state.stripPhotos],
+      cols: state.stripCols,
+      rows: state.stripRows,
       filterName: currentFilter().name
     };
     state.rawCompositeCanvas = base;
-    if (!state.currentResultLayout || !state.currentResultLayout.startsWith('strip-')) {
-      state.currentResultLayout = 'strip-xp';
-    }
+    state.currentResultLayout = state.stripThemeId || 'strip-xp';
   } else {
     state.rawCompositeCanvas = renderCompositeRaw(state.backgroundCanvas, state.frames);
     if (!state.currentResultLayout || state.currentResultLayout.startsWith('strip-')) {
@@ -919,7 +1128,11 @@ async function finishSession() {
   syncResultLayoutDropdown(isStrip);
 
   const ts = new Date().toISOString().replace(/[:.]/g, '-').slice(0, 19);
-  const prefix = isStrip ? (ldr.isActive ? 'KANDRA_LDR_STRIP' : 'KANDRA_STRIP') : (ldr.isActive ? 'KANDRA_LDR' : 'KANDRA');
+  const prefix = isStrip
+    ? `${ldr.isActive ? 'KANDRA_LDR_STRIP' : 'KANDRA_STRIP'}_${state.stripCols}x${state.stripRows}`
+    : ldr.isActive
+      ? 'KANDRA_LDR'
+      : 'KANDRA';
   state.currentFilename = `${prefix}_${ts}.png`;
 
   updateResultPreview(state.currentResultLayout);
@@ -963,6 +1176,10 @@ function updateResultPreview(layout) {
     return;
   }
   state.currentResultLayout = layout;
+  if (isStrip) {
+    state.stripThemeId = layout;
+    if (hudStripThemeSelect) hudStripThemeSelect.value = layout;
+  }
   stickerEditor.layout = layout;
   const printCanvas = stickerEditor.buildFinalCanvas(state.rawCompositeCanvas, config, layout);
   state.currentResultDataUrl = printCanvas.toDataURL('image/png');
@@ -1045,7 +1262,6 @@ const ldr = new LDRManager(remoteVideo, {
   onMessage: (msg) => {
     if (!msg || !msg.type) return;
 
-    // Pesan dari Host -> Guest
     if (msg.type === 'SET_LAYOUT') {
       ldr.layout = msg.layout;
       if (ui.el.ldrLayoutSelect) ui.el.ldrLayoutSelect.value = msg.layout;
@@ -1058,6 +1274,9 @@ const ldr = new LDRManager(remoteVideo, {
         ldr.layout = msg.layout;
         if (ui.el.ldrLayoutSelect) ui.el.ldrLayoutSelect.value = msg.layout;
       }
+      if (msg.stripCols) state.stripCols = Number(msg.stripCols);
+      if (msg.stripRows) state.stripRows = Number(msg.stripRows);
+      if (msg.stripThemeId) state.stripThemeId = msg.stripThemeId;
       state.remoteHud = {
         ...(state.remoteHud || {}),
         boothMode: msg.boothMode || 'freeform',
@@ -1068,6 +1287,9 @@ const ldr = new LDRManager(remoteVideo, {
     } else if (msg.type === 'SYNC_HOST_HUD' && ldr.role === 'guest') {
       state.remoteHud = msg;
       if (msg.totalParticipants) state.remoteTotalParticipants = Number(msg.totalParticipants);
+      if (msg.stripCols) state.stripCols = Number(msg.stripCols);
+      if (msg.stripRows) state.stripRows = Number(msg.stripRows);
+      if (msg.stripThemeId) state.stripThemeId = msg.stripThemeId;
       if (msg.phase === 'FRAME_COUNTDOWN' || msg.phase === 'STRIP_COUNTDOWN' || msg.phase === 'RESULT') {
         state.activeFrame = null;
       }
@@ -1082,15 +1304,15 @@ const ldr = new LDRManager(remoteVideo, {
       ui.showResult(state.currentResultDataUrl, config.printLayout, state.currentFilename, false);
     }
 
-    // Pesan dari Guest -> Host (memungkinkan SEMUA device membuat & mengunci bingkai)
+    // Semua Guest bisa membuat & mengunci bingkai baik di Mode Bingkai Bebas maupun Mode Foto Strip
     if (ldr.role === 'host') {
       if (msg.type === 'GUEST_JOIN_HELLO' && msg.senderId) {
         ensureGuestSlot(msg.senderId);
         broadcastSlotsFromHost();
         syncHud();
       } else if ((msg.type === 'GUEST_FRAME_SPAWN' || msg.type === 'GUEST_FRAME_UPDATE') && msg.senderId && msg.frame) {
-        if (state.boothMode !== 'freeform' || state.phase === 'FRAME_COUNTDOWN' || state.phase === 'RESULT') return;
-        if (state.frames.length >= config.maxFrames) return;
+        if (state.phase === 'FRAME_COUNTDOWN' || state.phase === 'STRIP_COUNTDOWN' || state.phase === 'RESULT') return;
+        if (state.frames.length >= getEffectiveMaxFrames()) return;
         const slot = ensureGuestSlot(msg.senderId);
         state.remoteActiveFrames[msg.senderId] = {
           ...msg.frame,
@@ -1102,8 +1324,8 @@ const ldr = new LDRManager(remoteVideo, {
         delete state.remoteActiveFrames[msg.senderId];
       } else if (msg.type === 'GUEST_FRAME_LOCK' && msg.senderId && msg.frame) {
         delete state.remoteActiveFrames[msg.senderId];
-        if (state.boothMode !== 'freeform' || state.phase === 'FRAME_COUNTDOWN' || state.phase === 'RESULT') return;
-        if (state.frames.length >= config.maxFrames) return;
+        if (state.phase === 'FRAME_COUNTDOWN' || state.phase === 'STRIP_COUNTDOWN' || state.phase === 'RESULT') return;
+        if (state.frames.length >= getEffectiveMaxFrames()) return;
         state.frames.push({
           id: crypto.randomUUID(),
           corners: msg.frame.corners.map((p) => ({ x: p.x, y: p.y })),
@@ -1116,10 +1338,12 @@ const ldr = new LDRManager(remoteVideo, {
           snapshotCanvas: null
         });
         audio.playLockComplete();
-        state.phase = 'BG_COUNTDOWN';
-        state.countdownTimerMs = config.countdownSec * 1000;
-        state.lastCountdownTick = config.countdownSec + 1;
-        startRecapRecording();
+        if (state.boothMode === 'freeform') {
+          state.phase = 'BG_COUNTDOWN';
+          state.countdownTimerMs = config.countdownSec * 1000;
+          state.lastCountdownTick = config.countdownSec + 1;
+          startRecapRecording();
+        }
         syncHud();
       } else if (msg.type === 'GUEST_FRAME_UNDO') {
         undoLastFrame();
@@ -1160,12 +1384,7 @@ const gesture = new GestureController({
     }
   },
   onPinchFilter: () => cycleFilter(),
-  onLockFrame: () => lockActiveFrame(),
-  onDiamondTrigger: () => {
-    if (getEffectiveBoothMode() === 'strip') {
-      triggerShootNow();
-    }
-  }
+  onLockFrame: () => lockActiveFrame()
 });
 
 const ui = new UIManager({
@@ -1388,35 +1607,35 @@ function syncHud(syncOpts = {}) {
     const guestPrompt = state.activeFrame
       ? 'Bingkaimu aktif! Gerakkan 4 jari buat trapesium / PINCH [F] ganti filter / Tahan 2d [L] kunci.'
       : isStrip
-        ? rh?.prompt || 'Mode Foto Strip LDR! Bentuk DIAMOND (◇) atau klik Mulai Foto [Space] untuk mulai.'
+        ? rh?.prompt || 'Mode Foto Strip LDR! Bentuk ◇ buat bingkai atau klik Mulai Foto [Space].'
         : rh?.prompt || 'Terhubung ke Room! Bentuk DIAMOND (◇) atau seret mouse untuk ikut bikin bingkai.';
 
     ui.updateHud({
       statusBadge: rh?.badge || 'LDR GUEST • LIVE',
       prompt: guestPrompt,
-      filterName: state.activeFrame ? getFilterById(state.activeFrame.filterId).name : (rh?.filterName || currentFilter().name),
+      filterName: state.activeFrame ? getFilterById(state.activeFrame.filterId).name : rh?.filterName || currentFilter().name,
       frameCount: rh?.frameCount ?? 0,
       maxFrames: rh?.maxFrames ?? config.maxFrames,
       hasActiveFrame: Boolean(state.activeFrame),
       isShooting: isBusy
     });
 
-    if (btnLock) btnLock.disabled = isStrip || isBusy || !state.activeFrame;
-    if (btnUndo) btnUndo.disabled = isStrip || isBusy || (!state.activeFrame && !(rh?.frameCount > 0));
+    if (btnLock) btnLock.disabled = isBusy || !state.activeFrame;
+    if (btnUndo) btnUndo.disabled = isBusy || (!state.activeFrame && !(rh?.customFrameCount > 0));
     if (btnShoot) btnShoot.disabled = isBusy || (!isStrip && !(rh?.frameCount > 0));
     return;
   }
 
   const proTag = pro.isProActive() ? ' • PRO' : '';
-  const targetStrip = [2, 3, 4, 6].includes(config.maxFrames) ? config.maxFrames : 4;
+  const totalStrip = state.stripCols * state.stripRows;
   let badge = `${camera.isDemoMode ? 'DEMO CAM' : 'WEBCAM LIVE'}${proTag}`;
   let prompt =
     state.boothMode === 'strip'
-      ? `Mode FOTO STRIP (${targetStrip} Pose)! Klik Mulai Foto [Space] atau bentuk DIAMOND (◇) untuk mulai • PINCH [F] ganti filter.`
-      : `Bentuk DIAMOND (◇) untuk buat bingkai bebas (target ${config.maxFrames} bingkai) — atau tarik dengan mouse.`;
+      ? `FOTO STRIP ${state.stripCols}×${state.stripRows} (${totalStrip} Pose) • Bentuk ◇ / tarik mouse buat bingkai tambahan, lalu klik Mulai Foto [Space].`
+      : `Bentuk DIAMOND (◇) untuk buat bingkai trapesium (target ${config.maxFrames} bingkai) — atau tarik dengan mouse.`;
 
   if (state.phase === 'STRIP_COUNTDOWN') {
-    badge = `STRIP ${state.stripPhotos.length + 1}/${targetStrip}`;
+    badge = `STRIP ${state.stripPhotos.length + 1}/${totalStrip}`;
     prompt = `Pose untuk FOTO STRIP #${state.stripPhotos.length + 1} (${Math.ceil(state.countdownTimerMs / 1000)}d) — Filter: ${currentFilter().name}!`;
   } else if (state.activeFrame) {
     prompt = 'Gerakkan 4 ujung jari buat bentuk trapesium / PINCH [F] ganti filter / Tahan 2d [L] kunci / [Z] batal.';
@@ -1432,14 +1651,14 @@ function syncHud(syncOpts = {}) {
     prompt = `Pose di dalam BINGKAI #${state.shootingFrameIdx + 1} (${getFilterById(state.frames[state.shootingFrameIdx].filterId).name})!`;
   } else if (state.phase === 'RESULT') {
     badge = 'SESSION DONE';
-    prompt = 'Foto selesai! Hias dengan 126 stiker unik, ganti bingkai, atau unduh PNG & MP4.';
+    prompt = 'Foto selesai! Hias dengan 126 stiker unik, ganti tema bingkai, atau unduh PNG & MP4.';
   } else if (ldr.isActive) {
     const maxP = getMaxLdrParticipants();
     const total = Math.min(ldr.getParticipantCount(), maxP);
     badge = `LDR ${total}/${maxP}${proTag}`;
     prompt =
       state.boothMode === 'strip'
-        ? `Mode LDR Foto Strip (${total}/${maxP})! Semua device bisa klik Mulai Foto atau bentuk DIAMOND (◇).`
+        ? `LDR Strip ${state.stripCols}×${state.stripRows} (${total}/${maxP})! Semua device bisa bikin bingkai ◇ lalu klik Mulai Foto.`
         : `Mode LDR (${total}/${maxP}) Aktif! Semua device bisa ikut bentuk DIAMOND (◇) untuk bikin bingkai bareng.`;
   }
 
@@ -1449,7 +1668,7 @@ function syncHud(syncOpts = {}) {
     prompt,
     filterName: currentFilter().name,
     frameCount: state.boothMode === 'strip' ? state.stripPhotos.length : state.frames.length,
-    maxFrames: state.boothMode === 'strip' ? targetStrip : config.maxFrames,
+    maxFrames: state.boothMode === 'strip' ? totalStrip : config.maxFrames,
     hasActiveFrame: Boolean(state.activeFrame),
     isShooting: isShootingNow
   });
@@ -1458,7 +1677,10 @@ function syncHud(syncOpts = {}) {
     btnShoot.disabled = state.phase === 'STRIP_COUNTDOWN';
   }
   if (btnLock && state.boothMode === 'strip') {
-    btnLock.disabled = true;
+    btnLock.disabled = state.phase === 'STRIP_COUNTDOWN' || !state.activeFrame;
+  }
+  if (btnUndo && state.boothMode === 'strip') {
+    btnUndo.disabled = state.phase === 'STRIP_COUNTDOWN' || (!state.activeFrame && state.frames.length === 0);
   }
 
   if (ldr.isConnected && ldr.role === 'host') {
@@ -1470,8 +1692,12 @@ function syncHud(syncOpts = {}) {
       prompt,
       filterName: currentFilter().name,
       frameCount: state.boothMode === 'strip' ? state.stripPhotos.length : state.frames.length,
-      maxFrames: state.boothMode === 'strip' ? targetStrip : config.maxFrames,
+      customFrameCount: state.frames.length,
+      maxFrames: state.boothMode === 'strip' ? totalStrip : config.maxFrames,
       boothMode: state.boothMode,
+      stripCols: state.stripCols,
+      stripRows: state.stripRows,
+      stripThemeId: state.stripThemeId,
       totalParticipants: total,
       phase: state.phase,
       countdownTick: syncOpts.countdownTick || 0,
@@ -1501,22 +1727,35 @@ function getCanvasCoords(ev) {
   const x = ((ev.clientX - rect.left - offsetX) * STAGE_W) / drawW;
   const y = ((ev.clientY - rect.top - offsetY) * STAGE_H) / drawH;
 
-  return {
-    x: Math.max(14, Math.min(STAGE_W - 14, x)),
-    y: Math.max(14, Math.min(STAGE_H - 14, y))
-  };
+  return { x, y };
 }
 
 stageCanvas.addEventListener('pointerdown', (ev) => {
-  if (getEffectiveBoothMode() === 'strip') return;
   const activePhase = isLdrGuest() ? state.remoteHud?.phase || 'IDLE' : state.phase;
   if (activePhase === 'FRAME_COUNTDOWN' || activePhase === 'STRIP_COUNTDOWN' || activePhase === 'RESULT') return;
 
-  const currentCount = isLdrGuest() ? Number(state.remoteHud?.frameCount || 0) : state.frames.length;
+  const currentCount = isLdrGuest() ? Number(state.remoteHud?.customFrameCount || 0) : state.frames.length;
   const maxF = getEffectiveMaxFrames();
   if (currentCount >= maxF && !state.activeFrame) return;
 
-  const pt = getCanvasCoords(ev);
+  const rawPt = getCanvasCoords(ev);
+  const clamp = getActiveClampRect();
+
+  // Pada Mode Foto Strip, klik hanya berlaku di dalam area jendela kamera kiri
+  if (
+    getEffectiveBoothMode() === 'strip' &&
+    (rawPt.x < STRIP_CAM_RECT.x ||
+      rawPt.x > STRIP_CAM_RECT.x + STRIP_CAM_RECT.w ||
+      rawPt.y < STRIP_CAM_RECT.y ||
+      rawPt.y > STRIP_CAM_RECT.y + STRIP_CAM_RECT.h)
+  ) {
+    return;
+  }
+
+  const pt = {
+    x: Math.max(clamp.x, Math.min(clamp.x + clamp.w, rawPt.x)),
+    y: Math.max(clamp.y, Math.min(clamp.y + clamp.h, rawPt.y))
+  };
 
   if (state.activeFrame) {
     const corners = getFrameCorners(state.activeFrame);
@@ -1542,7 +1781,12 @@ stageCanvas.addEventListener('pointerdown', (ev) => {
 
 stageCanvas.addEventListener('pointermove', (ev) => {
   if (!state.activeFrame) return;
-  const pt = getCanvasCoords(ev);
+  const rawPt = getCanvasCoords(ev);
+  const clamp = getActiveClampRect();
+  const pt = {
+    x: Math.max(clamp.x, Math.min(clamp.x + clamp.w, rawPt.x)),
+    y: Math.max(clamp.y, Math.min(clamp.y + clamp.h, rawPt.y))
+  };
 
   let changed = false;
   if (state.dragCornerIdx >= 0) {
@@ -1553,8 +1797,8 @@ stageCanvas.addEventListener('pointermove', (ev) => {
     const dx = pt.x - state.dragStart.x;
     const dy = pt.y - state.dragStart.y;
     state.activeFrame.corners = state.dragOriginCorners.map((c) => ({
-      x: Math.max(14, Math.min(STAGE_W - 14, c.x + dx)),
-      y: Math.max(14, Math.min(STAGE_H - 14, c.y + dy))
+      x: Math.max(clamp.x, Math.min(clamp.x + clamp.w, c.x + dx)),
+      y: Math.max(clamp.y, Math.min(clamp.y + clamp.h, c.y + dy))
     }));
     syncFrameMetaFromCorners(state.activeFrame);
     changed = true;
@@ -1564,8 +1808,8 @@ stageCanvas.addEventListener('pointermove', (ev) => {
     const y0 = Math.min(state.dragStart.y, pt.y);
     const y1 = Math.max(state.dragStart.y, pt.y);
 
-    const w = Math.max(170, Math.min(STAGE_W - 28, x1 - x0));
-    const h = Math.max(145, Math.min(STAGE_H - 28, y1 - y0));
+    const w = Math.max(150, Math.min(clamp.w, x1 - x0));
+    const h = Math.max(130, Math.min(clamp.h, y1 - y0));
     const cx = (state.dragStart.x + pt.x) * 0.5;
     const cy = (state.dragStart.y + pt.y) * 0.5;
 
@@ -1591,8 +1835,8 @@ window.addEventListener('pointerup', () => {
 
   if (state.isMouseDragging) {
     state.isMouseDragging = false;
-    if (state.activeFrame && state.activeFrame.width < 175 && state.activeFrame.height < 150) {
-      state.activeFrame.corners = makeRectCorners(state.activeFrame.x, state.activeFrame.y, 320, 220);
+    if (state.activeFrame && state.activeFrame.width < 155 && state.activeFrame.height < 135) {
+      state.activeFrame.corners = makeRectCorners(state.activeFrame.x, state.activeFrame.y, 280, 200);
       syncFrameMetaFromCorners(state.activeFrame);
     }
   }
@@ -1607,6 +1851,7 @@ stageCanvas.addEventListener(
   (ev) => {
     if (!state.activeFrame) return;
     ev.preventDefault();
+    const clamp = getActiveClampRect();
     const delta = ev.deltaY > 0 ? 0.06 : -0.06;
     const cos = Math.cos(delta);
     const sin = Math.sin(delta);
@@ -1617,8 +1862,8 @@ stageCanvas.addEventListener(
       const dx = p.x - cx;
       const dy = p.y - cy;
       return {
-        x: Math.max(14, Math.min(STAGE_W - 14, cx + dx * cos - dy * sin)),
-        y: Math.max(14, Math.min(STAGE_H - 14, cy + dx * sin + dy * cos))
+        x: Math.max(clamp.x, Math.min(clamp.x + clamp.w, cx + dx * cos - dy * sin)),
+        y: Math.max(clamp.y, Math.min(clamp.y + clamp.h, cy + dx * sin + dy * cos))
       };
     });
     syncFrameMetaFromCorners(state.activeFrame);
@@ -1687,15 +1932,11 @@ function loop(now) {
     });
 
     const guestMode = isLdrGuest();
-    const effectiveMode = getEffectiveBoothMode();
     const activePhase = guestMode ? state.remoteHud?.phase || 'IDLE' : state.phase;
-    const currentCount = guestMode ? Number(state.remoteHud?.frameCount || 0) : state.frames.length;
+    const currentCount = guestMode ? Number(state.remoteHud?.customFrameCount || 0) : state.frames.length;
     const maxF = getEffectiveMaxFrames();
 
-    const canAddMoreFrames =
-      effectiveMode === 'strip'
-        ? activePhase === 'IDLE'
-        : currentCount < maxF || Boolean(state.activeFrame);
+    const canAddMoreFrames = currentCount < maxF || Boolean(state.activeFrame);
 
     if (canAddMoreFrames && state.inputMode === 'gesture' && !camera.isDemoMode) {
       gesture.processVideoFrame(webcamVideo);
@@ -1710,22 +1951,19 @@ function loop(now) {
       !state.isMovingFrame &&
       (activePhase === 'IDLE' || activePhase === 'BG_COUNTDOWN');
 
-    const myTile = getMyLdrTileRect();
-
-    const { mappedHands, holdProgress } = gesture.update({
+    const { mappedHands, holdProgress, spawnProgress, diamondCenter } = gesture.update({
       dtMs,
       stageW: STAGE_W,
       stageH: STAGE_H,
       mirrorCamera: config.mirrorCamera,
-      activeFrame: effectiveMode === 'strip' ? null : state.activeFrame,
+      activeFrame: state.activeFrame,
       lockHoldMs: config.lockHoldMs,
       allowGestures,
-      tileRect: effectiveMode === 'strip' ? null : myTile,
-      sourceAspect: getLocalSourceAspect(),
-      stripTriggerOnly: effectiveMode === 'strip'
+      tileRect: getMyActiveTileRect(),
+      clampRect: getActiveClampRect(),
+      sourceAspect: getLocalSourceAspect()
     });
 
-    // Bersihkan bingkai remote yang sudah idle terlalu lama (>12 detik tanpa update)
     if (!guestMode) {
       for (const sid of Object.keys(state.remoteActiveFrames)) {
         if (now - (state.remoteActiveFrames[sid]?.updatedAt || 0) > 12000) {
@@ -1761,8 +1999,6 @@ function loop(now) {
       state.flashAlpha = Math.max(0, state.flashAlpha - dtMs * 0.0038);
     }
 
-    const targetStrip = [2, 3, 4, 6].includes(config.maxFrames) ? config.maxFrames : 4;
-
     renderStage(stageCtx, {
       width: STAGE_W,
       height: STAGE_H,
@@ -1774,13 +2010,17 @@ function loop(now) {
       activeFrame: guestMode ? null : state.activeFrame,
       remoteActiveFrames: guestMode ? [] : Object.values(state.remoteActiveFrames),
       stripPhotos: guestMode ? [] : state.stripPhotos,
-      stripTargetCount: targetStrip,
+      stripCols: state.stripCols,
+      stripRows: state.stripRows,
+      stripThemeId: state.stripThemeId,
       activeFilterId: currentFilter().id,
       phase: guestMode ? 'IDLE' : state.phase,
       shootingFrameIdx: guestMode ? -1 : state.shootingFrameIdx,
       countdownValue: guestMode ? 0 : countdownValue,
       flashAlpha: guestMode ? 0 : state.flashAlpha,
       holdProgress: guestMode ? 0 : holdProgress,
+      spawnProgress: allowGestures ? spawnProgress : 0,
+      diamondCenter: allowGestures ? diamondCenter : null,
       mappedHands: allowGestures ? mappedHands : [],
       isRecordingRecap: guestMode ? false : state.isRecordingRecap,
       timeSec
@@ -1814,7 +2054,7 @@ async function runXpBootAnimation() {
   setBootStatus('Memuat Desktop Kandra Studio XP & 18 filter retro...');
   await sleep(500);
 
-  setBootStatus('Menyiapkan MediaPipe Hands, 126 Stiker & Mode Foto Strip...');
+  setBootStatus('Menyiapkan MediaPipe Hands, 126 Stiker & 12 Tema Foto Strip...');
   await sleep(550);
 
   setBootStatus('Menghubungkan folder Komentar Pengunjung...');

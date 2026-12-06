@@ -9,6 +9,9 @@ import {
 } from './filters.js';
 import { BRAND_INFO } from './config.js';
 
+// Area kamera 16:9 pada Mode Foto Strip (menyisakan ruang lega untuk HUD bawah & panel preview kanan)
+export const STRIP_CAM_RECT = { x: 18, y: 40, w: 896, h: 504 };
+
 export const PRINT_TEMPLATES = [
   { id: 'xp-viewer', name: 'XP Picture Viewer', isPro: false },
   { id: 'polaroid-4r', name: 'Polaroid 4R', isPro: false },
@@ -20,15 +23,20 @@ export const PRINT_TEMPLATES = [
   { id: 'magazine-cover', name: 'Magazine Cover ★', isPro: true }
 ];
 
+// 12 Tema Foto Strip Unik (4 Gratis + 8 Pro) — fleksibel untuk semua grid 1x1 s.d. 3x2 / 2x3
 export const STRIP_TEMPLATES = [
-  { id: 'strip-xp', name: 'XP Photo Strip', isPro: false },
-  { id: 'strip-classic-white', name: 'Classic 4-Cut Putih', isPro: false },
-  { id: 'strip-noir', name: 'Midnight Noir Strip', isPro: false },
-  { id: 'strip-coquette', name: 'Coquette Ribbon Strip ★', isPro: true },
-  { id: 'strip-film35', name: 'Film 35mm Roll Strip ★', isPro: true },
-  { id: 'strip-y2k', name: 'Y2K Chrome Strip ★', isPro: true },
-  { id: 'strip-arcade', name: 'Pixel Arcade Strip ★', isPro: true },
-  { id: 'strip-grid-2x2', name: 'Photobox Grid 2×2 / 2×3 ★', isPro: true }
+  { id: 'strip-xp', name: 'XP Photo Strip', isPro: false, pBg: '#ece9d8', pAcc: '#0058e6', pTxt: '#0a246a' },
+  { id: 'strip-classic-white', name: 'Classic 4-Cut Putih', isPro: false, pBg: '#faf8f3', pAcc: '#1e293b', pTxt: '#111827' },
+  { id: 'strip-noir', name: 'Midnight Noir', isPro: false, pBg: '#0f172a', pAcc: '#94a3b8', pTxt: '#f8fafc' },
+  { id: 'strip-newspaper', name: 'Koran Vintage 1998', isPro: false, pBg: '#efe5cf', pAcc: '#292524', pTxt: '#1c1917' },
+  { id: 'strip-coquette', name: 'Coquette Ribbon ★', isPro: true, pBg: '#fff1f5', pAcc: '#f472b6', pTxt: '#9d174d' },
+  { id: 'strip-film35', name: 'Film 35mm Roll ★', isPro: true, pBg: '#141414', pAcc: '#f59e0b', pTxt: '#fde68a' },
+  { id: 'strip-y2k', name: 'Y2K Chrome Cyber ★', isPro: true, pBg: '#e2e8f0', pAcc: '#0284c7', pTxt: '#0f172a' },
+  { id: 'strip-arcade', name: 'Pixel Arcade 8-Bit ★', isPro: true, pBg: '#090d16', pAcc: '#a7f432', pTxt: '#a7f432' },
+  { id: 'strip-boarding', name: 'Boarding Pass LDR ★', isPro: true, pBg: '#f0f9ff', pAcc: '#0284c7', pTxt: '#0c4a6e' },
+  { id: 'strip-scrapbook', name: 'Scrapbook Washi ★', isPro: true, pBg: '#fef3c7', pAcc: '#d97706', pTxt: '#78350f' },
+  { id: 'strip-receipt', name: 'Struk Matcha Cafe ★', isPro: true, pBg: '#f7fee7', pAcc: '#3f6212', pTxt: '#1a2e05' },
+  { id: 'strip-vhs-sleeve', name: 'VHS Tape Sleeve ★', isPro: true, pBg: '#18181b', pAcc: '#ef4444', pTxt: '#facc15' }
 ];
 
 export const BG_PATTERNS = [
@@ -56,7 +64,6 @@ export function getComposedSourceCanvas() {
   return persistentComposedCanvas;
 }
 
-// Koordinat kotak kamera tiap peserta LDR (dipakai seragam untuk render & pemetaan gestur jari 1:1)
 export function getParticipantTileRect(slotIndex, totalParticipants, ldrLayout, width, height) {
   const total = Math.max(1, Number(totalParticipants) || 1);
   if (total <= 1) {
@@ -340,15 +347,15 @@ function drawActiveQuadOverlay(ctx, frame, liveSourceCanvas, holdProgress, index
   ctx.restore();
 }
 
-function drawHandMarkers(ctx, mappedHands, W, H, hasActive) {
+function drawHandMarkers(ctx, mappedHands, W, H, hasActive, spawnProgress = 0, diamondCenter = null) {
   if (!mappedHands || mappedHands.length === 0) return;
   ctx.save();
   const keyTips = [4, 8, 12, 16, 20];
   mappedHands.forEach((hand) => {
     const thumb = hand[4];
     const index = hand[8];
-    ctx.strokeStyle = hasActive ? 'rgba(167, 244, 50, 0.72)' : 'rgba(255, 255, 255, 0.35)';
-    ctx.lineWidth = 1.5;
+    ctx.strokeStyle = hasActive ? 'rgba(167, 244, 50, 0.78)' : 'rgba(255, 255, 255, 0.42)';
+    ctx.lineWidth = 1.6;
     ctx.setLineDash([4, 4]);
     ctx.beginPath();
     ctx.moveTo(thumb.x * W, thumb.y * H);
@@ -373,6 +380,34 @@ function drawHandMarkers(ctx, mappedHands, W, H, hasActive) {
       }
     });
   });
+
+  // Cincin umpan balik saat kedua tangan membentuk Diamond (◇)
+  if (!hasActive && spawnProgress > 0.08 && diamondCenter) {
+    ctx.strokeStyle = 'rgba(15, 23, 42, 0.8)';
+    ctx.lineWidth = 6;
+    ctx.beginPath();
+    ctx.arc(diamondCenter.x, diamondCenter.y, 26, 0, Math.PI * 2);
+    ctx.stroke();
+
+    ctx.strokeStyle = '#a7f432';
+    ctx.lineWidth = 4;
+    ctx.beginPath();
+    ctx.arc(
+      diamondCenter.x,
+      diamondCenter.y,
+      26,
+      -Math.PI / 2,
+      -Math.PI / 2 + Math.PI * 2 * Math.min(1, spawnProgress)
+    );
+    ctx.stroke();
+
+    ctx.fillStyle = '#a7f432';
+    ctx.font = 'bold 11px "Space Mono", monospace';
+    ctx.textAlign = 'center';
+    ctx.fillText('◇ BINGKAI', diamondCenter.x, diamondCenter.y - 34);
+    ctx.textAlign = 'left';
+  }
+
   ctx.restore();
 }
 
@@ -381,91 +416,146 @@ function renderStripLiveStage(ctx, state) {
     width: W,
     height: H,
     liveSourceCanvas,
+    frames = [],
+    activeFrame = null,
+    remoteActiveFrames = [],
     stripPhotos = [],
-    stripTargetCount = 4,
+    stripCols = 2,
+    stripRows = 2,
+    stripThemeId = 'strip-xp',
     activeFilterId = 'xp-classic',
     phase,
     countdownValue,
     flashAlpha,
+    holdProgress = 0,
+    spawnProgress = 0,
+    diamondCenter = null,
     mappedHands,
     isRecordingRecap,
     timeSec
   } = state;
 
   const filter = getFilterById(activeFilterId);
+  const theme = STRIP_TEMPLATES.find((t) => t.id === stripThemeId) || STRIP_TEMPLATES[0];
+  const totalSlots = stripCols * stripRows;
+
   ctx.fillStyle = '#0b1220';
   ctx.fillRect(0, 0, W, H);
 
-  // Area kiri: Kamera live 16:9 utuh dengan bingkai gaya XP + filter live
-  const camX = 18;
-  const camY = 58;
-  const camW = 948;
-  const camH = 533;
+  // 1. Area kiri: Jendela kamera 16:9 (STRIP_CAM_RECT) + bingkai trapesium aktif di dalamnya
+  const { x: camX, y: camY, w: camW, h: camH } = STRIP_CAM_RECT;
 
-  // Jendela XP pembungkus kamera strip
   ctx.fillStyle = '#ece9d8';
-  ctx.fillRect(camX - 6, camY - 34, camW + 12, camH + 42);
+  ctx.fillRect(camX - 6, camY - 30, camW + 12, camH + 36);
   ctx.strokeStyle = '#003c9d';
   ctx.lineWidth = 3;
-  ctx.strokeRect(camX - 6, camY - 34, camW + 12, camH + 42);
+  ctx.strokeRect(camX - 6, camY - 30, camW + 12, camH + 36);
 
-  const tbGrad = ctx.createLinearGradient(camX, camY - 32, camX + camW, camY - 32);
+  const tbGrad = ctx.createLinearGradient(camX, camY - 28, camX + camW, camY - 28);
   tbGrad.addColorStop(0, '#0058e6');
   tbGrad.addColorStop(1, '#3b82f6');
   ctx.fillStyle = tbGrad;
-  ctx.fillRect(camX - 4, camY - 32, camW + 8, 28);
+  ctx.fillRect(camX - 4, camY - 28, camW + 8, 25);
 
   ctx.fillStyle = '#ffffff';
-  ctx.font = 'bold 13px "Space Mono", monospace';
+  ctx.font = 'bold 12px "Space Mono", monospace';
   ctx.fillText(
-    `PHOTO_STRIP_CAM.EXE — FILTER: ${filter.name.toUpperCase()} (${stripPhotos.length}/${stripTargetCount} POSE)`,
+    `PHOTO_STRIP_${stripCols}x${stripRows}.EXE — ${filter.name.toUpperCase()} | BINGKAI: ${frames.length} | POSE: ${stripPhotos.length}/${totalSlots}`,
     camX + 8,
-    camY - 13
+    camY - 11
   );
 
   if (liveSourceCanvas) {
     renderFilteredViewport(ctx, liveSourceCanvas, camX, camY, camW, camH, filter, timeSec);
   }
+
+  // Render semua bingkai trapesium (terkunci & aktif) di dalam jendela kamera Foto Strip
+  ctx.save();
+  ctx.beginPath();
+  ctx.rect(camX, camY, camW, camH);
+  ctx.clip();
+
+  frames.forEach((frame, idx) => {
+    const ff = getFilterById(frame.filterId);
+    const corners = getFrameCorners(frame);
+    const { innerCorners, bounds } = drawQuadRetroFrameChrome(ctx, corners, ff, {
+      isShooting: phase === 'STRIP_COUNTDOWN',
+      indexLabel: `#${idx + 1}`
+    });
+
+    if (liveSourceCanvas) {
+      ctx.save();
+      traceQuadPath(ctx, innerCorners);
+      ctx.clip();
+      renderFilteredViewport(ctx, liveSourceCanvas, bounds.x, bounds.y, bounds.w, bounds.h, ff, timeSec);
+      ctx.restore();
+    }
+
+    ctx.save();
+    traceQuadPath(ctx, innerCorners);
+    ctx.strokeStyle = phase === 'STRIP_COUNTDOWN' ? '#a7f432' : 'rgba(15, 23, 42, 0.5)';
+    ctx.lineWidth = 1.4;
+    ctx.stroke();
+    ctx.restore();
+  });
+
+  if (remoteActiveFrames.length > 0 && liveSourceCanvas) {
+    remoteActiveFrames.forEach((rf) => {
+      drawActiveQuadOverlay(ctx, rf, liveSourceCanvas, rf.holdProgress || 0, rf.ownerLabel || 'TEMAN', timeSec);
+    });
+  }
+
+  if (activeFrame && liveSourceCanvas) {
+    drawActiveQuadOverlay(ctx, activeFrame, liveSourceCanvas, holdProgress, 'NEW', timeSec);
+  }
+  ctx.restore();
+
   ctx.strokeStyle = '#1e293b';
   ctx.lineWidth = 2;
   ctx.strokeRect(camX, camY, camW, camH);
 
-  // Panel kanan: Live Preview Foto Strip Vertikal
-  const railX = 992;
-  const railY = 24;
-  const railW = 268;
-  const railH = H - 108;
+  // 2. Area kanan: Live Preview Grid Strip (Lebar x Panjang) sesuai Tema Terpilih
+  const railX = 938;
+  const railY = 12;
+  const railW = 324;
+  const railH = 538;
 
   ctx.save();
   ctx.shadowColor = 'rgba(0,0,0,0.45)';
   ctx.shadowBlur = 18;
-  ctx.fillStyle = '#faf8f3';
+  ctx.fillStyle = theme.pBg;
   ctx.fillRect(railX, railY, railW, railH);
   ctx.restore();
 
-  ctx.strokeStyle = '#0058e6';
+  ctx.strokeStyle = theme.pAcc;
   ctx.lineWidth = 3;
   ctx.strokeRect(railX, railY, railW, railH);
 
-  ctx.fillStyle = '#0058e6';
+  ctx.fillStyle = theme.pAcc;
   ctx.fillRect(railX + 2, railY + 2, railW - 4, 30);
-  ctx.fillStyle = '#ffffff';
-  ctx.font = 'bold 12px "Space Mono", monospace';
+  ctx.fillStyle = theme.id === 'strip-arcade' ? '#090d16' : '#ffffff';
+  ctx.font = 'bold 11.5px "Space Mono", monospace';
   ctx.textAlign = 'center';
-  ctx.fillText(`STRIP PREVIEW (${stripTargetCount} POSE)`, railX + railW / 2, railY + 21);
+  ctx.fillText(
+    `${theme.name.replace(' ★', '').toUpperCase()} (${stripCols}×${stripRows})`,
+    railX + railW / 2,
+    railY + 21
+  );
 
-  const count = Math.max(2, Math.min(6, stripTargetCount));
   const padX = 14;
   const topStart = railY + 42;
-  const footerH = 42;
+  const footerH = 44;
+  const availW = railW - padX * 2;
   const availH = railH - 42 - footerH;
   const gap = 8;
-  const slotW = railW - padX * 2;
-  const slotH = Math.floor((availH - gap * (count - 1)) / count);
+  const slotW = Math.floor((availW - gap * (stripCols - 1)) / stripCols);
+  const slotH = Math.floor((availH - gap * (stripRows - 1)) / stripRows);
 
-  for (let i = 0; i < count; i += 1) {
-    const sy = topStart + i * (slotH + gap);
-    const sx = railX + padX;
+  for (let i = 0; i < totalSlots; i += 1) {
+    const c = i % stripCols;
+    const r = Math.floor(i / stripCols);
+    const sx = railX + padX + c * (slotW + gap);
+    const sy = topStart + r * (slotH + gap);
     const isCurrent = phase === 'STRIP_COUNTDOWN' && i === stripPhotos.length;
 
     ctx.fillStyle = '#0f172a';
@@ -476,50 +566,50 @@ function renderStripLiveStage(ctx, state) {
     } else if (isCurrent && liveSourceCanvas) {
       renderFilteredViewport(ctx, liveSourceCanvas, sx, sy, slotW, slotH, filter, timeSec);
     } else {
-      ctx.fillStyle = '#1e293b';
+      ctx.fillStyle = 'rgba(30, 41, 59, 0.85)';
       ctx.fillRect(sx, sy, slotW, slotH);
-      ctx.fillStyle = '#94a3b8';
-      ctx.font = 'bold 12px "Space Mono", monospace';
+      ctx.fillStyle = '#cbd5e1';
+      ctx.font = `bold ${stripCols >= 3 ? 10 : 12}px "Space Mono", monospace`;
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
       ctx.fillText(`POSE #${i + 1}`, sx + slotW / 2, sy + slotH / 2);
       ctx.textBaseline = 'alphabetic';
     }
 
-    ctx.strokeStyle = isCurrent ? '#a7f432' : stripPhotos[i] ? '#0058e6' : '#475569';
+    ctx.strokeStyle = isCurrent ? '#a7f432' : stripPhotos[i] ? theme.pAcc : '#475569';
     ctx.lineWidth = isCurrent ? 3 : 1.5;
     ctx.strokeRect(sx, sy, slotW, slotH);
   }
 
-  ctx.fillStyle = '#1e293b';
+  ctx.fillStyle = theme.pTxt;
   ctx.font = 'bold 11px "Space Mono", monospace';
   ctx.textAlign = 'center';
-  ctx.fillText('KANDRA STUDIO XP', railX + railW / 2, railY + railH - 16);
+  ctx.fillText('KANDRA STUDIO XP • STRIP', railX + railW / 2, railY + railH - 16);
   ctx.textAlign = 'left';
 
   if (mappedHands && mappedHands.length > 0 && phase !== 'STRIP_COUNTDOWN') {
-    drawHandMarkers(ctx, mappedHands, W, H, false);
+    drawHandMarkers(ctx, mappedHands, W, H, Boolean(activeFrame), spawnProgress, diamondCenter);
   }
 
   if (isRecordingRecap) {
     const blink = Math.floor(timeSec * 2.5) % 2 === 0;
     ctx.save();
     ctx.fillStyle = 'rgba(10, 14, 22, 0.78)';
-    ctx.fillRect(camX + camW - 140, camY + 12, 128, 26);
+    ctx.fillRect(camX + camW - 138, camY + 10, 126, 25);
     ctx.fillStyle = blink ? '#ef4444' : '#7f1d1d';
     ctx.beginPath();
-    ctx.arc(camX + camW - 124, camY + 25, 5, 0, Math.PI * 2);
+    ctx.arc(camX + camW - 122, camY + 22, 5, 0, Math.PI * 2);
     ctx.fill();
     ctx.fillStyle = '#ffffff';
     ctx.font = 'bold 11px "Space Mono", monospace';
-    ctx.fillText('REC RECAP', camX + camW - 112, camY + 29);
+    ctx.fillText('REC RECAP', camX + camW - 110, camY + 26);
     ctx.restore();
   }
 
   if (phase === 'STRIP_COUNTDOWN' && countdownValue > 0) {
     const cx = camX + camW / 2;
-    const badgeY = camY + camH - 86;
-    const poseLabel = `POSE FOTO STRIP #${stripPhotos.length + 1} / ${count}`;
+    const badgeY = camY + camH - 76;
+    const poseLabel = `POSE STRIP #${stripPhotos.length + 1} / ${totalSlots}`;
 
     ctx.save();
     ctx.font = 'bold 15px "Space Mono", monospace';
@@ -537,14 +627,14 @@ function renderStripLiveStage(ctx, state) {
 
     ctx.fillStyle = 'rgba(12, 16, 24, 0.84)';
     ctx.beginPath();
-    ctx.arc(cx, badgeY, 44, 0, Math.PI * 2);
+    ctx.arc(cx, badgeY, 42, 0, Math.PI * 2);
     ctx.fill();
     ctx.strokeStyle = '#a7f432';
     ctx.lineWidth = 3.5;
     ctx.stroke();
 
     ctx.fillStyle = '#ffffff';
-    ctx.font = 'bold 46px "Space Mono", monospace';
+    ctx.font = 'bold 44px "Space Mono", monospace';
     ctx.fillText(String(countdownValue), cx, badgeY + 2);
     ctx.restore();
   }
@@ -574,6 +664,8 @@ export function renderStage(ctx, state) {
     countdownValue,
     flashAlpha,
     holdProgress,
+    spawnProgress = 0,
+    diamondCenter = null,
     mappedHands,
     isRecordingRecap,
     timeSec
@@ -587,7 +679,6 @@ export function renderStage(ctx, state) {
     ctx.drawImage(liveSourceCanvas, 0, 0, W, H);
   }
 
-  // Render semua bingkai terkunci
   frames.forEach((frame, idx) => {
     const filter = getFilterById(frame.filterId);
     const isCurrentlyShooting = phase === 'FRAME_COUNTDOWN' && idx === shootingFrameIdx;
@@ -608,16 +699,7 @@ export function renderStage(ctx, state) {
       ctx.save();
       traceQuadPath(ctx, innerCorners);
       ctx.clip();
-      renderFilteredViewport(
-        ctx,
-        liveSourceCanvas,
-        bounds.x,
-        bounds.y,
-        bounds.w,
-        bounds.h,
-        filter,
-        timeSec
-      );
+      renderFilteredViewport(ctx, liveSourceCanvas, bounds.x, bounds.y, bounds.w, bounds.h, filter, timeSec);
       ctx.restore();
     } else {
       drawQuadWaitingPlaceholder(ctx, innerCorners, bounds, idx, filter.name);
@@ -631,27 +713,18 @@ export function renderStage(ctx, state) {
     ctx.restore();
   });
 
-  // Render bingkai aktif milik semua Guest LDR (real-time)
   if (remoteActiveFrames.length > 0 && liveSourceCanvas) {
     remoteActiveFrames.forEach((rf) => {
-      drawActiveQuadOverlay(
-        ctx,
-        rf,
-        liveSourceCanvas,
-        rf.holdProgress || 0,
-        rf.ownerLabel || 'TEMAN',
-        timeSec
-      );
+      drawActiveQuadOverlay(ctx, rf, liveSourceCanvas, rf.holdProgress || 0, rf.ownerLabel || 'TEMAN', timeSec);
     });
   }
 
-  // Render bingkai aktif milik Host
   if (activeFrame && liveSourceCanvas) {
     drawActiveQuadOverlay(ctx, activeFrame, liveSourceCanvas, holdProgress, 'NEW', timeSec);
   }
 
   if (mappedHands && mappedHands.length > 0 && phase !== 'FRAME_COUNTDOWN') {
-    drawHandMarkers(ctx, mappedHands, W, H, Boolean(activeFrame));
+    drawHandMarkers(ctx, mappedHands, W, H, Boolean(activeFrame), spawnProgress, diamondCenter);
   }
 
   if (isRecordingRecap) {
@@ -746,7 +819,7 @@ export function renderCompositeRaw(backgroundCanvas, frames) {
 }
 
 // =========================================================
-// 16 POLA LATAR, 8 TEMPLATE CETAK & 8 BINGKAI FOTO STRIP
+// 16 POLA LATAR, 8 TEMPLATE BINGKAI & 12 TEMA FOTO STRIP UNIK
 // =========================================================
 function drawBackgroundPattern(ctx, w, h, patternId = 'bliss-xp') {
   ctx.save();
@@ -907,57 +980,141 @@ function drawMiniCornerBow(ctx, x, y, scale = 1, color = '#f472b6') {
   ctx.restore();
 }
 
+function drawWashiTapeStrip(ctx, x, y, angle, color = 'rgba(251, 146, 60, 0.72)') {
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.rotate(angle);
+  ctx.fillStyle = color;
+  ctx.fillRect(-52, -13, 104, 26);
+  ctx.strokeStyle = 'rgba(255,255,255,0.45)';
+  ctx.lineWidth = 2;
+  ctx.setLineDash([6, 6]);
+  ctx.strokeRect(-48, -9, 96, 18);
+  ctx.setLineDash([]);
+  ctx.restore();
+}
+
+function drawBarcodeRow(ctx, cx, y, width = 200, height = 38, color = '#0f172a') {
+  ctx.save();
+  ctx.fillStyle = color;
+  let x = cx - width / 2;
+  let i = 0;
+  while (x < cx + width / 2 - 4) {
+    const bw = i % 4 === 0 ? 5 : i % 3 === 0 ? 3 : 2;
+    ctx.fillRect(x, y, bw, height);
+    x += bw + (i % 2 === 0 ? 3 : 4);
+    i += 1;
+  }
+  ctx.restore();
+}
+
 function buildPhotoStripCanvas(stripData, layout, footerTitle, footerSub, watermarkLine, studioOptions = {}) {
   const photos = stripData.photos || [];
-  const count = Math.max(1, photos.length);
+  const cols = Math.max(1, Math.min(3, Number(stripData.cols) || 1));
+  const rows = Math.max(1, Math.min(cols === 3 ? 2 : 3, Number(stripData.rows) || Math.min(3, photos.length || 1)));
+  const count = Math.min(photos.length, cols * rows);
   const bgChoice = studioOptions.bgPatternId;
 
-  const isGrid2Col = layout === 'strip-grid-2x2' && count >= 2;
-  const cols = isGrid2Col ? 2 : 1;
-  const rows = isGrid2Col ? Math.ceil(count / 2) : count;
-
-  const slotW = isGrid2Col ? 640 : 760;
-  const slotH = isGrid2Col ? 420 : 455;
-  const gapX = 28;
-  const gapY = layout === 'strip-film35' ? 32 : 26;
-  const padX = layout === 'strip-film35' ? 96 : 64;
-  const headerH = layout === 'strip-xp' ? 116 : 92;
-  const footerH = 164;
+  const slotW = cols === 1 ? 760 : cols === 2 ? 620 : 540;
+  const slotH = cols === 1 ? 430 : cols === 2 ? 360 : 318;
+  const gapX = layout === 'strip-scrapbook' ? 36 : 26;
+  const gapY = layout === 'strip-film35' ? 34 : layout === 'strip-scrapbook' ? 38 : 26;
+  const padX =
+    layout === 'strip-film35'
+      ? 96
+      : layout === 'strip-scrapbook'
+        ? 88
+        : layout === 'strip-boarding'
+          ? 76
+          : 60;
+  const headerH =
+    layout === 'strip-newspaper'
+      ? 148
+      : layout === 'strip-vhs-sleeve'
+        ? 138
+        : layout === 'strip-boarding'
+          ? 134
+          : layout === 'strip-receipt'
+            ? 142
+            : layout === 'strip-xp'
+              ? 112
+              : 96;
+  const footerH =
+    layout === 'strip-receipt' || layout === 'strip-boarding'
+      ? 200
+      : layout === 'strip-vhs-sleeve'
+        ? 182
+        : 164;
 
   const out = document.createElement('canvas');
   out.width = padX * 2 + cols * slotW + (cols - 1) * gapX;
   out.height = headerH + rows * slotH + (rows - 1) * gapY + footerH;
   const ctx = out.getContext('2d');
 
-  // Pilih latar default yang serasi bila pengguna belum mengganti pola latar
-  let effectiveBg = bgChoice;
-  if (!effectiveBg || effectiveBg === 'bliss-xp') {
-    if (layout === 'strip-classic-white') effectiveBg = 'cream-paper';
-    else if (layout === 'strip-noir') effectiveBg = 'midnight-dark';
-    else if (layout === 'strip-coquette') effectiveBg = 'gingham-pink';
-    else if (layout === 'strip-y2k') effectiveBg = 'pastel-aura';
-    else if (layout === 'strip-arcade') effectiveBg = 'retro-grid';
-    else if (layout === 'strip-grid-2x2') effectiveBg = 'cream-paper';
-    else effectiveBg = 'bliss-xp';
-  }
-
+  // Latar dasar masing-masing dari 12 tema unik
+  const customBgSelected = bgChoice && bgChoice !== 'bliss-xp';
   if (layout === 'strip-film35') {
     ctx.fillStyle = '#141414';
     ctx.fillRect(0, 0, out.width, out.height);
+  } else if (layout === 'strip-newspaper' && !customBgSelected) {
+    ctx.fillStyle = '#efe5cf';
+    ctx.fillRect(0, 0, out.width, out.height);
+    // Serat kertas koran halus
+    ctx.fillStyle = 'rgba(120, 90, 50, 0.06)';
+    for (let i = 0; i < 400; i += 1) {
+      ctx.fillRect((i * 193) % out.width, (i * 271) % out.height, 4, 2);
+    }
+  } else if (layout === 'strip-boarding' && !customBgSelected) {
+    ctx.fillStyle = '#f8fafc';
+    ctx.fillRect(0, 0, out.width, out.height);
+  } else if (layout === 'strip-scrapbook' && !customBgSelected) {
+    ctx.fillStyle = '#fef6e4';
+    ctx.fillRect(0, 0, out.width, out.height);
+    // Kertas kotak-kotak buku catatan
+    ctx.strokeStyle = 'rgba(180, 130, 70, 0.16)';
+    ctx.lineWidth = 1.5;
+    for (let x = 0; x < out.width; x += 36) {
+      ctx.beginPath();
+      ctx.moveTo(x, 0);
+      ctx.lineTo(x, out.height);
+      ctx.stroke();
+    }
+    for (let y = 0; y < out.height; y += 36) {
+      ctx.beginPath();
+      ctx.moveTo(0, y);
+      ctx.lineTo(out.width, y);
+      ctx.stroke();
+    }
+  } else if (layout === 'strip-receipt' && !customBgSelected) {
+    ctx.fillStyle = '#f7fee7';
+    ctx.fillRect(0, 0, out.width, out.height);
+  } else if (layout === 'strip-vhs-sleeve' && !customBgSelected) {
+    ctx.fillStyle = '#18181b';
+    ctx.fillRect(0, 0, out.width, out.height);
   } else {
-    drawBackgroundPattern(ctx, out.width, out.height, effectiveBg);
+    let effBg = bgChoice;
+    if (!customBgSelected) {
+      if (layout === 'strip-classic-white') effBg = 'cream-paper';
+      else if (layout === 'strip-noir') effBg = 'midnight-dark';
+      else if (layout === 'strip-coquette') effBg = 'gingham-pink';
+      else if (layout === 'strip-y2k') effBg = 'pastel-aura';
+      else if (layout === 'strip-arcade') effBg = 'retro-grid';
+      else effBg = 'bliss-xp';
+    }
+    drawBackgroundPattern(ctx, out.width, out.height, effBg);
   }
 
   const darkTheme =
     layout === 'strip-noir' ||
     layout === 'strip-film35' ||
     layout === 'strip-arcade' ||
-    ['midnight-dark', 'starry-night', 'retro-grid', 'dark-chrome'].includes(effectiveBg);
+    layout === 'strip-vhs-sleeve' ||
+    ['midnight-dark', 'starry-night', 'retro-grid', 'dark-chrome'].includes(bgChoice);
 
-  // Ornamen bingkai luar per gaya strip
+  // Header & Dekorasi Bingkai per Tema
   if (layout === 'strip-xp') {
-    const mx = 22;
-    const my = 20;
+    const mx = 20;
+    const my = 18;
     ctx.fillStyle = '#ece9d8';
     ctx.fillRect(mx, my, out.width - mx * 2, out.height - my * 2);
     ctx.strokeStyle = '#003c9d';
@@ -968,36 +1125,141 @@ function buildPhotoStripCanvas(stripData, layout, footerTitle, footerSub, waterm
     bar.addColorStop(0, '#0058e6');
     bar.addColorStop(1, '#3b82f6');
     ctx.fillStyle = bar;
-    ctx.fillRect(mx + 3, my + 3, out.width - mx * 2 - 6, 62);
+    ctx.fillRect(mx + 3, my + 3, out.width - mx * 2 - 6, 60);
 
     ctx.fillStyle = '#ffffff';
-    ctx.font = 'bold 24px "Space Mono", monospace';
-    ctx.fillText(`★ ${footerTitle.slice(0, 22)} — PHOTO_STRIP.EXE`, mx + 22, my + 42);
+    ctx.font = 'bold 23px "Space Mono", monospace';
+    ctx.fillText(`★ ${footerTitle.slice(0, 22)} — STRIP_${cols}x${rows}.EXE`, mx + 22, my + 40);
 
-    // Tombol close merah XP di kanan atas
     ctx.fillStyle = '#d4321c';
-    ctx.fillRect(out.width - mx - 54, my + 14, 38, 38);
+    ctx.fillRect(out.width - mx - 52, my + 13, 36, 36);
     ctx.strokeStyle = '#ffffff';
     ctx.lineWidth = 2;
-    ctx.strokeRect(out.width - mx - 54, my + 14, 38, 38);
+    ctx.strokeRect(out.width - mx - 52, my + 13, 36, 36);
     ctx.fillStyle = '#ffffff';
-    ctx.font = 'bold 26px sans-serif';
+    ctx.font = 'bold 24px sans-serif';
     ctx.textAlign = 'center';
-    ctx.fillText('×', out.width - mx - 35, my + 42);
+    ctx.fillText('×', out.width - mx - 34, my + 39);
+    ctx.textAlign = 'left';
+  } else if (layout === 'strip-newspaper') {
+    ctx.strokeStyle = '#292524';
+    ctx.lineWidth = 5;
+    ctx.strokeRect(24, 22, out.width - 48, out.height - 44);
+    ctx.lineWidth = 1.8;
+    ctx.strokeRect(32, 30, out.width - 64, out.height - 60);
+
+    ctx.fillStyle = '#1c1917';
+    ctx.font = 'bold 46px Georgia, serif';
+    ctx.textAlign = 'center';
+    ctx.fillText(`THE ${footerTitle.slice(0, 16)} TIMES`, out.width / 2, 84);
+
+    ctx.fillRect(46, 98, out.width - 92, 4);
+    ctx.fillRect(46, 128, out.width - 92, 2);
+    ctx.font = 'bold 16px "Space Mono", monospace';
+    ctx.fillText(`VOL. 98  •  EDISI KHUSUS ${cols}×${rows}  •  YOGYAKARTA`, out.width / 2, 119);
+    ctx.textAlign = 'left';
+  } else if (layout === 'strip-boarding') {
+    // Header maskapai biru + potongan tiket setengah lingkaran kiri & kanan
+    ctx.fillStyle = '#0284c7';
+    ctx.fillRect(24, 22, out.width - 48, 86);
+    ctx.strokeStyle = '#0c4a6e';
+    ctx.lineWidth = 4;
+    ctx.strokeRect(24, 22, out.width - 48, out.height - 44);
+
+    ctx.fillStyle = '#ffffff';
+    ctx.font = 'bold 28px "Space Mono", monospace';
+    ctx.fillText(`✈ KANDRA AIRLINES • ${footerTitle.slice(0, 14)}`, 52, 62);
+    ctx.fillStyle = '#bae6fd';
+    ctx.font = 'bold 16px "Space Mono", monospace';
+    ctx.fillText(`BOARDING PASS  |  CLASS: VIP ${cols}×${rows}  |  GATE: LDR-06`, 52, 92);
+
+    // Garis sobek tiket sebelum footer
+    const tearY = out.height - footerH + 14;
+    ctx.strokeStyle = '#94a3b8';
+    ctx.lineWidth = 3;
+    ctx.setLineDash([12, 10]);
+    ctx.beginPath();
+    ctx.moveTo(46, tearY);
+    ctx.lineTo(out.width - 46, tearY);
+    ctx.stroke();
+    ctx.setLineDash([]);
+
+    // Notch setengah lingkaran kiri & kanan
+    ctx.fillStyle = '#0f172a';
+    ctx.beginPath();
+    ctx.arc(24, tearY, 20, -Math.PI / 2, Math.PI / 2);
+    ctx.arc(out.width - 24, tearY, 20, Math.PI / 2, (Math.PI * 3) / 2);
+    ctx.fill();
+  } else if (layout === 'strip-scrapbook') {
+    // Ring spiral buku catatan di tepi kiri
+    for (let ry = 56; ry < out.height - 44; ry += 56) {
+      ctx.fillStyle = '#78350f';
+      ctx.beginPath();
+      ctx.arc(36, ry, 10, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = '#a16207';
+      ctx.lineWidth = 5;
+      ctx.beginPath();
+      ctx.arc(20, ry, 16, -0.7, 0.7);
+      ctx.stroke();
+    }
+    ctx.fillStyle = '#92400e';
+    ctx.font = 'italic bold 36px Georgia, serif';
+    ctx.textAlign = 'center';
+    ctx.fillText(`✎ ${footerTitle} — Scrapbook`, out.width / 2 + 10, 62);
+    ctx.textAlign = 'left';
+  } else if (layout === 'strip-receipt') {
+    // Tepi gerigi struk kasir di atas & bawah
+    ctx.fillStyle = '#1a2e05';
+    for (let zx = 0; zx < out.width; zx += 24) {
+      ctx.beginPath();
+      ctx.moveTo(zx, 0);
+      ctx.lineTo(zx + 12, 14);
+      ctx.lineTo(zx + 24, 0);
+      ctx.fill();
+
+      ctx.beginPath();
+      ctx.moveTo(zx, out.height);
+      ctx.lineTo(zx + 12, out.height - 14);
+      ctx.lineTo(zx + 24, out.height);
+      ctx.fill();
+    }
+    ctx.fillStyle = '#365314';
+    ctx.textAlign = 'center';
+    ctx.font = 'bold 30px "Space Mono", monospace';
+    ctx.fillText(`🍵 ${footerTitle} CAFE`, out.width / 2, 62);
+    ctx.font = '18px "Space Mono", monospace';
+    ctx.fillText(`ORDER #0${cols}${rows} • MATCHA PHOTOBOX RECEIPT`, out.width / 2, 92);
+    ctx.fillText('=========================================', out.width / 2, 120);
+    ctx.textAlign = 'left';
+  } else if (layout === 'strip-vhs-sleeve') {
+    // Garis balap retro VHS 1980s merah-oranye-kuning-teal
+    const stripes = ['#ef4444', '#f97316', '#facc15', '#14b8a6'];
+    stripes.forEach((sc, i) => {
+      ctx.fillStyle = sc;
+      ctx.fillRect(0, 22 + i * 11, out.width, 9);
+      ctx.fillRect(0, out.height - 64 + i * 11, out.width, 9);
+    });
+    ctx.fillStyle = '#ffffff';
+    ctx.font = 'bold 28px "Space Mono", monospace';
+    ctx.fillText(`VHS E-180  •  ${footerTitle.slice(0, 16)}`, padX, 108);
+    ctx.textAlign = 'right';
+    ctx.fillStyle = '#facc15';
+    ctx.font = 'bold 20px "Space Mono", monospace';
+    ctx.fillText('HI-FI STEREO ◀▶', out.width - padX, 108);
     ctx.textAlign = 'left';
   } else if (layout === 'strip-film35') {
-    // Lubang sproket rol film vertikal kiri & kanan
     ctx.fillStyle = '#f8fafc';
-    for (let sy = 44; sy < out.height - 44; sy += 74) {
+    for (let sy = 44; sy < out.height - 44; sy += 72) {
       ctx.beginPath();
-      ctx.roundRect(22, sy, 44, 38, 6);
-      ctx.roundRect(out.width - 66, sy, 44, 38, 6);
+      ctx.roundRect(22, sy, 44, 36, 6);
+      ctx.roundRect(out.width - 66, sy, 44, 36, 6);
       ctx.fill();
     }
     ctx.fillStyle = '#f59e0b';
     ctx.font = 'bold 22px "Space Mono", monospace';
     ctx.textAlign = 'center';
-    ctx.fillText(`◀ KANDRA PORTRA 400  •  ${footerTitle} ▶`, out.width / 2, 56);
+    ctx.fillText(`◀ KANDRA PORTRA 400  •  ${footerTitle} ▶`, out.width / 2, 58);
     ctx.textAlign = 'left';
   } else if (layout === 'strip-coquette') {
     ctx.strokeStyle = '#f472b6';
@@ -1008,15 +1270,15 @@ function buildPhotoStripCanvas(stripData, layout, footerTitle, footerSub, waterm
     ctx.strokeRect(38, 38, out.width - 76, out.height - 76);
     ctx.setLineDash([]);
     ctx.fillStyle = '#9d174d';
-    ctx.font = 'italic bold 32px Georgia, serif';
+    ctx.font = 'italic bold 34px Georgia, serif';
     ctx.textAlign = 'center';
     ctx.fillText(`♡  ${footerTitle}  ♡`, out.width / 2, 68);
     ctx.textAlign = 'left';
   } else if (layout === 'strip-y2k') {
     const metal = ctx.createLinearGradient(0, 0, out.width, out.height);
-    metal.addColorStop(0, 'rgba(248,250,252,0.88)');
-    metal.addColorStop(0.5, 'rgba(148,163,184,0.75)');
-    metal.addColorStop(1, 'rgba(226,232,240,0.88)');
+    metal.addColorStop(0, 'rgba(248,250,252,0.9)');
+    metal.addColorStop(0.5, 'rgba(148,163,184,0.78)');
+    metal.addColorStop(1, 'rgba(226,232,240,0.9)');
     ctx.fillStyle = metal;
     ctx.fillRect(24, 24, out.width - 48, out.height - 48);
     ctx.strokeStyle = '#0f172a';
@@ -1028,10 +1290,10 @@ function buildPhotoStripCanvas(stripData, layout, footerTitle, footerSub, waterm
     ctx.fillStyle = '#38bdf8';
     ctx.font = 'bold 22px "Space Mono", monospace';
     ctx.textAlign = 'center';
-    ctx.fillText(`✦ ${footerTitle} // STRIP.RAW ✦`, out.width / 2, 66);
+    ctx.fillText(`✦ ${footerTitle} // STRIP_${cols}x${rows}.RAW ✦`, out.width / 2, 66);
     ctx.textAlign = 'left';
   } else if (layout === 'strip-arcade') {
-    ctx.fillStyle = 'rgba(9, 13, 22, 0.9)';
+    ctx.fillStyle = 'rgba(9, 13, 22, 0.92)';
     ctx.fillRect(22, 22, out.width - 44, out.height - 44);
     ctx.strokeStyle = '#a7f432';
     ctx.lineWidth = 6;
@@ -1056,7 +1318,7 @@ function buildPhotoStripCanvas(stripData, layout, footerTitle, footerSub, waterm
     ctx.textAlign = 'left';
   }
 
-  // Gambar setiap slot foto di dalam strip
+  // Gambar setiap slot foto sesuai grid Lebar x Panjang
   for (let i = 0; i < count; i += 1) {
     const col = i % cols;
     const row = Math.floor(i / cols);
@@ -1066,13 +1328,24 @@ function buildPhotoStripCanvas(stripData, layout, footerTitle, footerSub, waterm
     ctx.save();
     ctx.shadowColor = 'rgba(0,0,0,0.28)';
     ctx.shadowBlur = 12;
-    ctx.fillStyle = '#0f172a';
-    ctx.fillRect(sx, sy, slotW, slotH);
+    ctx.fillStyle = layout === 'strip-scrapbook' ? '#ffffff' : '#0f172a';
+    if (layout === 'strip-scrapbook') {
+      ctx.fillRect(sx - 8, sy - 8, slotW + 16, slotH + 16);
+    } else {
+      ctx.fillRect(sx, sy, slotW, slotH);
+    }
     ctx.restore();
 
-    drawCover(ctx, photos[i], sx, sy, slotW, slotH);
+    if (layout === 'strip-newspaper') {
+      ctx.save();
+      ctx.filter = 'grayscale(0.92) contrast(1.18) sepia(0.22)';
+      drawCover(ctx, photos[i], sx, sy, slotW, slotH);
+      ctx.filter = 'none';
+      ctx.restore();
+    } else {
+      drawCover(ctx, photos[i], sx, sy, slotW, slotH);
+    }
 
-    // Bingkai tiap kotak foto
     ctx.strokeStyle =
       layout === 'strip-coquette'
         ? '#f472b6'
@@ -1080,42 +1353,75 @@ function buildPhotoStripCanvas(stripData, layout, footerTitle, footerSub, waterm
           ? '#38bdf8'
           : layout === 'strip-xp'
             ? '#003c9d'
-            : layout === 'strip-film35'
-              ? '#57534e'
-              : darkTheme
-                ? '#e2e8f0'
-                : '#111827';
+            : layout === 'strip-boarding'
+              ? '#0284c7'
+              : layout === 'strip-vhs-sleeve'
+                ? '#facc15'
+                : layout === 'strip-film35'
+                  ? '#57534e'
+                  : layout === 'strip-receipt'
+                    ? '#3f6212'
+                    : darkTheme
+                      ? '#e2e8f0'
+                      : '#1c1917';
     ctx.lineWidth = layout === 'strip-coquette' ? 6 : 4;
     ctx.strokeRect(sx, sy, slotW, slotH);
 
     if (layout === 'strip-coquette') {
-      drawMiniCornerBow(ctx, sx + 10, sy + 10, 1.05, '#f472b6');
-      drawMiniCornerBow(ctx, sx + slotW - 10, sy + 10, 1.05, '#f472b6');
+      drawMiniCornerBow(ctx, sx + 10, sy + 10, 1.0, '#f472b6');
+      drawMiniCornerBow(ctx, sx + slotW - 10, sy + 10, 1.0, '#f472b6');
+    } else if (layout === 'strip-scrapbook') {
+      const tapeCols = ['rgba(244,114,182,0.72)', 'rgba(251,146,60,0.72)', 'rgba(56,189,248,0.72)', 'rgba(132,204,22,0.72)'];
+      drawWashiTapeStrip(ctx, sx + 34, sy - 4, -0.35, tapeCols[i % tapeCols.length]);
+      drawWashiTapeStrip(ctx, sx + slotW - 34, sy + slotH + 4, -0.32, tapeCols[(i + 1) % tapeCols.length]);
     } else if (layout === 'strip-film35') {
       ctx.fillStyle = '#f59e0b';
-      ctx.font = 'bold 17px "Space Mono", monospace';
+      ctx.font = 'bold 16px "Space Mono", monospace';
       ctx.fillText(`0${i + 1}A`, sx + 10, sy + slotH + 22);
     }
   }
 
-  // Footer strip (judul, subjudul & watermark/tanggal)
+  // Footer tiap tema
   const footCenterY = out.height - footerH / 2;
   ctx.textAlign = 'center';
 
-  if (layout === 'strip-y2k') {
-    const bx = out.width / 2 - 96;
-    const by = out.height - footerH + 18;
-    ctx.fillStyle = '#0f172a';
-    for (let i = 0; i < 26; i += 1) {
-      const bw = i % 3 === 0 ? 5 : 2;
-      ctx.fillRect(bx + i * 7.5, by, bw, 36);
-    }
-    ctx.font = 'bold 22px "Space Mono", monospace';
-    ctx.fillText(footerSub, out.width / 2, by + 68);
+  if (layout === 'strip-receipt') {
+    const fy = out.height - footerH + 24;
+    ctx.fillStyle = '#1a2e05';
+    ctx.font = 'bold 19px "Space Mono", monospace';
+    ctx.fillText('-----------------------------------------', out.width / 2, fy);
+    ctx.fillText(`TOTAL (${count} POSE) ....... 100% MEMORABLE`, out.width / 2, fy + 30);
+    drawBarcodeRow(ctx, out.width / 2, fy + 48, 260, 42, '#1a2e05');
     if (watermarkLine) {
-      ctx.font = '18px "Space Mono", monospace';
-      ctx.fillText(watermarkLine, out.width / 2, by + 100);
+      ctx.font = '16px "Space Mono", monospace';
+      ctx.fillText(watermarkLine, out.width / 2, fy + 116);
     }
+  } else if (layout === 'strip-boarding') {
+    const fy = out.height - footerH + 54;
+    ctx.fillStyle = '#0c4a6e';
+    ctx.font = 'bold 26px "Space Mono", monospace';
+    ctx.fillText(`FROM: STUDIO  ✈  TO: ${footerTitle.slice(0, 14)}`, out.width / 2, fy);
+    drawBarcodeRow(ctx, out.width / 2, fy + 20, 300, 42, '#0f172a');
+    ctx.font = '17px "Space Mono", monospace';
+    ctx.fillStyle = '#475569';
+    ctx.fillText(watermarkLine || footerSub, out.width / 2, fy + 88);
+  } else if (layout === 'strip-y2k') {
+    const by = out.height - footerH + 20;
+    drawBarcodeRow(ctx, out.width / 2, by, 210, 36, '#0f172a');
+    ctx.fillStyle = '#0f172a';
+    ctx.font = 'bold 21px "Space Mono", monospace';
+    ctx.fillText(footerSub, out.width / 2, by + 66);
+    if (watermarkLine) {
+      ctx.font = '17px "Space Mono", monospace';
+      ctx.fillText(watermarkLine, out.width / 2, by + 98);
+    }
+  } else if (layout === 'strip-vhs-sleeve') {
+    ctx.fillStyle = '#ffffff';
+    ctx.font = 'bold 30px "Space Mono", monospace';
+    ctx.fillText(footerTitle, out.width / 2, footCenterY - 22);
+    ctx.fillStyle = '#facc15';
+    ctx.font = '19px "Space Mono", monospace';
+    ctx.fillText(watermarkLine || footerSub, out.width / 2, footCenterY + 12);
   } else {
     ctx.fillStyle =
       layout === 'strip-coquette'
@@ -1126,13 +1432,17 @@ function buildPhotoStripCanvas(stripData, layout, footerTitle, footerSub, waterm
             ? '#a7f432'
             : layout === 'strip-xp'
               ? '#0a246a'
-              : darkTheme
-                ? '#ffffff'
-                : '#111827';
+              : layout === 'strip-newspaper'
+                ? '#1c1917'
+                : layout === 'strip-scrapbook'
+                  ? '#78350f'
+                  : darkTheme
+                    ? '#ffffff'
+                    : '#111827';
     ctx.font =
-      layout === 'strip-coquette'
+      layout === 'strip-coquette' || layout === 'strip-newspaper' || layout === 'strip-scrapbook'
         ? 'italic bold 36px Georgia, serif'
-        : 'bold 34px "Space Mono", monospace';
+        : 'bold 32px "Space Mono", monospace';
     ctx.fillText(footerTitle, out.width / 2, footCenterY - 12);
 
     ctx.fillStyle =
@@ -1147,11 +1457,11 @@ function buildPhotoStripCanvas(stripData, layout, footerTitle, footerSub, waterm
               : darkTheme
                 ? '#cbd5e1'
                 : '#475569';
-    ctx.font = '20px "Space Mono", monospace';
+    ctx.font = '19px "Space Mono", monospace';
     ctx.fillText(footerSub, out.width / 2, footCenterY + 24);
 
     if (watermarkLine) {
-      ctx.font = '17px "Space Mono", monospace';
+      ctx.font = '16px "Space Mono", monospace';
       ctx.fillText(watermarkLine, out.width / 2, footCenterY + 54);
     }
   }
@@ -1371,13 +1681,7 @@ export function buildFinalPrintCanvas(rawComposite, config, layoutOverride, stud
     ctx.lineWidth = 3;
     ctx.strokeRect(imgX, imgY, imgW, imgH);
 
-    const bx = pad + cw - 190;
-    const by = pad + ch - 72;
-    ctx.fillStyle = '#0f172a';
-    for (let i = 0; i < 24; i += 1) {
-      const bw = i % 3 === 0 ? 5 : 2;
-      ctx.fillRect(bx + i * 7, by, bw, 46);
-    }
+    drawBarcodeRow(ctx, pad + cw - 110, pad + ch - 72, 170, 44, '#0f172a');
 
     ctx.fillStyle = '#0f172a';
     ctx.font = 'bold 20px "Space Mono", monospace';
