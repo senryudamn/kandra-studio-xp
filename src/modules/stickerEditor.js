@@ -1,4 +1,4 @@
-import { PRINT_TEMPLATES, BG_PATTERNS, buildFinalPrintCanvas } from './renderer.js';
+import { PRINT_TEMPLATES, STRIP_TEMPLATES, BG_PATTERNS, buildFinalPrintCanvas } from './renderer.js';
 
 export const STICKER_CATEGORIES = [
   { id: 'pita', label: 'Pita & Coquette' },
@@ -166,7 +166,6 @@ function drawCustomArtwork(ctx, item, baseSize) {
 
   switch (item.shape) {
     case 'silk-bow': {
-      // Ekor pita melengkung
       ctx.fillStyle = col;
       ctx.strokeStyle = str;
       ctx.lineWidth = 3.5;
@@ -190,7 +189,6 @@ function drawCustomArtwork(ctx, item, baseSize) {
       ctx.fill();
       ctx.stroke();
 
-      // Sayap kiri & kanan dengan kilau satin
       ctx.beginPath();
       ctx.moveTo(0, 0);
       ctx.bezierCurveTo(-48, -42, -58, 24, 0, 8);
@@ -198,7 +196,6 @@ function drawCustomArtwork(ctx, item, baseSize) {
       ctx.fill();
       ctx.stroke();
 
-      // Garis lipatan satin di dalam sayap
       ctx.strokeStyle = alt;
       ctx.lineWidth = 2.6;
       ctx.beginPath();
@@ -208,7 +205,6 @@ function drawCustomArtwork(ctx, item, baseSize) {
       ctx.quadraticCurveTo(28, -10, 34, 0);
       ctx.stroke();
 
-      // Simpul tengah
       ctx.fillStyle = alt;
       ctx.strokeStyle = str;
       ctx.lineWidth = 3.5;
@@ -223,7 +219,6 @@ function drawCustomArtwork(ctx, item, baseSize) {
       ctx.fillStyle = col;
       ctx.strokeStyle = str;
       ctx.lineWidth = 3.2;
-      // Ekor ekstra panjang ala Coquette
       ctx.beginPath();
       ctx.moveTo(-5, 0);
       ctx.bezierCurveTo(-22, 18, -14, 34, -24, 48);
@@ -242,7 +237,6 @@ function drawCustomArtwork(ctx, item, baseSize) {
       ctx.fill();
       ctx.stroke();
 
-      // Loop pita ramping elegan
       ctx.beginPath();
       ctx.moveTo(0, -4);
       ctx.bezierCurveTo(-44, -46, -46, 12, 0, 2);
@@ -259,7 +253,6 @@ function drawCustomArtwork(ctx, item, baseSize) {
     }
 
     case 'cherry-bow': {
-      // Tangkai hijau melengkung
       ctx.strokeStyle = '#15803d';
       ctx.lineWidth = 4;
       ctx.beginPath();
@@ -268,7 +261,6 @@ function drawCustomArtwork(ctx, item, baseSize) {
       ctx.quadraticCurveTo(16, -12, 22, 16);
       ctx.stroke();
 
-      // Dua buah ceri mengilap
       [
         { x: -20, y: 24 },
         { x: 20, y: 18 }
@@ -280,14 +272,12 @@ function drawCustomArtwork(ctx, item, baseSize) {
         ctx.arc(p.x, p.y, 17, 0, Math.PI * 2);
         ctx.fill();
         ctx.stroke();
-        // Highlight kilau
         ctx.fillStyle = 'rgba(255,255,255,0.85)';
         ctx.beginPath();
         ctx.ellipse(p.x - 6, p.y - 5, 4.5, 2.8, -0.5, 0, Math.PI * 2);
         ctx.fill();
       });
 
-      // Pita mungil di puncak tangkai
       ctx.fillStyle = alt;
       ctx.strokeStyle = str;
       ctx.lineWidth = 2.6;
@@ -315,7 +305,6 @@ function drawCustomArtwork(ctx, item, baseSize) {
       ctx.fill();
       ctx.stroke();
 
-      // Biji-biji krem
       ctx.fillStyle = '#fef3c7';
       [
         [-12, -2], [0, 2], [12, -2],
@@ -326,7 +315,6 @@ function drawCustomArtwork(ctx, item, baseSize) {
         ctx.fill();
       });
 
-      // Mahkota daun hijau
       ctx.fillStyle = alt;
       ctx.strokeStyle = '#14532d';
       ctx.lineWidth = 3;
@@ -360,7 +348,6 @@ function drawCustomArtwork(ctx, item, baseSize) {
       ctx.fill();
       ctx.stroke();
 
-      // Motif garis diagonal di dalam washi
       ctx.save();
       ctx.clip();
       ctx.strokeStyle = alt;
@@ -426,7 +413,6 @@ function drawCustomArtwork(ctx, item, baseSize) {
       ctx.arc(0, 0, 26, 0, Math.PI * 2);
       ctx.stroke();
 
-      // Emboss hati di tengah segel
       ctx.fillStyle = alt;
       ctx.beginPath();
       ctx.moveTo(0, 14);
@@ -441,7 +427,6 @@ function drawCustomArtwork(ctx, item, baseSize) {
       ctx.fillStyle = alt;
       ctx.strokeStyle = str;
       ctx.lineWidth = 3;
-      // Ujung ekor pita kiri-kanan
       ctx.beginPath();
       ctx.moveTo(-42, -8);
       ctx.lineTo(-62, -4);
@@ -462,7 +447,6 @@ function drawCustomArtwork(ctx, item, baseSize) {
       ctx.fill();
       ctx.stroke();
 
-      // Badan pita utama
       ctx.fillStyle = col;
       ctx.beginPath();
       ctx.roundRect(-48, -19, 96, 34, 8);
@@ -576,7 +560,6 @@ function drawCustomArtwork(ctx, item, baseSize) {
       ctx.fill();
       ctx.stroke();
 
-      // Kelopak tulip
       ctx.fillStyle = col;
       ctx.strokeStyle = str;
       ctx.lineWidth = 3.2;
@@ -596,7 +579,6 @@ function drawCustomArtwork(ctx, item, baseSize) {
       ctx.fillStyle = col;
       ctx.strokeStyle = str;
       ctx.lineWidth = 3;
-      // Sayap atas
       ctx.beginPath();
       ctx.moveTo(0, -2);
       ctx.bezierCurveTo(-44, -44, -52, 6, -4, 6);
@@ -605,7 +587,6 @@ function drawCustomArtwork(ctx, item, baseSize) {
       ctx.fill();
       ctx.stroke();
 
-      // Sayap bawah
       ctx.fillStyle = alt;
       ctx.beginPath();
       ctx.moveTo(-2, 4);
@@ -615,7 +596,6 @@ function drawCustomArtwork(ctx, item, baseSize) {
       ctx.fill();
       ctx.stroke();
 
-      // Badan & antena
       ctx.fillStyle = str;
       ctx.beginPath();
       ctx.ellipse(0, 6, 4.2, 18, 0, 0, Math.PI * 2);
@@ -692,7 +672,6 @@ function drawCustomArtwork(ctx, item, baseSize) {
       ctx.fill();
       ctx.stroke();
 
-      // Pipi blush lembut
       ctx.fillStyle = alt;
       ctx.beginPath();
       ctx.ellipse(-16, 12, 7, 4, 0, 0, Math.PI * 2);
@@ -712,7 +691,6 @@ function drawCustomArtwork(ctx, item, baseSize) {
       ctx.fill();
       ctx.stroke();
 
-      // Benang & bintang gantung
       ctx.strokeStyle = str;
       ctx.lineWidth = 2;
       ctx.beginPath();
@@ -824,7 +802,6 @@ function drawCustomArtwork(ctx, item, baseSize) {
       ctx.lineTo(40, -24);
       ctx.stroke();
 
-      // Segel hati
       ctx.fillStyle = alt;
       ctx.beginPath();
       ctx.moveTo(0, 14);
@@ -836,7 +813,6 @@ function drawCustomArtwork(ctx, item, baseSize) {
     }
 
     case 'cupid-heart': {
-      // Panah
       ctx.strokeStyle = alt;
       ctx.lineWidth = 4.5;
       ctx.beginPath();
@@ -844,7 +820,6 @@ function drawCustomArtwork(ctx, item, baseSize) {
       ctx.lineTo(44, -28);
       ctx.stroke();
 
-      // Hati glossy
       ctx.fillStyle = col;
       ctx.strokeStyle = str;
       ctx.lineWidth = 3.5;
@@ -855,7 +830,6 @@ function drawCustomArtwork(ctx, item, baseSize) {
       ctx.fill();
       ctx.stroke();
 
-      // Ujung panah kanan atas
       ctx.fillStyle = alt;
       ctx.strokeStyle = str;
       ctx.lineWidth = 2.5;
@@ -937,7 +911,6 @@ function drawCustomArtwork(ctx, item, baseSize) {
       ctx.textBaseline = 'middle';
       ctx.fillText(item.text || 'MIXTAPE', 0, -12);
 
-      // Dua gulungan kaset
       ctx.fillStyle = '#0f172a';
       ctx.fillRect(-28, 4, 56, 16);
       [-14, 14].forEach((rx) => {
@@ -1008,14 +981,12 @@ function drawCustomArtwork(ctx, item, baseSize) {
       ctx.fillRect(-38, -42, 76, 84);
       ctx.strokeRect(-38, -42, 76, 84);
 
-      // Perforasi tepi prangko
       ctx.strokeStyle = alt;
       ctx.setLineDash([5, 5]);
       ctx.lineWidth = 2.4;
       ctx.strokeRect(-32, -36, 64, 72);
       ctx.setLineDash([]);
 
-      // Ikon hati mini di dalam prangko
       ctx.fillStyle = alt;
       ctx.beginPath();
       ctx.moveTo(0, 8);
@@ -1120,7 +1091,6 @@ function drawCustomArtwork(ctx, item, baseSize) {
       ctx.fill();
       ctx.stroke();
 
-      // Bintang kecil di orbit
       ctx.fillStyle = col;
       ctx.beginPath();
       ctx.arc(36, -14, 6, 0, Math.PI * 2);
@@ -1196,14 +1166,12 @@ function drawCustomArtwork(ctx, item, baseSize) {
       ctx.fill();
       ctx.stroke();
 
-      // Tombol shutter & flash
       ctx.fillStyle = alt;
       ctx.fillRect(14, -33, 18, 7);
       ctx.strokeRect(14, -33, 18, 7);
       ctx.fillRect(-34, -18, 18, 9);
       ctx.strokeRect(-34, -18, 18, 9);
 
-      // Lensa bulat
       ctx.fillStyle = '#0f172a';
       ctx.beginPath();
       ctx.arc(8, 4, 19, 0, Math.PI * 2);
@@ -1222,19 +1190,15 @@ function drawCustomArtwork(ctx, item, baseSize) {
       ctx.fillStyle = col;
       ctx.strokeStyle = str;
       ctx.lineWidth = 3.2;
-      // Antena
       ctx.fillRect(14, -48, 5, 16);
       ctx.strokeRect(14, -48, 5, 16);
-      // Bodi atas
       ctx.beginPath();
       ctx.roundRect(-22, -38, 44, 38, 6);
       ctx.fill();
       ctx.stroke();
-      // Layar
       ctx.fillStyle = alt;
       ctx.fillRect(-15, -31, 30, 24);
       ctx.strokeRect(-15, -31, 30, 24);
-      // Bodi bawah keypad
       ctx.fillStyle = col;
       ctx.beginPath();
       ctx.roundRect(-22, 4, 44, 38, 6);
@@ -1360,7 +1324,6 @@ function drawCustomArtwork(ctx, item, baseSize) {
       ctx.fill();
       ctx.stroke();
 
-      // Permata
       ctx.fillStyle = alt;
       [-20, 0, 20].forEach((gx) => {
         ctx.beginPath();
@@ -1371,7 +1334,6 @@ function drawCustomArtwork(ctx, item, baseSize) {
     }
 
     case 'bday-cake': {
-      // Lilin & api
       ctx.fillStyle = '#ffffff';
       ctx.strokeStyle = str;
       ctx.lineWidth = 2.6;
@@ -1382,7 +1344,6 @@ function drawCustomArtwork(ctx, item, baseSize) {
       ctx.ellipse(0, -47, 5, 8, 0, 0, Math.PI * 2);
       ctx.fill();
 
-      // Kue tingkat atas & bawah
       ctx.fillStyle = col;
       ctx.lineWidth = 3.2;
       ctx.beginPath();
@@ -1395,7 +1356,6 @@ function drawCustomArtwork(ctx, item, baseSize) {
       ctx.fill();
       ctx.stroke();
 
-      // Krim leleh
       ctx.fillStyle = alt;
       ctx.beginPath();
       ctx.roundRect(-38, 2, 76, 11, 5);
@@ -1496,7 +1456,6 @@ function drawCustomArtwork(ctx, item, baseSize) {
       ctx.fillRect(-7, -14, 14, 50);
       ctx.fillRect(-32, 6, 64, 12);
 
-      // Tutup & pita atas
       ctx.fillStyle = col;
       ctx.fillRect(-36, -24, 72, 14);
       ctx.strokeRect(-36, -24, 72, 14);
@@ -1648,7 +1607,6 @@ function drawCustomArtwork(ctx, item, baseSize) {
       ctx.fillRect(-33, -27, 66, 44);
       ctx.strokeRect(-33, -27, 66, 44);
 
-      // Wajah senyum retro di layar
       ctx.fillStyle = '#0f172a';
       ctx.beginPath();
       ctx.arc(-11, -9, 3.5, 0, Math.PI * 2);
@@ -1658,7 +1616,6 @@ function drawCustomArtwork(ctx, item, baseSize) {
       ctx.arc(0, -4, 11, 0.2, Math.PI - 0.2);
       ctx.stroke();
 
-      // Kaki monitor
       ctx.fillStyle = col;
       ctx.fillRect(-14, 26, 28, 9);
       ctx.strokeRect(-14, 26, 28, 9);
@@ -1753,7 +1710,6 @@ function drawCustomArtwork(ctx, item, baseSize) {
       ctx.lineWidth = 4;
       const bw = 46;
       const bh = 28;
-      // 4 siku viewfinder
       [
         [-bw, -bh, 1, 1],
         [bw, -bh, -1, 1],
@@ -1934,7 +1890,6 @@ export function drawStickersOnCanvas(ctx, stickers, canvasW, canvasH, selectedId
     if (st.type === 'photo') {
       drawPhotoSticker(ctx, st, baseSize * 1.22);
     } else {
-      // Bayangan halus bergaya stiker die-cut
       ctx.shadowColor = 'rgba(0, 0, 0, 0.34)';
       ctx.shadowBlur = Math.max(6, baseSize * 0.08);
       ctx.shadowOffsetY = Math.max(2, baseSize * 0.025);
@@ -2110,7 +2065,12 @@ export class StickerEditor {
   open({ rawComposite, config, layout }) {
     this.rawComposite = rawComposite;
     this.config = config;
-    this.layout = layout || 'xp-viewer';
+    const isStrip = Boolean(rawComposite?._stripData?.isStrip);
+    if (isStrip) {
+      this.layout = layout && layout.startsWith('strip-') ? layout : 'strip-xp';
+    } else {
+      this.layout = layout && !layout.startsWith('strip-') ? layout : 'xp-viewer';
+    }
     if (!this.pro.isProActive()) {
       this.hideWatermark = false;
     }
@@ -2228,10 +2188,15 @@ export class StickerEditor {
   }
 
   _hitTestSticker(nx, ny) {
+    const cw = this.previewCanvas.width || 1000;
+    const ch = this.previewCanvas.height || 1000;
+    const refUnit = Math.min(cw, ch);
     for (let i = this.stickers.length - 1; i >= 0; i -= 1) {
       const st = this.stickers[i];
-      const hitRadius = 0.085 * (st.scale || 1);
-      if (Math.hypot(nx - st.x, ny - st.y) <= hitRadius) {
+      const dx = (nx - st.x) * cw;
+      const dy = (ny - st.y) * ch;
+      const hitRadiusPx = refUnit * 0.095 * (st.scale || 1);
+      if (Math.hypot(dx, dy) <= hitRadiusPx) {
         return st;
       }
     }
@@ -2299,7 +2264,6 @@ export class StickerEditor {
         </div>
       `;
 
-      // Gambar langsung pratinjau vektor asli pada setiap tombol stiker
       tabBody.querySelectorAll('canvas[data-thumb-id]').forEach((thumbCanvas) => {
         const item = filtered.find((x) => x.id === thumbCanvas.dataset.thumbId);
         if (!item) return;
@@ -2334,10 +2298,12 @@ export class StickerEditor {
         });
       });
     } else if (this.activeTab === 'frames') {
+      const isStrip = Boolean(this.rawComposite?._stripData?.isStrip);
+      const activeTemplates = isStrip ? STRIP_TEMPLATES : PRINT_TEMPLATES;
       tabBody.innerHTML = `
-        <div class="field-label">Pilih Template Bingkai (${PRINT_TEMPLATES.length} Gaya)</div>
+        <div class="field-label">Pilih ${isStrip ? 'Bingkai Foto Strip' : 'Template Bingkai'} (${activeTemplates.length} Gaya)</div>
         <div class="se-template-grid">
-          ${PRINT_TEMPLATES.map(
+          ${activeTemplates.map(
             (t) => `
               <button type="button" class="se-tpl-btn ${t.id === this.layout ? 'active' : ''}" data-tpl="${t.id}">
                 ${t.isPro && !isPro ? '<span class="se-pro-tag">PRO</span>' : ''}
@@ -2363,7 +2329,7 @@ export class StickerEditor {
 
       tabBody.querySelectorAll('.se-tpl-btn').forEach((btn) => {
         btn.addEventListener('click', () => {
-          const tpl = PRINT_TEMPLATES.find((t) => t.id === btn.dataset.tpl);
+          const tpl = activeTemplates.find((t) => t.id === btn.dataset.tpl);
           if (!tpl) return;
           if (tpl.isPro && !this.pro.requirePro(`Template bingkai "${tpl.name}" khusus Kandra Pro (24 Jam).`)) {
             return;

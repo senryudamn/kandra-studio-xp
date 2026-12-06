@@ -666,7 +666,7 @@ export class ProManager {
           <div id="proActiveBox" class="pro-xp-active-banner hidden">
             <div class="pro-xp-active-title">★ KANDRA PRO AKTIF (24 JAM)</div>
             <div id="proActiveInfo" class="pro-xp-active-info"></div>
-            <div class="tiny-text">Semua fitur Pro termasuk Host LDR 6 Orang, 18 Filter, 126+ Stiker, 8 Bingkai, 16 Latar, dan Hapus Watermark siap dipakai!</div>
+            <div class="tiny-text">Semua fitur Pro termasuk LDR Squad 3–6 Orang (Grid 2×2 &amp; 3×2), 18 Filter, 126+ Stiker, 8 Bingkai, 16 Latar, dan Hapus Watermark siap dipakai!</div>
             <button type="button" class="win-btn btn-primary" id="btnDoneProModal">Lanjut ke Kandra Studio</button>
           </div>
 
@@ -680,10 +680,10 @@ export class ProManager {
             <div class="pro-xp-card">
               <div class="pro-xp-card-title">FITUR YANG TERBUKA DI MODE PRO</div>
               <ul class="pro-xp-perks">
-                <li><strong>Buat Room LDR hingga 6 Orang</strong> (teman yang diundang tetap gratis)</li>
-                <li><strong>Hapus / kustom Watermark</strong> & teks judul pada hasil foto HD</li>
-                <li><strong>126+ Stiker & Ornamen lengkap</strong> (pita, bunga, Y2K, couple, foto mini pasangan)</li>
-                <li><strong>18 Filter Retro, 8 Template Bingkai & 16 Pola Latar</strong> tanpa batas</li>
+                <li><strong>LDR Squad 3–6 Orang + Grid 2×2 &amp; 3×2</strong> (LDR berdua tetap GRATIS!)</li>
+                <li><strong>Hapus / kustom Watermark</strong> &amp; teks judul pada hasil foto HD</li>
+                <li><strong>126+ Stiker &amp; Ornamen lengkap</strong> (pita, bunga, Y2K, couple, foto mini pasangan)</li>
+                <li><strong>18 Filter Retro, 8 Template Bingkai &amp; 16 Pola Latar</strong> tanpa batas</li>
               </ul>
             </div>
 
@@ -698,14 +698,14 @@ export class ProManager {
             <div class="pro-xp-card">
               <div class="pro-xp-card-title">CARA AKTIVASI OTOMATIS VIA SAWERIA</div>
               <ol class="pro-xp-steps">
-                <li>Klik tombol di bawah — kode otomatis disalin & halaman <strong>Saweria</strong> terbuka.</li>
+                <li>Klik tombol di bawah — kode otomatis disalin &amp; halaman <strong>Saweria</strong> terbuka.</li>
                 <li><strong>Tempel (Paste)</strong> kode <code data-pro-code-mirror></code> di kolom <strong>Pesan</strong> Saweria, lalu bayar minimal <strong>Rp5.000</strong>.</li>
                 <li>Kembali ke jendela ini — <strong>Kandra Pro (24 Jam)</strong> aktif otomatis dalam 2–5 detik.</li>
               </ol>
             </div>
 
             <button type="button" class="pro-xp-cta" id="btnOpenSaweriaPro">
-              ★ SALIN KODE & DUKUNG DI SAWERIA (MIN. RP5.000)
+              ★ SALIN KODE &amp; DUKUNG DI SAWERIA (MIN. RP5.000)
             </button>
 
             <div id="proStatusMsg" class="pro-xp-status hidden"></div>

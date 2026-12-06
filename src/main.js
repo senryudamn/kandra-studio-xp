@@ -23,6 +23,8 @@ import {
 } from './modules/cloud.js';
 import {
   PRINT_TEMPLATES,
+  STRIP_TEMPLATES,
+  getParticipantTileRect,
   createComposedSourceCanvas,
   renderStage,
   renderCompositeRaw
@@ -31,6 +33,9 @@ import { UIManager } from './modules/ui.js';
 
 const STAGE_W = 1280;
 const STAGE_H = 720;
+const MAX_LDR_FREE = 2;
+const MAX_LDR_PRO = 6;
+const CLIENT_ID = crypto.randomUUID().slice(0, 8);
 
 const stageCanvas = document.getElementById('stageCanvas');
 const stageCtx = stageCanvas.getContext('2d');
@@ -42,10 +47,17 @@ let config = loadConfig();
 const audio = new RetroAudio(() => config.soundEnabled);
 const camera = new CameraManager(webcamVideo);
 
+function isProLdrLayout(layout) {
+  return layout === 'grid-2x2' || layout === 'grid-3x2';
+}
+
 const pro = new ProManager({
   onStatusChange: (isPro) => {
     if (isPro) audio.playComplete();
     syncProButtons();
+    if (typeof ldr !== 'undefined' && ldr) {
+      ldr.setMaxParticipants?.(isPro ? MAX_LDR_PRO : MAX_LDR_FREE);
+    }
     if (stickerEditor && !stickerEditor.modalEl.classList.contains('hidden')) {
       stickerEditor._renderPanel();
       stickerEditor.renderPreview();
@@ -54,6 +66,10 @@ const pro = new ProManager({
   }
 });
 window.openKandraPro = () => pro.openModal();
+
+function getMaxLdrParticipants() {
+  return pro.isProActive() ? MAX_LDR_PRO : MAX_LDR_FREE;
+}
 
 const stickerEditor = new StickerEditor({
   proManager: pro,
@@ -76,10 +92,16 @@ let recordedChunks = [];
 
 const state = {
   inputMode: 'gesture',
+  boothMode: 'freeform', // 'freeform' | 'strip'
   phase: 'IDLE',
   currentFilterIdx: 0,
   frames: [],
   activeFrame: null,
+  remoteActiveFrames: {}, // senderId -> { corners, filterId, ownerLabel, holdProgress, updatedAt }
+  guestSlotMap: {}, // senderId -> slotIndex (1..5)
+  myGuestSlot: 1,
+  remoteTotalParticipants: 2,
+  stripPhotos: [],
   backgroundCanvas: null,
   rawCompositeCanvas: null,
   currentResultDataUrl: '',
@@ -97,6 +119,7 @@ const state = {
   cameraBooted: false,
   gallery: [],
   remoteHud: null,
+  lastGuestSyncAt: 0,
 
   isMouseDragging: false,
   dragCornerIdx: -1,
@@ -107,6 +130,14 @@ const state = {
 
 function isLdrGuest() {
   return Boolean(ldr && ldr.isActive && ldr.role === 'guest');
+}
+
+function getEffectiveBoothMode() {
+  return isLdrGuest() ? state.remoteHud?.boothMode || 'freeform' : state.boothMode;
+}
+
+function getEffectiveMaxFrames() {
+  return isLdrGuest() ? Number(state.remoteHud?.maxFrames || config.maxFrames) : config.maxFrames;
 }
 
 function makeRectCorners(x, y, width, height) {
@@ -144,6 +175,68 @@ function pointInPolygon(pt, poly) {
   return inside;
 }
 
+function getMyLdrTileRect() {
+  if (!ldr || !ldr.isActive) return null;
+  if (ldr.role === 'host') {
+    const total = Math.min(ldr.getParticipantCount(), getMaxLdrParticipants());
+    if (total <= 1) return null;
+    const effLayout = !pro.isProActive() && isProLdrLayout(ldr.layout) ? 'split-h' : ldr.layout;
+    return getParticipantTileRect(0, total, effLayout, STAGE_W, STAGE_H);
+  }
+  const total = Math.max(2, state.remoteTotalParticipants || 2);
+  return getParticipantTileRect(state.myGuestSlot || 1, total, ldr.layout, STAGE_W, STAGE_H);
+}
+
+function getLocalSourceAspect() {
+  const vw = webcamVideo.videoWidth || 1280;
+  const vh = webcamVideo.videoHeight || 720;
+  return vw / Math.max(1, vh);
+}
+
+function serializeFrame(frame, holdProgress = 0) {
+  return {
+    corners: frame.corners.map((p) => ({ x: Math.round(p.x * 10) / 10, y: Math.round(p.y * 10) / 10 })),
+    x: frame.x,
+    y: frame.y,
+    width: frame.width,
+    height: frame.height,
+    angle: frame.angle,
+    filterId: frame.filterId,
+    holdProgress
+  };
+}
+
+function sendGuestFrameEvent(type, extra = {}) {
+  if (!isLdrGuest() || !ldr.isConnected) return;
+  ldr.sendData({ type, senderId: CLIENT_ID, ...extra });
+}
+
+function ensureGuestSlot(senderId) {
+  if (!senderId) return 1;
+  if (!state.guestSlotMap[senderId]) {
+    const used = new Set(Object.values(state.guestSlotMap));
+    let slot = 1;
+    while (used.has(slot) && slot < MAX_LDR_PRO) slot += 1;
+    state.guestSlotMap[senderId] = slot;
+  }
+  return state.guestSlotMap[senderId];
+}
+
+function broadcastSlotsFromHost() {
+  if (!ldr.isConnected || ldr.role !== 'host') return;
+  const maxP = getMaxLdrParticipants();
+  const total = Math.min(ldr.getParticipantCount(), maxP);
+  const effLayout = !pro.isProActive() && isProLdrLayout(ldr.layout) ? 'split-h' : ldr.layout;
+  ldr.sendData({
+    type: 'SYNC_SLOTS',
+    slots: state.guestSlotMap,
+    totalParticipants: total,
+    layout: effLayout,
+    boothMode: state.boothMode,
+    maxFrames: config.maxFrames
+  });
+}
+
 function setupBootLogoFallback() {
   const logoImg = document.getElementById('xpBrandLogoImg');
   const logoBox = document.getElementById('xpLogoImgBox');
@@ -176,7 +269,14 @@ function selectFilterByIndex(idx) {
     return false;
   }
   state.currentFilterIdx = idx;
-  if (state.activeFrame) state.activeFrame.filterId = f.id;
+  if (state.activeFrame) {
+    state.activeFrame.filterId = f.id;
+    if (isLdrGuest()) {
+      sendGuestFrameEvent('GUEST_FRAME_UPDATE', { frame: serializeFrame(state.activeFrame, 0) });
+    }
+  } else if (isLdrGuest() && getEffectiveBoothMode() === 'strip') {
+    sendGuestFrameEvent('GUEST_STRIP_FILTER', { filterId: f.id });
+  }
   audio.playPinch();
   syncHud();
   return true;
@@ -185,6 +285,7 @@ function selectFilterByIndex(idx) {
 let proTopBtn = null;
 let filterPickerModal = null;
 let hudMaxFramesSelect = null;
+let hudBoothModeSelect = null;
 
 function syncProButtons() {
   if (!proTopBtn) return;
@@ -197,25 +298,69 @@ function syncProButtons() {
   }
 }
 
-function syncQuickFrameSelector() {
+function syncQuickSelectors() {
+  const mode = getEffectiveBoothMode();
+  if (hudBoothModeSelect) {
+    hudBoothModeSelect.value = mode;
+    hudBoothModeSelect.disabled = isLdrGuest() || state.phase === 'FRAME_COUNTDOWN' || state.phase === 'STRIP_COUNTDOWN';
+  }
   if (hudMaxFramesSelect) {
-    hudMaxFramesSelect.value = String(config.maxFrames);
+    if (mode === 'strip') {
+      hudMaxFramesSelect.innerHTML = [2, 3, 4, 6]
+        .map((n) => `<option value="${n}">Strip: ${n} Pose</option>`)
+        .join('');
+      const validVal = [2, 3, 4, 6].includes(config.maxFrames) ? config.maxFrames : 4;
+      hudMaxFramesSelect.value = String(validVal);
+    } else {
+      hudMaxFramesSelect.innerHTML = [1, 2, 3, 4, 5, 6]
+        .map((n) => `<option value="${n}">Target: ${n} Bingkai</option>`)
+        .join('');
+      hudMaxFramesSelect.value = String(config.maxFrames);
+    }
+    hudMaxFramesSelect.disabled = isLdrGuest() || state.phase === 'FRAME_COUNTDOWN' || state.phase === 'STRIP_COUNTDOWN';
   }
 }
 
+function setBoothMode(nextMode) {
+  if (isLdrGuest()) return;
+  const normalized = nextMode === 'strip' ? 'strip' : 'freeform';
+  if (state.boothMode === normalized) return;
+
+  abortRecapRecording();
+  state.boothMode = normalized;
+  state.phase = 'IDLE';
+  state.frames = [];
+  state.activeFrame = null;
+  state.remoteActiveFrames = {};
+  state.stripPhotos = [];
+  state.countdownTimerMs = 0;
+  gesture.resetHold();
+
+  if (normalized === 'strip' && ![2, 3, 4, 6].includes(config.maxFrames)) {
+    config = saveConfig({ ...config, maxFrames: 4 });
+    ui.syncConfig(config);
+  }
+
+  audio.playClick();
+  syncQuickSelectors();
+  broadcastSlotsFromHost();
+  syncHud();
+}
+
 function setTargetMaxFrames(nextCount) {
+  if (isLdrGuest()) return;
   const clamped = Math.max(1, Math.min(6, Number(nextCount) || 1));
   config = saveConfig({ ...config, maxFrames: clamped });
   ui.syncConfig(config);
-  syncQuickFrameSelector();
+  syncQuickSelectors();
 
-  // Jika target diturunkan di bawah jumlah bingkai yang sudah ada (sebelum sesi jepret mulai), sesuaikan
-  if (state.phase !== 'FRAME_COUNTDOWN' && state.phase !== 'RESULT') {
+  if (state.boothMode === 'freeform' && state.phase !== 'FRAME_COUNTDOWN' && state.phase !== 'RESULT') {
     if (state.frames.length > clamped) {
       state.frames = state.frames.slice(0, clamped);
     }
     if (state.frames.length >= clamped) {
       state.activeFrame = null;
+      state.remoteActiveFrames = {};
       gesture.notifyFrameLocked();
       if (state.phase === 'IDLE' && state.frames.length > 0) {
         state.phase = 'BG_COUNTDOWN';
@@ -226,7 +371,17 @@ function setTargetMaxFrames(nextCount) {
     }
   }
   audio.playClick();
+  broadcastSlotsFromHost();
   syncHud();
+}
+
+function syncResultLayoutDropdown(isStrip) {
+  if (!ui.el.resultLayoutSelect) return;
+  const list = isStrip ? STRIP_TEMPLATES : PRINT_TEMPLATES;
+  ui.el.resultLayoutSelect.innerHTML = list
+    .map((t) => `<option value="${t.id}">${t.name}</option>`)
+    .join('');
+  ui.el.resultLayoutSelect.value = state.currentResultLayout;
 }
 
 function mountStage2Controls() {
@@ -251,22 +406,37 @@ function mountStage2Controls() {
     quickActions.prepend(pickerBtn);
   }
 
-  // Pemilih cepat jumlah target bingkai (1–6) langsung di layar Photobooth
   if (quickActions && !document.getElementById('hudMaxFramesSelect')) {
     hudMaxFramesSelect = document.createElement('select');
     hudMaxFramesSelect.id = 'hudMaxFramesSelect';
     hudMaxFramesSelect.className = 'win-btn';
-    hudMaxFramesSelect.title = 'Atur jumlah maksimal bingkai yang ingin dibuat';
+    hudMaxFramesSelect.title = 'Atur jumlah target bingkai atau pose strip';
     hudMaxFramesSelect.style.cursor = 'pointer';
-    hudMaxFramesSelect.innerHTML = [1, 2, 3, 4, 5, 6]
-      .map((n) => `<option value="${n}">Target: ${n} Bingkai</option>`)
-      .join('');
-    hudMaxFramesSelect.value = String(config.maxFrames);
     hudMaxFramesSelect.addEventListener('change', (ev) => {
       setTargetMaxFrames(ev.target.value);
     });
     quickActions.prepend(hudMaxFramesSelect);
   }
+
+  // Pemilih Mode: Bingkai Bebas vs Foto Strip Berbingkai
+  if (quickActions && !document.getElementById('hudBoothModeSelect')) {
+    hudBoothModeSelect = document.createElement('select');
+    hudBoothModeSelect.id = 'hudBoothModeSelect';
+    hudBoothModeSelect.className = 'win-btn btn-ldr';
+    hudBoothModeSelect.title = 'Pilih Mode Bingkai Bebas atau Mode Foto Strip';
+    hudBoothModeSelect.style.cursor = 'pointer';
+    hudBoothModeSelect.innerHTML = `
+      <option value="freeform">Mode: Bingkai Bebas (◇)</option>
+      <option value="strip">Mode: Foto Strip</option>
+    `;
+    hudBoothModeSelect.value = state.boothMode;
+    hudBoothModeSelect.addEventListener('change', (ev) => {
+      setBoothMode(ev.target.value);
+    });
+    quickActions.prepend(hudBoothModeSelect);
+  }
+
+  syncQuickSelectors();
 
   const resultActions = document.querySelector('.result-actions');
   if (resultActions && !document.getElementById('btnOpenStickerStudio')) {
@@ -286,12 +456,7 @@ function mountStage2Controls() {
     resultActions.prepend(studioBtn);
   }
 
-  if (ui.el.resultLayoutSelect) {
-    ui.el.resultLayoutSelect.innerHTML = PRINT_TEMPLATES.map(
-      (t) => `<option value="${t.id}">${t.name}</option>`
-    ).join('');
-    ui.el.resultLayoutSelect.value = state.currentResultLayout;
-  }
+  syncResultLayoutDropdown(false);
 }
 
 function openFilterPicker() {
@@ -442,20 +607,30 @@ function stopRecapRecording() {
 }
 
 function cycleFilter() {
-  if (isLdrGuest()) return;
   const allowed = getAvailableFilterIndices();
   const pos = allowed.indexOf(state.currentFilterIdx);
   const nextIdx = allowed[(pos + 1) % allowed.length];
   state.currentFilterIdx = nextIdx;
-  if (state.activeFrame) state.activeFrame.filterId = currentFilter().id;
+  if (state.activeFrame) {
+    state.activeFrame.filterId = currentFilter().id;
+    if (isLdrGuest()) {
+      sendGuestFrameEvent('GUEST_FRAME_UPDATE', { frame: serializeFrame(state.activeFrame, 0) });
+    }
+  } else if (isLdrGuest() && getEffectiveBoothMode() === 'strip') {
+    sendGuestFrameEvent('GUEST_STRIP_FILTER', { filterId: currentFilter().id });
+  }
   audio.playPinch();
   syncHud();
 }
 
 function spawnFrame(rect) {
-  if (isLdrGuest()) return;
-  if (state.frames.length >= config.maxFrames) return;
-  if (state.phase === 'FRAME_COUNTDOWN' || state.phase === 'RESULT') return;
+  if (getEffectiveBoothMode() === 'strip') return;
+
+  const maxF = getEffectiveMaxFrames();
+  const currentCount = isLdrGuest() ? Number(state.remoteHud?.frameCount || 0) : state.frames.length;
+  const activePhase = isLdrGuest() ? state.remoteHud?.phase || 'IDLE' : state.phase;
+  if (currentCount >= maxF) return;
+  if (activePhase === 'FRAME_COUNTDOWN' || activePhase === 'STRIP_COUNTDOWN' || activePhase === 'RESULT') return;
 
   const corners =
     Array.isArray(rect.corners) && rect.corners.length === 4
@@ -476,14 +651,28 @@ function spawnFrame(rect) {
   syncFrameMetaFromCorners(frame);
   state.activeFrame = frame;
   audio.playSpawn();
+
+  if (isLdrGuest()) {
+    sendGuestFrameEvent('GUEST_FRAME_SPAWN', { frame: serializeFrame(frame, 0) });
+  }
   syncHud();
 }
 
 function lockActiveFrame() {
-  if (isLdrGuest()) return;
+  if (getEffectiveBoothMode() === 'strip') return;
   if (!state.activeFrame) return;
-  if (state.frames.length >= config.maxFrames) return;
 
+  if (isLdrGuest()) {
+    const payload = serializeFrame(state.activeFrame, 1);
+    state.activeFrame = null;
+    gesture.notifyFrameLocked();
+    audio.playLockComplete();
+    sendGuestFrameEvent('GUEST_FRAME_LOCK', { frame: payload });
+    syncHud();
+    return;
+  }
+
+  if (state.frames.length >= config.maxFrames) return;
   state.frames.push({
     ...state.activeFrame,
     corners: state.activeFrame.corners.map((p) => ({ ...p }))
@@ -501,8 +690,19 @@ function lockActiveFrame() {
 }
 
 function undoLastFrame() {
-  if (isLdrGuest()) return;
-  if (state.phase === 'FRAME_COUNTDOWN') return;
+  if (isLdrGuest()) {
+    if (state.activeFrame) {
+      state.activeFrame = null;
+      gesture.notifyFrameLocked();
+      sendGuestFrameEvent('GUEST_FRAME_CANCEL');
+    } else {
+      sendGuestFrameEvent('GUEST_FRAME_UNDO');
+    }
+    syncHud();
+    return;
+  }
+
+  if (state.phase === 'FRAME_COUNTDOWN' || state.phase === 'STRIP_COUNTDOWN') return;
   if (state.activeFrame) state.activeFrame = null;
   else state.frames.pop();
 
@@ -519,26 +719,55 @@ function undoLastFrame() {
 }
 
 function resetSession() {
-  if (isLdrGuest()) return;
+  if (isLdrGuest()) {
+    state.activeFrame = null;
+    gesture.resetHold();
+    sendGuestFrameEvent('GUEST_FRAME_CANCEL');
+    syncHud();
+    return;
+  }
+
   abortRecapRecording();
   state.phase = 'IDLE';
   state.frames = [];
   state.activeFrame = null;
+  state.remoteActiveFrames = {};
+  state.stripPhotos = [];
   state.backgroundCanvas = null;
   state.rawCompositeCanvas = null;
   state.currentResultCloudUrl = '';
   state.shootingFrameIdx = -1;
   state.countdownTimerMs = 0;
   gesture.resetHold();
+  syncQuickSelectors();
   syncHud();
 }
 
 function triggerShootNow() {
-  if (isLdrGuest()) return;
+  if (isLdrGuest()) {
+    sendGuestFrameEvent('GUEST_SHOOT_NOW');
+    return;
+  }
+
+  if (state.boothMode === 'strip') {
+    if (state.phase === 'STRIP_COUNTDOWN') return;
+    state.stripPhotos = [];
+    state.activeFrame = null;
+    state.remoteActiveFrames = {};
+    state.phase = 'STRIP_COUNTDOWN';
+    state.countdownTimerMs = config.countdownSec * 1000;
+    state.lastCountdownTick = config.countdownSec + 1;
+    startRecapRecording();
+    syncQuickSelectors();
+    syncHud();
+    return;
+  }
+
   if (state.frames.length === 0) return;
   if (state.phase === 'FRAME_COUNTDOWN') return;
 
   state.activeFrame = null;
+  state.remoteActiveFrames = {};
   gesture.notifyFrameLocked();
   state.phase = 'BG_COUNTDOWN';
   state.countdownTimerMs = 2200;
@@ -551,6 +780,37 @@ function captureSnapshot(liveSourceCanvas) {
   audio.playShutter();
   state.flashAlpha = 0.92;
 
+  // Mode Foto Strip: tangkap pose beruntun (2 / 3 / 4 / 6 pose)
+  if (state.phase === 'STRIP_COUNTDOWN') {
+    const filter = currentFilter();
+    const snap = document.createElement('canvas');
+    snap.width = 1024;
+    snap.height = 614;
+    const sCtx = snap.getContext('2d');
+    renderFilteredViewport(
+      sCtx,
+      liveSourceCanvas,
+      0,
+      0,
+      snap.width,
+      snap.height,
+      filter,
+      performance.now() / 1000
+    );
+    state.stripPhotos.push(snap);
+
+    const targetPoses = [2, 3, 4, 6].includes(config.maxFrames) ? config.maxFrames : 4;
+    if (state.stripPhotos.length < targetPoses) {
+      state.countdownTimerMs = config.countdownSec * 1000;
+      state.lastCountdownTick = config.countdownSec + 1;
+      syncHud({ shutter: true });
+    } else {
+      syncHud({ shutter: true });
+      finishSession();
+    }
+    return;
+  }
+
   if (state.phase === 'BG_COUNTDOWN') {
     if (!state.isRecordingRecap) startRecapRecording();
     state.backgroundCanvas = document.createElement('canvas');
@@ -559,6 +819,7 @@ function captureSnapshot(liveSourceCanvas) {
     state.backgroundCanvas.getContext('2d').drawImage(liveSourceCanvas, 0, 0);
 
     state.activeFrame = null;
+    state.remoteActiveFrames = {};
     state.phase = 'FRAME_COUNTDOWN';
     state.shootingFrameIdx = 0;
     state.countdownTimerMs = config.countdownSec * 1000;
@@ -628,15 +889,38 @@ async function handleCloudinaryUpload() {
 
 async function finishSession() {
   const recapUrl = await stopRecapRecording();
+  const isStrip = state.boothMode === 'strip';
+
   state.phase = 'RESULT';
   state.shootingFrameIdx = -1;
-  state.rawCompositeCanvas = renderCompositeRaw(state.backgroundCanvas, state.frames);
-  state.currentResultLayout = config.printLayout;
   state.currentResultCloudUrl = '';
   stickerEditor.resetStickers();
 
+  if (isStrip) {
+    const base = document.createElement('canvas');
+    base.width = 900;
+    base.height = 1800;
+    base._stripData = {
+      isStrip: true,
+      photos: [...state.stripPhotos],
+      filterName: currentFilter().name
+    };
+    state.rawCompositeCanvas = base;
+    if (!state.currentResultLayout || !state.currentResultLayout.startsWith('strip-')) {
+      state.currentResultLayout = 'strip-xp';
+    }
+  } else {
+    state.rawCompositeCanvas = renderCompositeRaw(state.backgroundCanvas, state.frames);
+    if (!state.currentResultLayout || state.currentResultLayout.startsWith('strip-')) {
+      state.currentResultLayout = config.printLayout || 'xp-viewer';
+    }
+  }
+
+  syncResultLayoutDropdown(isStrip);
+
   const ts = new Date().toISOString().replace(/[:.]/g, '-').slice(0, 19);
-  state.currentFilename = `${ldr.isActive ? 'KANDRA_LDR' : 'KANDRA'}_${ts}.png`;
+  const prefix = isStrip ? (ldr.isActive ? 'KANDRA_LDR_STRIP' : 'KANDRA_STRIP') : (ldr.isActive ? 'KANDRA_LDR' : 'KANDRA');
+  state.currentFilename = `${prefix}_${ts}.png`;
 
   updateResultPreview(state.currentResultLayout);
   audio.playComplete();
@@ -665,12 +949,15 @@ async function finishSession() {
   }
 
   if (config.autoPrint) ui.triggerPrint(state.currentResultDataUrl);
+  syncQuickSelectors();
   syncHud();
 }
 
 function updateResultPreview(layout) {
   if (!state.rawCompositeCanvas) return;
-  const tpl = PRINT_TEMPLATES.find((t) => t.id === layout);
+  const isStrip = Boolean(state.rawCompositeCanvas?._stripData?.isStrip);
+  const catalog = isStrip ? STRIP_TEMPLATES : PRINT_TEMPLATES;
+  const tpl = catalog.find((t) => t.id === layout);
   if (tpl?.isPro && !pro.requirePro(`Template bingkai "${tpl.name}" khusus Kandra Pro (24 Jam).`)) {
     if (ui.el.resultLayoutSelect) ui.el.resultLayoutSelect.value = state.currentResultLayout;
     return;
@@ -713,34 +1000,80 @@ const ldr = new LDRManager(remoteVideo, {
   onConnected: (code) => {
     audio.playConnected();
     state.remoteHud = null;
+    state.remoteActiveFrames = {};
     ui.setLdrConnectedUI(true, code);
     ui.setModeButtons(state.inputMode, camera.isDemoMode, true);
     if (ldr.role === 'host') {
       ldr.sendData({ type: 'SET_LAYOUT', layout: ldr.layout });
+      broadcastSlotsFromHost();
+    } else {
+      sendGuestFrameEvent('GUEST_JOIN_HELLO');
+      setTimeout(() => sendGuestFrameEvent('GUEST_JOIN_HELLO'), 1200);
     }
+    syncQuickSelectors();
     syncHud();
   },
   onDisconnected: () => {
     state.remoteHud = null;
+    state.remoteActiveFrames = {};
+    state.guestSlotMap = {};
+    state.activeFrame = null;
     ui.setLdrConnectedUI(false);
     ui.setModeButtons(state.inputMode, camera.isDemoMode, false);
+    syncQuickSelectors();
     syncHud();
   },
   onPeersChange: () => {
-    if (ldr.role === 'host' && ldr.isConnected) {
-      ldr.sendData({ type: 'SET_LAYOUT', layout: ldr.layout });
+    if (ldr.role === 'host') {
+      const maxAllowed = getMaxLdrParticipants();
+      if (ldr.getParticipantCount() > maxAllowed) {
+        ldr.rejectExcessPeers?.(maxAllowed);
+        ui.setLdrStatus(
+          'Mode LDR Gratis maksimal 2 orang. Aktifkan Kandra Pro (24 Jam) untuk foto bareng 3–6 orang!'
+        );
+        pro.openModal(
+          'LDR berdua tetap GRATIS! Untuk mengajak orang ke-3 sampai ke-6 dalam satu room, aktifkan Kandra Pro (24 Jam).'
+        );
+      }
+      if (ldr.isConnected) {
+        ldr.sendData({ type: 'SET_LAYOUT', layout: ldr.layout });
+        broadcastSlotsFromHost();
+      }
     }
     syncHud();
   },
   onMessage: (msg) => {
     if (!msg || !msg.type) return;
+
+    // Pesan dari Host -> Guest
     if (msg.type === 'SET_LAYOUT') {
       ldr.layout = msg.layout;
       if (ui.el.ldrLayoutSelect) ui.el.ldrLayoutSelect.value = msg.layout;
+    } else if (msg.type === 'SYNC_SLOTS' && ldr.role === 'guest') {
+      if (msg.slots && msg.slots[CLIENT_ID]) {
+        state.myGuestSlot = Number(msg.slots[CLIENT_ID]);
+      }
+      state.remoteTotalParticipants = Number(msg.totalParticipants || 2);
+      if (msg.layout) {
+        ldr.layout = msg.layout;
+        if (ui.el.ldrLayoutSelect) ui.el.ldrLayoutSelect.value = msg.layout;
+      }
+      state.remoteHud = {
+        ...(state.remoteHud || {}),
+        boothMode: msg.boothMode || 'freeform',
+        maxFrames: msg.maxFrames || config.maxFrames
+      };
+      syncQuickSelectors();
+      syncHud();
     } else if (msg.type === 'SYNC_HOST_HUD' && ldr.role === 'guest') {
       state.remoteHud = msg;
+      if (msg.totalParticipants) state.remoteTotalParticipants = Number(msg.totalParticipants);
+      if (msg.phase === 'FRAME_COUNTDOWN' || msg.phase === 'STRIP_COUNTDOWN' || msg.phase === 'RESULT') {
+        state.activeFrame = null;
+      }
       if (msg.countdownTick > 0) audio.playCountdown(msg.countdownTick);
       if (msg.shutter) audio.playShutter();
+      syncQuickSelectors();
       syncHud();
     } else if (msg.type === 'SHARE_RESULT' && msg.dataUrl) {
       audio.playComplete();
@@ -748,19 +1081,66 @@ const ldr = new LDRManager(remoteVideo, {
       state.currentFilename = msg.filename || 'KANDRA_LDR.png';
       ui.showResult(state.currentResultDataUrl, config.printLayout, state.currentFilename, false);
     }
+
+    // Pesan dari Guest -> Host (memungkinkan SEMUA device membuat & mengunci bingkai)
+    if (ldr.role === 'host') {
+      if (msg.type === 'GUEST_JOIN_HELLO' && msg.senderId) {
+        ensureGuestSlot(msg.senderId);
+        broadcastSlotsFromHost();
+        syncHud();
+      } else if ((msg.type === 'GUEST_FRAME_SPAWN' || msg.type === 'GUEST_FRAME_UPDATE') && msg.senderId && msg.frame) {
+        if (state.boothMode !== 'freeform' || state.phase === 'FRAME_COUNTDOWN' || state.phase === 'RESULT') return;
+        if (state.frames.length >= config.maxFrames) return;
+        const slot = ensureGuestSlot(msg.senderId);
+        state.remoteActiveFrames[msg.senderId] = {
+          ...msg.frame,
+          ownerLabel: `TEMAN #${slot}`,
+          updatedAt: performance.now()
+        };
+        if (msg.type === 'GUEST_FRAME_SPAWN') audio.playSpawn();
+      } else if (msg.type === 'GUEST_FRAME_CANCEL' && msg.senderId) {
+        delete state.remoteActiveFrames[msg.senderId];
+      } else if (msg.type === 'GUEST_FRAME_LOCK' && msg.senderId && msg.frame) {
+        delete state.remoteActiveFrames[msg.senderId];
+        if (state.boothMode !== 'freeform' || state.phase === 'FRAME_COUNTDOWN' || state.phase === 'RESULT') return;
+        if (state.frames.length >= config.maxFrames) return;
+        state.frames.push({
+          id: crypto.randomUUID(),
+          corners: msg.frame.corners.map((p) => ({ x: p.x, y: p.y })),
+          x: msg.frame.x,
+          y: msg.frame.y,
+          width: msg.frame.width,
+          height: msg.frame.height,
+          angle: msg.frame.angle || 0,
+          filterId: msg.frame.filterId || currentFilter().id,
+          snapshotCanvas: null
+        });
+        audio.playLockComplete();
+        state.phase = 'BG_COUNTDOWN';
+        state.countdownTimerMs = config.countdownSec * 1000;
+        state.lastCountdownTick = config.countdownSec + 1;
+        startRecapRecording();
+        syncHud();
+      } else if (msg.type === 'GUEST_FRAME_UNDO') {
+        undoLastFrame();
+      } else if (msg.type === 'GUEST_STRIP_FILTER' && msg.filterId && state.boothMode === 'strip') {
+        const idx = FILTERS.findIndex((f) => f.id === msg.filterId);
+        if (idx >= 0) {
+          state.currentFilterIdx = idx;
+          audio.playPinch();
+          syncHud();
+        }
+      } else if (msg.type === 'GUEST_SHOOT_NOW') {
+        triggerShootNow();
+      }
+    }
   }
 });
 
 const gesture = new GestureController({
   onSpawnFrame: (rect) => spawnFrame(rect),
   onUpdateActiveFrame: (rect) => {
-    if (
-      isLdrGuest() ||
-      !state.activeFrame ||
-      state.isMouseDragging ||
-      state.dragCornerIdx >= 0 ||
-      state.isMovingFrame
-    ) {
+    if (!state.activeFrame || state.isMouseDragging || state.dragCornerIdx >= 0 || state.isMovingFrame) {
       return;
     }
     if (Array.isArray(rect.corners) && rect.corners.length === 4) {
@@ -769,9 +1149,23 @@ const gesture = new GestureController({
     } else {
       Object.assign(state.activeFrame, rect);
     }
+
+    if (isLdrGuest()) {
+      const now = performance.now();
+      if (now - state.lastGuestSyncAt >= 38) {
+        state.lastGuestSyncAt = now;
+        const hp = Math.min(1, gesture.holdMs / Math.max(500, config.lockHoldMs));
+        sendGuestFrameEvent('GUEST_FRAME_UPDATE', { frame: serializeFrame(state.activeFrame, hp) });
+      }
+    }
   },
   onPinchFilter: () => cycleFilter(),
-  onLockFrame: () => lockActiveFrame()
+  onLockFrame: () => lockActiveFrame(),
+  onDiamondTrigger: () => {
+    if (getEffectiveBoothMode() === 'strip') {
+      triggerShootNow();
+    }
+  }
 });
 
 const ui = new UIManager({
@@ -863,15 +1257,20 @@ const ui = new UIManager({
   onPrintResult: () => ui.triggerPrint(state.currentResultDataUrl),
 
   onLdrCreateRoom: async () => {
-    if (
-      !pro.requirePro(
-        'Buat Room LDR hingga 6 orang membutuhkan Kandra Pro (24 Jam). Teman yang diundang tetap gratis!'
-      )
-    ) {
-      return;
-    }
     await ensureCameraStarted();
-    const selectedLayout = ui.el.ldrLayoutSelect ? ui.el.ldrLayoutSelect.value : ldr.layout;
+    let selectedLayout = ui.el.ldrLayoutSelect ? ui.el.ldrLayoutSelect.value : ldr.layout;
+    if (isProLdrLayout(selectedLayout) && !pro.isProActive()) {
+      if (
+        !pro.requirePro(
+          'Layout Grid 2×2 & 3×2 (3–6 orang) khusus Kandra Pro (24 Jam). Untuk LDR berdua (Gratis), pilih Split atau PiP.'
+        )
+      ) {
+        selectedLayout = 'split-h';
+        if (ui.el.ldrLayoutSelect) ui.el.ldrLayoutSelect.value = 'split-h';
+        return;
+      }
+    }
+    ldr.setMaxParticipants?.(getMaxLdrParticipants());
     ldr.setLayout(selectedLayout);
     ldr.createRoom(camera.getActiveStream(), () => {
       return stageCanvas && stageCanvas.captureStream
@@ -894,12 +1293,33 @@ const ui = new UIManager({
     }
   },
   onLdrChangeLayout: (layout) => {
+    if (isProLdrLayout(layout)) {
+      if (
+        !pro.requirePro(
+          'Layout Grid 2×2 & 3×2 untuk LDR 3–6 orang membutuhkan Kandra Pro (24 Jam). LDR berdua (Split & PiP) tetap GRATIS!'
+        )
+      ) {
+        if (ui.el.ldrLayoutSelect) ui.el.ldrLayoutSelect.value = ldr.layout;
+        return;
+      }
+    }
     ldr.setLayout(layout);
+    broadcastSlotsFromHost();
     syncHud();
   },
   onLdrSoloTest: async () => {
     await ensureCameraStarted();
     const layout = ui.el.ldrLayoutSelect ? ui.el.ldrLayoutSelect.value : ldr.layout;
+    if (isProLdrLayout(layout)) {
+      if (
+        !pro.requirePro(
+          'Simulasi Grid 2×2 & 3×2 (4–6 orang) khusus Kandra Pro (24 Jam). Simulasi berdua (Split & PiP) tetap GRATIS!'
+        )
+      ) {
+        if (ui.el.ldrLayoutSelect) ui.el.ldrLayoutSelect.value = 'split-h';
+        return;
+      }
+    }
     ldr.setLayout(layout);
     const demoCount = layout === 'grid-3x2' ? 6 : layout === 'grid-2x2' ? 4 : 2;
     ldr.startSoloTest(demoCount);
@@ -923,7 +1343,7 @@ const ui = new UIManager({
 
     config = saveConfig({ ...config, ...nextCfg });
     ui.syncConfig(config);
-    syncQuickFrameSelector();
+    syncQuickSelectors();
     gesture.setCalibration({
       gestureConfidence: config.gestureConfidence,
       pinchSensitivity: config.pinchSensitivity
@@ -935,6 +1355,7 @@ const ui = new UIManager({
         resolution: config.cameraResolution
       });
     }
+    broadcastSlotsFromHost();
     syncHud();
   },
   onResetConfig: () => {
@@ -944,7 +1365,7 @@ const ui = new UIManager({
     musicPlayer.setVolume(config.masterVolume);
     musicPlayer.setMuted(config.isMuted);
     ui.syncConfig(config);
-    syncQuickFrameSelector();
+    syncQuickSelectors();
     gesture.setCalibration({
       gestureConfidence: config.gestureConfidence,
       pinchSensitivity: config.pinchSensitivity
@@ -955,32 +1376,54 @@ const ui = new UIManager({
 });
 
 function syncHud(syncOpts = {}) {
+  const mode = getEffectiveBoothMode();
+  const btnShoot = document.getElementById('btnShootNow');
+  const btnLock = document.getElementById('btnLockFrame');
+  const btnUndo = document.getElementById('btnUndoFrame');
+
   if (isLdrGuest()) {
     const rh = state.remoteHud;
+    const isStrip = mode === 'strip';
+    const isBusy = rh?.phase === 'FRAME_COUNTDOWN' || rh?.phase === 'STRIP_COUNTDOWN';
+    const guestPrompt = state.activeFrame
+      ? 'Bingkaimu aktif! Gerakkan 4 jari buat trapesium / PINCH [F] ganti filter / Tahan 2d [L] kunci.'
+      : isStrip
+        ? rh?.prompt || 'Mode Foto Strip LDR! Bentuk DIAMOND (◇) atau klik Mulai Foto [Space] untuk mulai.'
+        : rh?.prompt || 'Terhubung ke Room! Bentuk DIAMOND (◇) atau seret mouse untuk ikut bikin bingkai.';
+
     ui.updateHud({
       statusBadge: rh?.badge || 'LDR GUEST • LIVE',
-      prompt:
-        rh?.prompt ||
-        'Terhubung ke Room Host! Lihat bingkai & timer di layar — siapkan pose terbaikmu.',
-      filterName: rh?.filterName || currentFilter().name,
+      prompt: guestPrompt,
+      filterName: state.activeFrame ? getFilterById(state.activeFrame.filterId).name : (rh?.filterName || currentFilter().name),
       frameCount: rh?.frameCount ?? 0,
       maxFrames: rh?.maxFrames ?? config.maxFrames,
-      hasActiveFrame: false,
-      isShooting: true
+      hasActiveFrame: Boolean(state.activeFrame),
+      isShooting: isBusy
     });
+
+    if (btnLock) btnLock.disabled = isStrip || isBusy || !state.activeFrame;
+    if (btnUndo) btnUndo.disabled = isStrip || isBusy || (!state.activeFrame && !(rh?.frameCount > 0));
+    if (btnShoot) btnShoot.disabled = isBusy || (!isStrip && !(rh?.frameCount > 0));
     return;
   }
 
   const proTag = pro.isProActive() ? ' • PRO' : '';
+  const targetStrip = [2, 3, 4, 6].includes(config.maxFrames) ? config.maxFrames : 4;
   let badge = `${camera.isDemoMode ? 'DEMO CAM' : 'WEBCAM LIVE'}${proTag}`;
-  let prompt = `Bentuk DIAMOND (◇) untuk buat bingkai bebas (target ${config.maxFrames} bingkai) — atau tarik dengan mouse.`;
+  let prompt =
+    state.boothMode === 'strip'
+      ? `Mode FOTO STRIP (${targetStrip} Pose)! Klik Mulai Foto [Space] atau bentuk DIAMOND (◇) untuk mulai • PINCH [F] ganti filter.`
+      : `Bentuk DIAMOND (◇) untuk buat bingkai bebas (target ${config.maxFrames} bingkai) — atau tarik dengan mouse.`;
 
-  if (state.activeFrame) {
+  if (state.phase === 'STRIP_COUNTDOWN') {
+    badge = `STRIP ${state.stripPhotos.length + 1}/${targetStrip}`;
+    prompt = `Pose untuk FOTO STRIP #${state.stripPhotos.length + 1} (${Math.ceil(state.countdownTimerMs / 1000)}d) — Filter: ${currentFilter().name}!`;
+  } else if (state.activeFrame) {
     prompt = 'Gerakkan 4 ujung jari buat bentuk trapesium / PINCH [F] ganti filter / Tahan 2d [L] kunci / [Z] batal.';
   } else if (state.phase === 'BG_COUNTDOWN') {
     badge = 'BG COUNTDOWN';
     if (state.frames.length >= config.maxFrames) {
-      prompt = `Target ${config.maxFrames} bingkai tercapai! Siap pose LATAR BELAKANG (${Math.ceil(state.countdownTimerMs / 1000)}d) — gestur dikunci agar bebas bergaya!`;
+      prompt = `Target ${config.maxFrames} bingkai tercapai! Siap pose LATAR BELAKANG (${Math.ceil(state.countdownTimerMs / 1000)}d)!`;
     } else {
       prompt = `Pose LATAR BELAKANG (${Math.ceil(state.countdownTimerMs / 1000)}d) — atau bentuk DIAMOND (◇) untuk tambah bingkai (${state.frames.length}/${config.maxFrames}).`;
     }
@@ -991,29 +1434,45 @@ function syncHud(syncOpts = {}) {
     badge = 'SESSION DONE';
     prompt = 'Foto selesai! Hias dengan 126 stiker unik, ganti bingkai, atau unduh PNG & MP4.';
   } else if (ldr.isActive) {
-    const total = ldr.getParticipantCount();
-    badge = `LDR ${total}/6${proTag}`;
-    prompt = `Mode LDR (${total}/6 orang) Aktif! Bingkai & timer yang kamu buat langsung tampil di semua device temanmu.`;
+    const maxP = getMaxLdrParticipants();
+    const total = Math.min(ldr.getParticipantCount(), maxP);
+    badge = `LDR ${total}/${maxP}${proTag}`;
+    prompt =
+      state.boothMode === 'strip'
+        ? `Mode LDR Foto Strip (${total}/${maxP})! Semua device bisa klik Mulai Foto atau bentuk DIAMOND (◇).`
+        : `Mode LDR (${total}/${maxP}) Aktif! Semua device bisa ikut bentuk DIAMOND (◇) untuk bikin bingkai bareng.`;
   }
 
+  const isShootingNow = state.phase === 'FRAME_COUNTDOWN' || state.phase === 'STRIP_COUNTDOWN';
   ui.updateHud({
     statusBadge: badge,
     prompt,
     filterName: currentFilter().name,
-    frameCount: state.frames.length,
-    maxFrames: config.maxFrames,
+    frameCount: state.boothMode === 'strip' ? state.stripPhotos.length : state.frames.length,
+    maxFrames: state.boothMode === 'strip' ? targetStrip : config.maxFrames,
     hasActiveFrame: Boolean(state.activeFrame),
-    isShooting: state.phase === 'FRAME_COUNTDOWN'
+    isShooting: isShootingNow
   });
 
+  if (btnShoot && state.boothMode === 'strip') {
+    btnShoot.disabled = state.phase === 'STRIP_COUNTDOWN';
+  }
+  if (btnLock && state.boothMode === 'strip') {
+    btnLock.disabled = true;
+  }
+
   if (ldr.isConnected && ldr.role === 'host') {
+    const maxP = getMaxLdrParticipants();
+    const total = Math.min(ldr.getParticipantCount(), maxP);
     ldr.sendData({
       type: 'SYNC_HOST_HUD',
       badge,
       prompt,
       filterName: currentFilter().name,
-      frameCount: state.frames.length,
-      maxFrames: config.maxFrames,
+      frameCount: state.boothMode === 'strip' ? state.stripPhotos.length : state.frames.length,
+      maxFrames: state.boothMode === 'strip' ? targetStrip : config.maxFrames,
+      boothMode: state.boothMode,
+      totalParticipants: total,
       phase: state.phase,
       countdownTick: syncOpts.countdownTick || 0,
       shutter: Boolean(syncOpts.shutter)
@@ -1049,9 +1508,13 @@ function getCanvasCoords(ev) {
 }
 
 stageCanvas.addEventListener('pointerdown', (ev) => {
-  if (isLdrGuest()) return;
-  if (state.phase === 'FRAME_COUNTDOWN' || state.phase === 'RESULT') return;
-  if (state.frames.length >= config.maxFrames && !state.activeFrame) return;
+  if (getEffectiveBoothMode() === 'strip') return;
+  const activePhase = isLdrGuest() ? state.remoteHud?.phase || 'IDLE' : state.phase;
+  if (activePhase === 'FRAME_COUNTDOWN' || activePhase === 'STRIP_COUNTDOWN' || activePhase === 'RESULT') return;
+
+  const currentCount = isLdrGuest() ? Number(state.remoteHud?.frameCount || 0) : state.frames.length;
+  const maxF = getEffectiveMaxFrames();
+  if (currentCount >= maxF && !state.activeFrame) return;
 
   const pt = getCanvasCoords(ev);
 
@@ -1071,23 +1534,22 @@ stageCanvas.addEventListener('pointerdown', (ev) => {
     }
   }
 
-  if (state.frames.length >= config.maxFrames) return;
+  if (currentCount >= maxF) return;
   state.isMouseDragging = true;
   state.dragStart = pt;
   spawnFrame({ x: pt.x, y: pt.y, width: 180, height: 130, angle: 0 });
 });
 
 stageCanvas.addEventListener('pointermove', (ev) => {
-  if (isLdrGuest() || !state.activeFrame) return;
+  if (!state.activeFrame) return;
   const pt = getCanvasCoords(ev);
 
+  let changed = false;
   if (state.dragCornerIdx >= 0) {
     state.activeFrame.corners[state.dragCornerIdx] = { x: pt.x, y: pt.y };
     syncFrameMetaFromCorners(state.activeFrame);
-    return;
-  }
-
-  if (state.isMovingFrame && state.dragOriginCorners) {
+    changed = true;
+  } else if (state.isMovingFrame && state.dragOriginCorners) {
     const dx = pt.x - state.dragStart.x;
     const dy = pt.y - state.dragStart.y;
     state.activeFrame.corners = state.dragOriginCorners.map((c) => ({
@@ -1095,41 +1557,55 @@ stageCanvas.addEventListener('pointermove', (ev) => {
       y: Math.max(14, Math.min(STAGE_H - 14, c.y + dy))
     }));
     syncFrameMetaFromCorners(state.activeFrame);
-    return;
+    changed = true;
+  } else if (state.isMouseDragging) {
+    const x0 = Math.min(state.dragStart.x, pt.x);
+    const x1 = Math.max(state.dragStart.x, pt.x);
+    const y0 = Math.min(state.dragStart.y, pt.y);
+    const y1 = Math.max(state.dragStart.y, pt.y);
+
+    const w = Math.max(170, Math.min(STAGE_W - 28, x1 - x0));
+    const h = Math.max(145, Math.min(STAGE_H - 28, y1 - y0));
+    const cx = (state.dragStart.x + pt.x) * 0.5;
+    const cy = (state.dragStart.y + pt.y) * 0.5;
+
+    state.activeFrame.corners = makeRectCorners(cx, cy, w, h);
+    syncFrameMetaFromCorners(state.activeFrame);
+    changed = true;
   }
 
-  if (!state.isMouseDragging) return;
-  const x0 = Math.min(state.dragStart.x, pt.x);
-  const x1 = Math.max(state.dragStart.x, pt.x);
-  const y0 = Math.min(state.dragStart.y, pt.y);
-  const y1 = Math.max(state.dragStart.y, pt.y);
-
-  const w = Math.max(170, Math.min(STAGE_W - 28, x1 - x0));
-  const h = Math.max(145, Math.min(STAGE_H - 28, y1 - y0));
-  const cx = (state.dragStart.x + pt.x) * 0.5;
-  const cy = (state.dragStart.y + pt.y) * 0.5;
-
-  state.activeFrame.corners = makeRectCorners(cx, cy, w, h);
-  syncFrameMetaFromCorners(state.activeFrame);
+  if (changed && isLdrGuest()) {
+    const now = performance.now();
+    if (now - state.lastGuestSyncAt >= 35) {
+      state.lastGuestSyncAt = now;
+      sendGuestFrameEvent('GUEST_FRAME_UPDATE', { frame: serializeFrame(state.activeFrame, 0) });
+    }
+  }
 });
 
 window.addEventListener('pointerup', () => {
+  const wasEditing = state.dragCornerIdx >= 0 || state.isMovingFrame || state.isMouseDragging;
   state.dragCornerIdx = -1;
   state.isMovingFrame = false;
   state.dragOriginCorners = null;
 
-  if (!state.isMouseDragging) return;
-  state.isMouseDragging = false;
-  if (state.activeFrame && state.activeFrame.width < 175 && state.activeFrame.height < 150) {
-    state.activeFrame.corners = makeRectCorners(state.activeFrame.x, state.activeFrame.y, 320, 220);
-    syncFrameMetaFromCorners(state.activeFrame);
+  if (state.isMouseDragging) {
+    state.isMouseDragging = false;
+    if (state.activeFrame && state.activeFrame.width < 175 && state.activeFrame.height < 150) {
+      state.activeFrame.corners = makeRectCorners(state.activeFrame.x, state.activeFrame.y, 320, 220);
+      syncFrameMetaFromCorners(state.activeFrame);
+    }
+  }
+
+  if (wasEditing && isLdrGuest() && state.activeFrame) {
+    sendGuestFrameEvent('GUEST_FRAME_UPDATE', { frame: serializeFrame(state.activeFrame, 0) });
   }
 });
 
 stageCanvas.addEventListener(
   'wheel',
   (ev) => {
-    if (isLdrGuest() || !state.activeFrame) return;
+    if (!state.activeFrame) return;
     ev.preventDefault();
     const delta = ev.deltaY > 0 ? 0.06 : -0.06;
     const cos = Math.cos(delta);
@@ -1146,12 +1622,15 @@ stageCanvas.addEventListener(
       };
     });
     syncFrameMetaFromCorners(state.activeFrame);
+    if (isLdrGuest()) {
+      sendGuestFrameEvent('GUEST_FRAME_UPDATE', { frame: serializeFrame(state.activeFrame, 0) });
+    }
   },
   { passive: false }
 );
 
 window.addEventListener('keydown', (ev) => {
-  if (!ui.isBoothVisible() || isLdrGuest()) return;
+  if (!ui.isBoothVisible()) return;
   if (ev.target.tagName === 'INPUT' || ev.target.tagName === 'SELECT' || ev.target.tagName === 'TEXTAREA') return;
   const key = ev.key.toLowerCase();
   if (key === 'f') cycleFilter();
@@ -1185,7 +1664,15 @@ function loop(now) {
     }
 
     const localSource = camera.getSource(timeSec);
-    const remoteSources = ldr.getRemoteSources(timeSec);
+    const rawRemoteSources = ldr.getRemoteSources(timeSec);
+    const remoteSources =
+      ldr.role === 'host' && !pro.isProActive()
+        ? rawRemoteSources.slice(0, MAX_LDR_FREE - 1)
+        : rawRemoteSources;
+    const effectiveLdrLayout =
+      ldr.role === 'host' && !pro.isProActive() && isProLdrLayout(ldr.layout)
+        ? 'split-h'
+        : ldr.layout;
 
     const liveSourceCanvas = createComposedSourceCanvas({
       localSource,
@@ -1196,38 +1683,66 @@ function loop(now) {
       brightnessBoost: config.brightnessBoost,
       ldrActive: ldr.isActive,
       ldrRole: ldr.role,
-      ldrLayout: ldr.layout
+      ldrLayout: effectiveLdrLayout
     });
 
     const guestMode = isLdrGuest();
-    const canAddMoreFrames = state.frames.length < config.maxFrames || Boolean(state.activeFrame);
+    const effectiveMode = getEffectiveBoothMode();
+    const activePhase = guestMode ? state.remoteHud?.phase || 'IDLE' : state.phase;
+    const currentCount = guestMode ? Number(state.remoteHud?.frameCount || 0) : state.frames.length;
+    const maxF = getEffectiveMaxFrames();
 
-    if (!guestMode && canAddMoreFrames && state.inputMode === 'gesture' && !camera.isDemoMode) {
+    const canAddMoreFrames =
+      effectiveMode === 'strip'
+        ? activePhase === 'IDLE'
+        : currentCount < maxF || Boolean(state.activeFrame);
+
+    if (canAddMoreFrames && state.inputMode === 'gesture' && !camera.isDemoMode) {
       gesture.processVideoFrame(webcamVideo);
     }
 
     const allowGestures =
-      !guestMode &&
       canAddMoreFrames &&
       state.inputMode === 'gesture' &&
       !camera.isDemoMode &&
       !state.isMouseDragging &&
       state.dragCornerIdx < 0 &&
       !state.isMovingFrame &&
-      (state.phase === 'IDLE' || state.phase === 'BG_COUNTDOWN');
+      (activePhase === 'IDLE' || activePhase === 'BG_COUNTDOWN');
+
+    const myTile = getMyLdrTileRect();
 
     const { mappedHands, holdProgress } = gesture.update({
       dtMs,
       stageW: STAGE_W,
       stageH: STAGE_H,
       mirrorCamera: config.mirrorCamera,
-      activeFrame: guestMode ? null : state.activeFrame,
+      activeFrame: effectiveMode === 'strip' ? null : state.activeFrame,
       lockHoldMs: config.lockHoldMs,
-      allowGestures
+      allowGestures,
+      tileRect: effectiveMode === 'strip' ? null : myTile,
+      sourceAspect: getLocalSourceAspect(),
+      stripTriggerOnly: effectiveMode === 'strip'
     });
 
+    // Bersihkan bingkai remote yang sudah idle terlalu lama (>12 detik tanpa update)
+    if (!guestMode) {
+      for (const sid of Object.keys(state.remoteActiveFrames)) {
+        if (now - (state.remoteActiveFrames[sid]?.updatedAt || 0) > 12000) {
+          delete state.remoteActiveFrames[sid];
+        }
+      }
+    }
+
     let countdownValue = 0;
-    if (!guestMode && (state.phase === 'BG_COUNTDOWN' || state.phase === 'FRAME_COUNTDOWN') && !state.activeFrame) {
+    const isCountdownPhase =
+      state.phase === 'BG_COUNTDOWN' ||
+      state.phase === 'FRAME_COUNTDOWN' ||
+      state.phase === 'STRIP_COUNTDOWN';
+    const anyActiveFrame =
+      Boolean(state.activeFrame) || Object.keys(state.remoteActiveFrames).length > 0;
+
+    if (!guestMode && isCountdownPhase && (!anyActiveFrame || state.phase === 'STRIP_COUNTDOWN')) {
       state.countdownTimerMs -= dtMs;
       countdownValue = Math.max(0, Math.ceil(state.countdownTimerMs / 1000));
 
@@ -1246,13 +1761,21 @@ function loop(now) {
       state.flashAlpha = Math.max(0, state.flashAlpha - dtMs * 0.0038);
     }
 
+    const targetStrip = [2, 3, 4, 6].includes(config.maxFrames) ? config.maxFrames : 4;
+
     renderStage(stageCtx, {
       width: STAGE_W,
       height: STAGE_H,
+      boothMode: guestMode ? 'freeform' : state.boothMode,
+      isGuestMirrorOnly: guestMode,
       liveSourceCanvas,
       backgroundCanvas: guestMode ? null : state.backgroundCanvas,
       frames: guestMode ? [] : state.frames,
       activeFrame: guestMode ? null : state.activeFrame,
+      remoteActiveFrames: guestMode ? [] : Object.values(state.remoteActiveFrames),
+      stripPhotos: guestMode ? [] : state.stripPhotos,
+      stripTargetCount: targetStrip,
+      activeFilterId: currentFilter().id,
       phase: guestMode ? 'IDLE' : state.phase,
       shootingFrameIdx: guestMode ? -1 : state.shootingFrameIdx,
       countdownValue: guestMode ? 0 : countdownValue,
@@ -1291,7 +1814,7 @@ async function runXpBootAnimation() {
   setBootStatus('Memuat Desktop Kandra Studio XP & 18 filter retro...');
   await sleep(500);
 
-  setBootStatus('Menyiapkan MediaPipe Hands, 126 Stiker & Mode LDR...');
+  setBootStatus('Menyiapkan MediaPipe Hands, 126 Stiker & Mode Foto Strip...');
   await sleep(550);
 
   setBootStatus('Menghubungkan folder Komentar Pengunjung...');
@@ -1318,8 +1841,9 @@ async function boot() {
   musicPlayer.setVolume(config.masterVolume);
   musicPlayer.setMuted(config.isMuted);
   ui.syncConfig(config);
-  syncQuickFrameSelector();
+  syncQuickSelectors();
   ui.syncPlayerUI(musicPlayer.getState());
+  ldr.setMaxParticipants?.(getMaxLdrParticipants());
 
   if (window.innerWidth <= 960) {
     ui.closeWindow('player');
