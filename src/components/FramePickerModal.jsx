@@ -108,7 +108,7 @@ export function FramePickerModal({
                     : 'border-[#aca899] bg-white hover:border-[#2563eb] hover:bg-[#f8fafc]'
                 }`}
               >
-                <div className="relative flex h-32 w-full items-center justify-center overflow-hidden rounded-[3px] border border-slate-300 bg-[#0f172a] p-1">
+                <div className="relative flex h-36 w-full items-center justify-center overflow-hidden rounded-[3px] border border-slate-300 bg-[#0f172a] p-1.5">
                   <img
                     src={thumbUrl}
                     alt={`Pratinjau desain ${tpl.name}`}

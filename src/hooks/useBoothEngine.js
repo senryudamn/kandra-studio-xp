@@ -144,6 +144,7 @@ export function useBoothEngine() {
     stripCols: 1,
     stripRows: 3,
     stripThemeId: 'strip-xp',
+    showStripGuide: true,
     inputMode: 'gesture',
     isDemoMode: false,
     isLdrActive: false,
@@ -230,6 +231,7 @@ export function useBoothEngine() {
     recapChunks: [],
     rawCompositeCanvas: null,
     resultBlobUrl: '',
+    showStripGuide: true,
     lastHudKey: '',
     lastToastTimer: 0
   });
@@ -342,7 +344,9 @@ export function useBoothEngine() {
       let badge = `${camera?.isDemoMode ? 'DEMO CAM' : 'WEBCAM LIVE'}${proTag}`;
       let prompt =
         s.boothMode === 'strip'
-          ? `Mode Foto Strip ${s.stripCols}×${s.stripRows} (${totalStrip} Pose) • Tambah bingkai (wajik ◇ / seret mouse) atau klik Mulai Foto.`
+          ? s.inputMode === 'gesture' && !camera?.isDemoMode
+            ? `Mode Strip ${s.stripCols}×${s.stripRows} (${totalStrip} Pose) • Tahan 🖐️ telapak tangan untuk mulai • Jepit 🤏 ganti filter.`
+            : `Mode Strip ${s.stripCols}×${s.stripRows} (${totalStrip} Pose) • Pilih tema & filter, lalu klik Mulai Foto [Space].`
           : `Buat bingkai (wajik ◇ dengan 2 tangan / seret mouse, target ${configRef.current.maxFrames} bingkai).`;
 
       let frameCount = s.boothMode === 'strip' ? s.stripPhotos.length : s.frames.length;
@@ -361,7 +365,7 @@ export function useBoothEngine() {
         prompt = s.activeFrame
           ? 'Bingkai aktif! Geser 4 sudut jari • Jepit [F] ganti filter • Tahan [L] untuk kunci.'
           : isStrip
-            ? rh?.prompt || 'Foto Strip LDR aktif! Buat bingkai wajik ◇ atau tunggu host mulai foto.'
+            ? rh?.prompt || 'Foto Strip LDR aktif! Tahan 🖐️ / tunggu host mulai foto • Jepit 🤏 [F] ganti filter.'
             : rh?.prompt || 'Terhubung ke Room! Bentuk wajik (◇) atau seret mouse untuk bikin bingkai.';
       } else if (s.phase === 'STRIP_COUNTDOWN') {
         badge = `STRIP ${s.stripPhotos.length + 1}/${totalStrip}`;
@@ -388,11 +392,11 @@ export function useBoothEngine() {
         badge = `LDR ${total}/${maxP}${proTag}`;
         prompt =
           s.boothMode === 'strip'
-            ? `LDR Strip ${s.stripCols}×${s.stripRows} (${total}/${maxP}) • Semua device bisa tambah bingkai ◇ lalu klik Mulai Foto.`
+            ? `LDR Strip ${s.stripCols}×${s.stripRows} (${total}/${maxP}) • Atur filter & tema, lalu tahan 🖐️ atau klik Mulai Foto.`
             : `Mode LDR (${total}/${maxP}) aktif! Semua device bisa ikut bikin bingkai bareng.`;
       }
 
-      const key = `${badge}|${prompt}|${filterName}|${frameCount}|${maxFrames}|${Boolean(s.activeFrame)}|${isShooting}|${mode}|${s.stripCols}|${s.stripRows}|${s.stripThemeId}|${s.inputMode}|${Boolean(camera?.isDemoMode)}|${Boolean(ldr?.isActive)}|${guest}`;
+      const key = `${badge}|${prompt}|${filterName}|${frameCount}|${maxFrames}|${Boolean(s.activeFrame)}|${isShooting}|${mode}|${s.stripCols}|${s.stripRows}|${s.stripThemeId}|${s.showStripGuide}|${s.inputMode}|${Boolean(camera?.isDemoMode)}|${Boolean(ldr?.isActive)}|${guest}`;
       if (key !== s.lastHudKey) {
         s.lastHudKey = key;
         setHud((prev) => ({
@@ -409,6 +413,7 @@ export function useBoothEngine() {
           stripCols: s.stripCols,
           stripRows: s.stripRows,
           stripThemeId: s.stripThemeId,
+          showStripGuide: s.showStripGuide,
           inputMode: s.inputMode,
           isDemoMode: Boolean(camera?.isDemoMode),
           isLdrActive: Boolean(ldr?.isActive),
@@ -778,6 +783,7 @@ export function useBoothEngine() {
 
     const gesture = new GestureController({
       onSpawnFrame: (meta) => {
+        if (getEffectiveBoothMode() === 'strip') return;
         const s = rt.current;
         if (s.activeFrame) return;
         const maxF = getEffectiveMaxFrames();
@@ -800,6 +806,7 @@ export function useBoothEngine() {
         syncHud();
       },
       onUpdateActiveFrame: (meta) => {
+        if (getEffectiveBoothMode() === 'strip') return;
         const s = rt.current;
         if (!s.activeFrame) return;
         const corners = Array.isArray(meta.corners)
@@ -832,7 +839,31 @@ export function useBoothEngine() {
         audio.playPinch();
         syncHud();
       },
+      onStripPalmShutter: () => {
+        if (getEffectiveBoothMode() !== 'strip') return;
+        const s = rt.current;
+        if (isLdrGuest()) {
+          if ((s.remoteHud?.phase || 'IDLE') !== 'IDLE') return;
+          sendGuestFrameEvent('GUEST_SHOOT_NOW');
+          audio.playLockComplete();
+          showToast('🖐️ Gestur diterima! Memulai Foto Strip...');
+          return;
+        }
+        if (s.phase !== 'IDLE') return;
+        s.frames = [];
+        s.activeFrame = null;
+        s.phase = 'STRIP_COUNTDOWN';
+        s.stripPhotos = [];
+        // Jeda ~3 detik agar pengguna sempat menurunkan tangan setelah menahan telapak terbuka
+        s.countdownTimerMs = Math.min(Math.max(configRef.current.countdownSec * 1000, 2600), 3200);
+        s.lastCountdownTick = Math.ceil(s.countdownTimerMs / 1000) + 1;
+        audio.playLockComplete();
+        startRecapRecording();
+        showToast('🖐️ Foto Strip dimulai! Turunkan tangan & bersiap pose #1.');
+        syncHud();
+      },
       onLockFrame: () => {
+        if (getEffectiveBoothMode() === 'strip') return;
         const s = rt.current;
         if (!s.activeFrame) return;
         const maxF = getEffectiveMaxFrames();
@@ -957,6 +988,7 @@ export function useBoothEngine() {
             broadcastSlotsFromHost();
             syncHud();
           } else if (
+            s.boothMode !== 'strip' &&
             (msg.type === 'GUEST_FRAME_SPAWN' || msg.type === 'GUEST_FRAME_UPDATE') &&
             msg.senderId &&
             msg.frame
@@ -971,7 +1003,7 @@ export function useBoothEngine() {
               updatedAt: performance.now()
             };
             if (msg.type === 'GUEST_FRAME_SPAWN') audio.playClick();
-          } else if (msg.type === 'GUEST_FRAME_LOCK' && msg.senderId && msg.frame) {
+          } else if (s.boothMode !== 'strip' && msg.type === 'GUEST_FRAME_LOCK' && msg.senderId && msg.frame) {
             delete s.remoteActiveFrames[msg.senderId];
             if (s.frames.length < getEffectiveMaxFrames()) {
               s.frames.push({
@@ -1105,23 +1137,25 @@ export function useBoothEngine() {
 
         const s = rt.current;
         const guestMode = isLdrGuest();
+        const effectiveMode = getEffectiveBoothMode();
         const activePhase = guestMode ? s.remoteHud?.phase || 'IDLE' : s.phase;
         const curCount = guestMode ? Number(s.remoteHud?.customFrameCount || 0) : s.frames.length;
         const maxF = getEffectiveMaxFrames();
-        const canAddMore = curCount < maxF || Boolean(s.activeFrame);
+        const canUseGestures =
+          effectiveMode === 'strip' ? activePhase === 'IDLE' : curCount < maxF || Boolean(s.activeFrame);
 
-        if (canAddMore && s.inputMode === 'gesture' && !camera.isDemoMode) {
+        if (canUseGestures && s.inputMode === 'gesture' && !camera.isDemoMode) {
           gesture.processVideoFrame(webcamVideoRef.current);
         }
 
         const allowGestures =
-          canAddMore &&
+          canUseGestures &&
           s.inputMode === 'gesture' &&
           !camera.isDemoMode &&
           !s.isMouseDragging &&
           s.dragCornerIdx < 0 &&
           !s.isMovingFrame &&
-          (activePhase === 'IDLE' || activePhase === 'BG_COUNTDOWN');
+          (activePhase === 'IDLE' || (effectiveMode === 'freeform' && activePhase === 'BG_COUNTDOWN'));
 
         const localTotal = ldr.role === 'guest' ? Math.max(2, s.remoteTotalParticipants) : ldr.getParticipantCount();
         const slotIdx = ldr.role === 'guest' ? s.myGuestSlot : 0;
@@ -1135,13 +1169,15 @@ export function useBoothEngine() {
           sourceAspect = webcamVideoRef.current.videoWidth / webcamVideoRef.current.videoHeight;
         }
 
-        const { mappedHands, holdProgress, spawnProgress, diamondCenter } = gesture.update({
+        const { mappedHands, holdProgress, spawnProgress, diamondCenter, palmProgress, palmCenter } = gesture.update({
           dtMs,
           stageW: STAGE_W,
           stageH: STAGE_H,
           mirrorCamera: configRef.current.mirrorCamera,
-          activeFrame: s.activeFrame,
+          activeFrame: effectiveMode === 'strip' ? null : s.activeFrame,
           lockHoldMs: configRef.current.lockHoldMs,
+          palmHoldMs: 1350,
+          boothMode: effectiveMode,
           allowGestures,
           tileRect,
           clampRect,
@@ -1199,8 +1235,11 @@ export function useBoothEngine() {
           countdownValue: guestMode ? 0 : countdownValue,
           flashAlpha: guestMode ? 0 : s.flashAlpha,
           holdProgress: guestMode ? 0 : holdProgress,
-          spawnProgress: allowGestures ? spawnProgress : 0,
-          diamondCenter: allowGestures ? diamondCenter : null,
+          spawnProgress: allowGestures && effectiveMode !== 'strip' ? spawnProgress : 0,
+          diamondCenter: allowGestures && effectiveMode !== 'strip' ? diamondCenter : null,
+          palmProgress: allowGestures && effectiveMode === 'strip' ? palmProgress : 0,
+          palmCenter: allowGestures && effectiveMode === 'strip' ? palmCenter : null,
+          showStripGuide: s.showStripGuide,
           mappedHands: allowGestures ? mappedHands : [],
           isRecordingRecap: guestMode ? false : s.isRecordingRecap,
           timeSec
@@ -1393,9 +1432,16 @@ export function useBoothEngine() {
       rt.current.phase = 'IDLE';
       rt.current.frames = [];
       rt.current.activeFrame = null;
+      rt.current.remoteActiveFrames = {};
       rt.current.stripPhotos = [];
+      sysRef.current.gesture?.resetHold();
       abortRecapRecording();
       broadcastSlotsFromHost();
+      syncHud();
+    },
+    toggleStripGuide: () => {
+      rt.current.showStripGuide = !rt.current.showStripGuide;
+      sysRef.current.audio?.playClick();
       syncHud();
     },
     setStripGridSize: (cols, rows) => {
@@ -1539,10 +1585,8 @@ export function useBoothEngine() {
         return;
       }
       if (s.boothMode === 'strip') {
-        if (s.activeFrame && s.frames.length < getEffectiveMaxFrames()) {
-          s.frames.push({ ...s.activeFrame, snapshotCanvas: null });
-          s.activeFrame = null;
-        }
+        s.frames = [];
+        s.activeFrame = null;
         s.phase = 'STRIP_COUNTDOWN';
         s.stripPhotos = [];
       } else {
@@ -1747,6 +1791,7 @@ export function useBoothEngine() {
       const s = rt.current;
       const activePhase = isLdrGuest() ? s.remoteHud?.phase || 'IDLE' : s.phase;
       if (activePhase === 'FRAME_COUNTDOWN' || activePhase === 'STRIP_COUNTDOWN' || activePhase === 'RESULT') return;
+      if (getEffectiveBoothMode() === 'strip') return;
 
       const curCount = isLdrGuest() ? Number(s.remoteHud?.customFrameCount || 0) : s.frames.length;
       const maxF = getEffectiveMaxFrames();

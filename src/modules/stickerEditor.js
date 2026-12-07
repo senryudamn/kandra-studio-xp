@@ -2459,7 +2459,7 @@ export class StickerEditor {
       <div class="se-window" role="dialog" aria-modal="true" aria-label="Studio Stiker & Bingkai">
         <div class="xp-titlebar">
           <div class="titlebar-left">
-            <span class="titlebar-text">✦ Kandra Studio Editor — 126 Stiker Ilustrasi, 8 Bingkai & Watermark</span>
+            <span class="titlebar-text">✦ Kandra Studio Editor — 126 Stiker Ilustrasi, 24 Bingkai & Watermark</span>
           </div>
           <div class="titlebar-controls">
             <button type="button" id="btnSeClearStickers" class="win-btn">Hapus Semua Stiker</button>

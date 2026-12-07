@@ -126,12 +126,34 @@ function expandInitialQuad(corners, clampRect, minSpan = 165) {
   );
 }
 
+export function isOpenPalmPose(hand, pinchSensitivity = 0.048) {
+  if (!Array.isArray(hand) || hand.length < 21) return false;
+  const wrist = hand[0];
+  if (dist2D(hand[9], wrist) <= 0.065) return false;
+
+  const fingersOpen =
+    dist2D(hand[8], wrist) > dist2D(hand[6], wrist) * 1.14 &&
+    dist2D(hand[12], wrist) > dist2D(hand[10], wrist) * 1.14 &&
+    dist2D(hand[16], wrist) > dist2D(hand[14], wrist) * 1.14 &&
+    dist2D(hand[20], wrist) > dist2D(hand[18], wrist) * 1.10;
+  if (!fingersOpen) return false;
+
+  const thumbOpen =
+    dist2D(hand[4], hand[8]) > Math.max(pinchSensitivity * 1.75, 0.08) &&
+    dist2D(hand[4], hand[17]) > dist2D(hand[2], hand[17]) * 1.12 &&
+    dist2D(hand[4], hand[5]) > 0.045;
+  if (!thumbOpen) return false;
+
+  return dist2D(hand[8], hand[20]) > dist2D(hand[5], hand[17]) * 0.85;
+}
+
 export class GestureController {
-  constructor({ onSpawnFrame, onUpdateActiveFrame, onPinchFilter, onLockFrame } = {}) {
+  constructor({ onSpawnFrame, onUpdateActiveFrame, onPinchFilter, onLockFrame, onStripPalmShutter } = {}) {
     this.onSpawnFrame = onSpawnFrame || (() => {});
     this.onUpdateActiveFrame = onUpdateActiveFrame || (() => {});
     this.onPinchFilter = onPinchFilter || (() => {});
     this.onLockFrame = onLockFrame || (() => {});
+    this.onStripPalmShutter = onStripPalmShutter || (() => {});
 
     this.hands = null;
     this.rawHands = [];
@@ -141,12 +163,14 @@ export class GestureController {
 
     this.spawnHoldMs = 0;
     this.holdMs = 0;
+    this.palmHoldMs = 0;
     this.holdAnchorCorners = null;
     this.smoothedCorners = null;
     this.wasPinching = false;
-    this.lastPinchAt = 0;
-    this.lastSpawnAt = 0;
-    this.lastLockAt = 0;
+    this.lastPinchAt = -Infinity;
+    this.lastSpawnAt = -Infinity;
+    this.lastLockAt = -Infinity;
+    this.lastPalmAt = -Infinity;
   }
 
   init({ gestureConfidence = 0.62, pinchSensitivity = 0.048 } = {}) {
@@ -188,6 +212,7 @@ export class GestureController {
   resetHold() {
     this.holdMs = 0;
     this.spawnHoldMs = 0;
+    this.palmHoldMs = 0;
     this.holdAnchorCorners = null;
     this.smoothedCorners = null;
     this.wasPinching = false;
@@ -217,6 +242,8 @@ export class GestureController {
     mirrorCamera = true,
     activeFrame = null,
     lockHoldMs = 2000,
+    palmHoldMs = 1350,
+    boothMode = 'freeform',
     allowGestures = true,
     tileRect = null,
     clampRect = null,
@@ -247,12 +274,71 @@ export class GestureController {
     if (!allowGestures) {
       this.holdMs = 0;
       this.spawnHoldMs = 0;
+      this.palmHoldMs = 0;
       this.holdAnchorCorners = null;
       this.smoothedCorners = null;
-      return { mappedHands, holdProgress: 0, spawnProgress: 0, diamondCenter: null };
+      return { mappedHands, holdProgress: 0, spawnProgress: 0, diamondCenter: null, palmProgress: 0, palmCenter: null };
     }
 
     const now = performance.now();
+
+    if (boothMode === 'strip') {
+      this.holdMs = 0;
+      this.spawnHoldMs = 0;
+      this.holdAnchorCorners = null;
+      this.smoothedCorners = null;
+
+      let bestPalmIdx = -1;
+      let bestPalmSpan = 0;
+      camHands.forEach((hand, idx) => {
+        if (isOpenPalmPose(hand, this.pinchSensitivity)) {
+          const span = dist2D(hand[9], hand[0]);
+          if (span > bestPalmSpan) {
+            bestPalmSpan = span;
+            bestPalmIdx = idx;
+          }
+        }
+      });
+
+      if (bestPalmIdx >= 0 && now - this.lastPalmAt > 2600) {
+        this.palmHoldMs += dtMs;
+        this.wasPinching = false;
+        const palmLm = mappedHands[bestPalmIdx]?.[9];
+        const palmCenter = palmLm ? { x: palmLm.x * stageW, y: palmLm.y * stageH } : null;
+        const palmProgress = Math.min(1, this.palmHoldMs / Math.max(500, palmHoldMs));
+        if (this.palmHoldMs >= palmHoldMs) {
+          this.palmHoldMs = 0;
+          this.lastPalmAt = now;
+          this.onStripPalmShutter();
+          return { mappedHands, holdProgress: 0, spawnProgress: 0, diamondCenter: null, palmProgress: 1, palmCenter };
+        }
+        return { mappedHands, holdProgress: 0, spawnProgress: 0, diamondCenter: null, palmProgress, palmCenter };
+      }
+
+      this.palmHoldMs = Math.max(0, this.palmHoldMs - dtMs * 1.8);
+      const stripPinchThreshold = this.pinchSensitivity * 0.85;
+      const stripPinchingCount = camHands.filter((hand) => dist2D(hand[4], hand[8]) < stripPinchThreshold).length;
+      if (stripPinchingCount === 1 && this.palmHoldMs <= 120) {
+        if (!this.wasPinching && now - this.lastPinchAt > 780) {
+          this.lastPinchAt = now;
+          this.onPinchFilter();
+        }
+        this.wasPinching = true;
+      } else {
+        this.wasPinching = false;
+      }
+
+      return {
+        mappedHands,
+        holdProgress: 0,
+        spawnProgress: 0,
+        diamondCenter: null,
+        palmProgress: Math.min(1, this.palmHoldMs / Math.max(500, palmHoldMs)),
+        palmCenter: null
+      };
+    }
+
+    this.palmHoldMs = 0;
 
     // Deteksi Diamond (◇) atau bingkai silang 2 tangan (ujung jari saling mendekat)
     let isDiamondPose = false;
@@ -305,7 +391,9 @@ export class GestureController {
         mappedHands,
         holdProgress: activeFrame ? Math.min(1, this.holdMs / Math.max(500, lockHoldMs)) : 0,
         spawnProgress: 0,
-        diamondCenter: null
+        diamondCenter: null,
+        palmProgress: 0,
+        palmCenter: null
       };
     }
     this.wasPinching = false;
@@ -321,7 +409,9 @@ export class GestureController {
         mappedHands,
         holdProgress: activeFrame ? Math.min(1, this.holdMs / Math.max(500, lockHoldMs)) : 0,
         spawnProgress: 0,
-        diamondCenter: null
+        diamondCenter: null,
+        palmProgress: 0,
+        palmCenter: null
       };
     }
 
@@ -341,7 +431,7 @@ export class GestureController {
 
       if (now - this.lastLockAt < 1500 || now - this.lastSpawnAt < 650) {
         this.spawnHoldMs = 0;
-        return { mappedHands, holdProgress: 0, spawnProgress: 0, diamondCenter: null };
+        return { mappedHands, holdProgress: 0, spawnProgress: 0, diamondCenter: null, palmProgress: 0, palmCenter: null };
       }
 
       const targetHoldMs = 170;
@@ -357,9 +447,9 @@ export class GestureController {
           this.smoothedCorners = initialCorners.map((p) => ({ ...p }));
           this.holdAnchorCorners = initialCorners.map((p) => ({ ...p }));
           this.onSpawnFrame(quadToRectMeta(initialCorners));
-          return { mappedHands, holdProgress: 0, spawnProgress: 1, diamondCenter };
+          return { mappedHands, holdProgress: 0, spawnProgress: 1, diamondCenter, palmProgress: 0, palmCenter: null };
         }
-        return { mappedHands, holdProgress: 0, spawnProgress: progress, diamondCenter };
+        return { mappedHands, holdProgress: 0, spawnProgress: progress, diamondCenter, palmProgress: 0, palmCenter: null };
       }
 
       this.spawnHoldMs = Math.max(0, this.spawnHoldMs - dtMs * 1.4);
@@ -367,7 +457,9 @@ export class GestureController {
         mappedHands,
         holdProgress: 0,
         spawnProgress: Math.min(1, this.spawnHoldMs / targetHoldMs),
-        diamondCenter: this.spawnHoldMs > 20 ? diamondCenter : null
+        diamondCenter: this.spawnHoldMs > 20 ? diamondCenter : null,
+        palmProgress: 0,
+        palmCenter: null
       };
     }
 
@@ -383,7 +475,9 @@ export class GestureController {
         mappedHands,
         holdProgress: Math.min(1, this.holdMs / Math.max(500, lockHoldMs)),
         spawnProgress: 0,
-        diamondCenter: null
+        diamondCenter: null,
+        palmProgress: 0,
+        palmCenter: null
       };
     }
 
@@ -414,7 +508,7 @@ export class GestureController {
       if (this.holdMs >= lockHoldMs) {
         this.notifyFrameLocked();
         this.onLockFrame();
-        return { mappedHands, holdProgress: 1, spawnProgress: 0, diamondCenter: null };
+        return { mappedHands, holdProgress: 1, spawnProgress: 0, diamondCenter: null, palmProgress: 0, palmCenter: null };
       }
     } else {
       this.holdMs = Math.max(0, this.holdMs - dtMs * 2.5);
@@ -428,7 +522,9 @@ export class GestureController {
       mappedHands,
       holdProgress: Math.min(1, this.holdMs / Math.max(500, lockHoldMs)),
       spawnProgress: 0,
-      diamondCenter: null
+      diamondCenter: null,
+      palmProgress: 0,
+      palmCenter: null
     };
   }
 }

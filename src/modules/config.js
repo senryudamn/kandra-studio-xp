@@ -3,7 +3,9 @@ const STORAGE_KEY = 'kandra_studio_personal_config_v4';
 export const BRAND_INFO = {
   brandName: 'Kandra Studio',
   eventSubtitle: 'INTERACTIVE RETRO BOOTH',
-  watermarkText: 'KANDRA STUDIO',
+  watermarkText: 'KANDRA STUDIO • @IMAM_MAAJIID',
+  creatorHandle: '@imam_maajiid',
+  creatorInstagramUrl: 'https://www.instagram.com/imam_maajiid/',
   saweriaUrl: 'https://saweria.co/Imammajid'
 };
 

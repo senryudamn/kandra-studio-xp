@@ -45,7 +45,7 @@ export function BootSplash({ bootState }) {
 
         <div className="xp-boot-footer">
           <span>Interactive Hand Gesture, Photo Strip &amp; LDR Photobooth</span>
-          <span className="xp-footer-logo">Kandra® Studio</span>
+          <span className="xp-footer-logo">Kandra® Studio • by @imam_maajiid</span>
         </div>
       </div>
 

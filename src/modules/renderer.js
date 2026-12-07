@@ -8,6 +8,47 @@ import {
   drawCover
 } from './filters.js';
 import { BRAND_INFO } from './config.js';
+import {
+  renderNewspaperEditorial,
+  renderWeddingLace,
+  renderWavyMascot,
+  renderBoardingPass,
+  renderAirplaneRedTicket,
+  renderTheaterTicket,
+  renderReceiptAsymmetric,
+  renderArcadeCabinet,
+  renderEveryMomentCobalt,
+  renderY2kCollage,
+  renderComicHeroSplit,
+  renderRadDoodleYellow
+} from './bespokeFrames.js';
+
+const BESPOKE_TEMPLATE_MAP = {
+  'newspaper-edition': renderNewspaperEditorial,
+  'strip-newspaper': renderNewspaperEditorial,
+  'wedding-lace': renderWeddingLace,
+  'strip-wedding-lace': renderWeddingLace,
+  'wavy-botanical': renderWavyMascot,
+  'strip-wavy-mascot': renderWavyMascot,
+  'boarding-pass': renderBoardingPass,
+  'strip-boarding': renderBoardingPass,
+  'airplane-red': renderAirplaneRedTicket,
+  'strip-airplane-red': renderAirplaneRedTicket,
+  'theater-ticket': renderTheaterTicket,
+  'strip-theater': renderTheaterTicket,
+  'receipt-lyfe': renderReceiptAsymmetric,
+  'strip-receipt': renderReceiptAsymmetric,
+  'pixel-arcade': renderArcadeCabinet,
+  'strip-arcade': renderArcadeCabinet,
+  'every-moment': renderEveryMomentCobalt,
+  'strip-every-moment': renderEveryMomentCobalt,
+  'y2k-pop': renderY2kCollage,
+  'strip-y2k': renderY2kCollage,
+  'comic-hero': renderComicHeroSplit,
+  'strip-comic-hero': renderComicHeroSplit,
+  'rad-doodle': renderRadDoodleYellow,
+  'strip-rad-doodle': renderRadDoodleYellow
+};
 
 // Area kamera 16:9 pada Mode Foto Strip (menyisakan ruang lega untuk HUD bawah & panel preview kanan)
 export const STRIP_CAM_RECT = { x: 18, y: 40, w: 896, h: 504 };
@@ -15,38 +56,56 @@ export const STRIP_CAM_RECT = { x: 18, y: 40, w: 896, h: 504 };
 export const PRINT_TEMPLATES = [
   { id: 'xp-viewer', name: 'XP Picture Viewer', desc: 'Jendela Windows XP Luna klasik', badge: 'KLASIK', isPro: false },
   { id: 'polaroid-4r', name: 'Polaroid 4R', desc: 'Kertas Polaroid archival retro', badge: '4R', isPro: false },
+  { id: 'newspaper-edition', name: 'Koran Edisi Khusus', desc: 'Halaman depan koran vintage & sketsa kota', badge: 'KORAN', isPro: false },
+  { id: 'wavy-botanical', name: 'Kelinci Awan Organik', desc: 'Potongan gelombang awan & ilustrasi kelinci', badge: 'AWAN', isPro: false },
+  { id: 'receipt-lyfe', name: 'Struk Kasir Studio', desc: 'Struk monokrom asimetris & barcode belanja', badge: 'STRUK', isPro: false },
+  { id: 'theater-ticket', name: 'Tiket Bioskop Vintage', desc: 'Karcis marun tepi berlekuk & stub barcode', badge: 'TIKET', isPro: false },
+  { id: 'every-moment', name: 'Every Moment Cobalt', desc: 'Gradasi biru kobalt & kapsul pil sudut bulat', badge: 'COBALT', isPro: false },
   { id: 'borderless', name: 'Full Borderless', desc: 'Foto penuh tanpa bingkai luar', badge: 'FULL', isPro: false },
   { id: 'mac-aqua', name: 'Mac Aqua 2001', desc: 'Pinstripe perak & tombol Aqua', badge: 'OS9', isPro: false },
   { id: 'zine-riso', name: 'Indie Riso Zine', desc: 'Cetakan majalah indie & halftone', badge: 'ZINE', isPro: false },
   { id: 'postage-airmail', name: 'Kartu Pos Airmail', desc: 'Tepi perangko bergigi & cap pos', badge: 'POS', isPro: false },
-  { id: 'coquette-ribbon', name: 'Coquette Ribbon ★', desc: 'Renda pink pastel & pita satin', badge: 'PRO', isPro: true },
+  { id: 'blueprint-mech', name: 'Blueprint Teknik CAD', desc: 'Kertas teknik grid by @imam_maajiid', badge: 'CAD', isPro: false },
+  { id: 'wedding-lace', name: 'Renda Pengantin Emerald ★', desc: 'Beludru emerald & renda bunga pita krem', badge: 'PRO', isPro: true },
+  { id: 'boarding-pass', name: 'Boarding Pass Air ★', desc: 'Pas naik pesawat sobekan QR & kode rute', badge: 'PRO', isPro: true },
+  { id: 'airplane-red', name: 'Tiket Maskapai Merah ★', desc: 'Garis merah vertikal & film monokrom', badge: 'PRO', isPro: true },
+  { id: 'pixel-arcade', name: 'Kabinet Arcade 3D ★', desc: 'Mesin dingdong 3D joystick & tombol neon', badge: 'PRO', isPro: true },
+  { id: 'y2k-pop', name: 'Kolase Y2K Pixel ★', desc: 'L-frame navy hiasan headphone, digicam & wave', badge: 'PRO', isPro: true },
+  { id: 'comic-hero', name: 'Komik Split Dwi-Warna ★', desc: 'Panel komik merah-biru jaring & stiker hello', badge: 'PRO', isPro: true },
+  { id: 'rad-doodle', name: 'Doodle Catur Kuning ★', desc: 'Grid kuning catur biru & awan corat-coret', badge: 'PRO', isPro: true },
   { id: 'film-35mm', name: 'Film 35mm Cinema ★', desc: 'Roll film negatif 35mm Kodak', badge: 'PRO', isPro: true },
-  { id: 'y2k-chrome', name: 'Y2K Chrome Cyber ★', desc: 'Besi krom futuristik era 2000an', badge: 'PRO', isPro: true },
-  { id: 'pixel-arcade', name: 'Pixel Arcade 8-Bit ★', desc: 'Layar konsol arcade neon 8-bit', badge: 'PRO', isPro: true },
   { id: 'magazine-cover', name: 'Magazine Cover ★', desc: 'Sampul majalah mode editorial', badge: 'PRO', isPro: true },
   { id: 'cassette-jcard', name: 'Kaset Tape J-Card ★', desc: 'Cover mixtape kaset era 90an', badge: 'PRO', isPro: true },
-  { id: 'manga-panel', name: 'Komik Manga Ink ★', desc: 'Panel komik hitam-putih + cap', badge: 'PRO', isPro: true },
-  { id: 'handheld-pocket', name: 'Game Pocket LCD ★', desc: 'Casing konsol genggam & LED', badge: 'PRO', isPro: true }
+  { id: 'tarot-gold', name: 'Kartu Tarot Emas ★', desc: 'Beludru navy & ornamen foil emas', badge: 'PRO', isPro: true },
+  { id: 'album-vinyl', name: 'Vinyl LP Gatefold ★', desc: 'Sampul piringan hitam 33⅓ RPM', badge: 'PRO', isPro: true }
 ];
 
-// 16 Tema Foto Strip Unik (6 Gratis + 10 Pro) — fleksibel untuk semua grid 1x1 s.d. 3x2 / 2x3
+// 24 Tema Foto Strip Unik (12 Gratis + 12 Pro) — simetris rapi di grid 2, 3 & 4 kolom
 export const STRIP_TEMPLATES = [
   { id: 'strip-xp', name: 'XP Photo Strip', desc: 'Jendela biru Windows XP Luna', isPro: false, pBg: '#ece9d8', pAcc: '#0058e6', pTxt: '#0a246a' },
   { id: 'strip-classic-white', name: 'Classic 4-Cut Putih', desc: 'Minimalis galeri Korea putih', isPro: false, pBg: '#faf8f3', pAcc: '#1e293b', pTxt: '#111827' },
+  { id: 'strip-newspaper', name: 'Koran Edisi Khusus', desc: 'Halaman depan koran vintage & sketsa kota', isPro: false, pBg: '#ece8df', pAcc: '#141414', pTxt: '#141414' },
+  { id: 'strip-wavy-mascot', name: 'Kelinci Awan Organik', desc: 'Potongan gelombang awan & ilustrasi kelinci', isPro: false, pBg: '#f7ebd6', pAcc: '#5e3c24', pTxt: '#3f2818' },
+  { id: 'strip-receipt', name: 'Struk Kasir Studio', desc: 'Struk split asimetris 2+3 & barcode belanja', isPro: false, pBg: '#fafafa', pAcc: '#171717', pTxt: '#171717' },
+  { id: 'strip-theater', name: 'Tiket Bioskop Vintage', desc: 'Karcis marun tepi berlekuk & stub barcode', isPro: false, pBg: '#5b0e14', pAcc: '#991b1b', pTxt: '#f8efe2' },
+  { id: 'strip-every-moment', name: 'Every Moment Cobalt', desc: 'Gradasi biru kobalt & kapsul pil sudut bulat', isPro: false, pBg: '#1d4ed8', pAcc: '#38bdf8', pTxt: '#ffffff' },
   { id: 'strip-noir', name: 'Midnight Noir', desc: 'Gelap elegan kontras tinggi', isPro: false, pBg: '#0f172a', pAcc: '#94a3b8', pTxt: '#f8fafc' },
-  { id: 'strip-newspaper', name: 'Koran Vintage 1998', desc: 'Arsip surat kabar klasik', isPro: false, pBg: '#efe5cf', pAcc: '#292524', pTxt: '#1c1917' },
   { id: 'strip-mac-aqua', name: 'Aqua Pinstripe 2001', desc: 'Header Aqua dot & garis perak', isPro: false, pBg: '#f1f5f9', pAcc: '#2563eb', pTxt: '#0f172a' },
   { id: 'strip-postage', name: 'Prangko Pos Airmail', desc: 'Lubang perangko bergigi & pos', isPro: false, pBg: '#fffdf7', pAcc: '#dc2626', pTxt: '#1e3a8a' },
-  { id: 'strip-coquette', name: 'Coquette Ribbon ★', desc: 'Gingham pink & pita sudut', isPro: true, pBg: '#fff1f5', pAcc: '#f472b6', pTxt: '#9d174d' },
+  { id: 'strip-blueprint', name: 'Blueprint Teknik Grid', desc: 'Biru teknik CAD + @imam_maajiid', isPro: false, pBg: '#0c4a6e', pAcc: '#38bdf8', pTxt: '#f0f9ff' },
+  { id: 'strip-cafe-kraft', name: 'Kopi Kraft Paper', desc: 'Kertas kraft hangat + stempel kopi', isPro: false, pBg: '#e7d5bc', pAcc: '#78350f', pTxt: '#451a03' },
+  { id: 'strip-wedding-lace', name: 'Renda Pengantin Emerald ★', desc: 'Beludru emerald & renda bunga pita krem', isPro: true, pBg: '#1a3528', pAcc: '#efe4c8', pTxt: '#f7f1de' },
+  { id: 'strip-boarding', name: 'Boarding Pass Air ★', desc: 'Pas naik pesawat sobekan QR & kode rute', isPro: true, pBg: '#f8fafc', pAcc: '#7f1d1d', pTxt: '#0f172a' },
+  { id: 'strip-airplane-red', name: 'Tiket Maskapai Merah ★', desc: 'Garis merah vertikal & bingkai monokrom', isPro: true, pBg: '#fafaf9', pAcc: '#dc2626', pTxt: '#18181b' },
+  { id: 'strip-arcade', name: 'Kabinet Arcade 3D ★', desc: 'Mesin dingdong 3D joystick & tombol neon', isPro: true, pBg: '#1e1b4b', pAcc: '#facc15', pTxt: '#fde047' },
+  { id: 'strip-y2k', name: 'Kolase Y2K Pixel ★', desc: 'L-frame navy hiasan headphone, digicam & wave', isPro: true, pBg: '#0d2b66', pAcc: '#7dd3fc', pTxt: '#f8fafc' },
+  { id: 'strip-comic-hero', name: 'Komik Split Dwi-Warna ★', desc: 'Panel komik merah-biru jaring & stiker hello', isPro: true, pBg: '#0f172a', pAcc: '#dc2626', pTxt: '#facc15' },
+  { id: 'strip-rad-doodle', name: 'Doodle Catur Kuning ★', desc: 'Grid kuning catur biru & awan corat-coret', isPro: true, pBg: '#facc15', pAcc: '#1e40af', pTxt: '#1e293b' },
   { id: 'strip-film35', name: 'Film 35mm Roll ★', desc: 'Bingkai seluloid lubang sprocket', isPro: true, pBg: '#141414', pAcc: '#f59e0b', pTxt: '#fde68a' },
-  { id: 'strip-y2k', name: 'Y2K Chrome Cyber ★', desc: 'Krom metalik + barcode cyber', isPro: true, pBg: '#e2e8f0', pAcc: '#0284c7', pTxt: '#0f172a' },
-  { id: 'strip-arcade', name: 'Pixel Arcade 8-Bit ★', desc: 'HI-SCORE neon retro 8-bit', isPro: true, pBg: '#090d16', pAcc: '#a7f432', pTxt: '#a7f432' },
-  { id: 'strip-boarding', name: 'Boarding Pass LDR ★', desc: 'Tiket penerbangan jarak jauh', isPro: true, pBg: '#f0f9ff', pAcc: '#0284c7', pTxt: '#0c4a6e' },
   { id: 'strip-scrapbook', name: 'Scrapbook Washi ★', desc: 'Selotip washi kertas grid', isPro: true, pBg: '#fef3c7', pAcc: '#d97706', pTxt: '#78350f' },
-  { id: 'strip-receipt', name: 'Struk Matcha Cafe ★', desc: 'Struk kasir bergerigi Matcha', isPro: true, pBg: '#f7fee7', pAcc: '#3f6212', pTxt: '#1a2e05' },
   { id: 'strip-vhs-sleeve', name: 'VHS Tape Sleeve ★', desc: 'Sampul kaset video retro 80an', isPro: true, pBg: '#18181b', pAcc: '#ef4444', pTxt: '#facc15' },
-  { id: 'strip-manga', name: 'Komik 4-Koma Manga ★', desc: 'Panel manga Jepang & stempel', isPro: true, pBg: '#fafafa', pAcc: '#18181b', pTxt: '#111827' },
-  { id: 'strip-handheld', name: 'Game Pocket Strip ★', desc: 'Casing konsol 90an & tombol A/B', isPro: true, pBg: '#d4d4d8', pAcc: '#374151', pTxt: '#1f2937' }
+  { id: 'strip-handheld', name: 'Game Pocket Strip ★', desc: 'Casing konsol 90an & tombol A/B', isPro: true, pBg: '#d4d4d8', pAcc: '#374151', pTxt: '#1f2937' },
+  { id: 'strip-tarot', name: 'Tarot Emas Arcana ★', desc: 'Bingkai emas ganda & bulan sabit', isPro: true, pBg: '#090d16', pAcc: '#f59e0b', pTxt: '#fde68a' }
 ];
 
 export const BG_PATTERNS = [
@@ -444,14 +503,24 @@ function drawActiveQuadOverlay(ctx, frame, liveSourceCanvas, holdProgress, index
   ctx.restore();
 }
 
-function drawHandMarkers(ctx, mappedHands, W, H, hasActive, spawnProgress = 0, diamondCenter = null) {
+function drawHandMarkers(
+  ctx,
+  mappedHands,
+  W,
+  H,
+  hasActive,
+  spawnProgress = 0,
+  diamondCenter = null,
+  palmProgress = 0,
+  palmCenter = null
+) {
   if (!mappedHands || mappedHands.length === 0) return;
   ctx.save();
   const keyTips = [4, 8, 12, 16, 20];
   mappedHands.forEach((hand) => {
     const thumb = hand[4];
     const index = hand[8];
-    ctx.strokeStyle = hasActive ? 'rgba(167, 244, 50, 0.78)' : 'rgba(255, 255, 255, 0.42)';
+    ctx.strokeStyle = hasActive || palmProgress > 0.08 ? 'rgba(167, 244, 50, 0.78)' : 'rgba(255, 255, 255, 0.42)';
     ctx.lineWidth = 1.6;
     ctx.setLineDash([4, 4]);
     ctx.beginPath();
@@ -505,6 +574,101 @@ function drawHandMarkers(ctx, mappedHands, W, H, hasActive, spawnProgress = 0, d
     ctx.textAlign = 'left';
   }
 
+  // Cincin umpan balik saat menahan telapak tangan terbuka (🖐️) di Mode Strip
+  if (palmProgress > 0.08 && palmCenter) {
+    ctx.fillStyle = 'rgba(10, 14, 22, 0.72)';
+    ctx.beginPath();
+    ctx.arc(palmCenter.x, palmCenter.y, 30, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.strokeStyle = 'rgba(15, 23, 42, 0.85)';
+    ctx.lineWidth = 6;
+    ctx.beginPath();
+    ctx.arc(palmCenter.x, palmCenter.y, 28, 0, Math.PI * 2);
+    ctx.stroke();
+
+    ctx.strokeStyle = '#a7f432';
+    ctx.lineWidth = 4;
+    ctx.beginPath();
+    ctx.arc(
+      palmCenter.x,
+      palmCenter.y,
+      28,
+      -Math.PI / 2,
+      -Math.PI / 2 + Math.PI * 2 * Math.min(1, palmProgress)
+    );
+    ctx.stroke();
+
+    ctx.fillStyle = '#ffffff';
+    ctx.font = 'bold 11px "Space Mono", monospace';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(`${Math.round(Math.min(1, palmProgress) * 100)}%`, palmCenter.x, palmCenter.y + 1);
+
+    const badgeText = 'MULAI FOTO 4-CUT';
+    const bw = ctx.measureText(badgeText).width + 18;
+    ctx.fillStyle = 'rgba(10, 14, 22, 0.86)';
+    ctx.fillRect(palmCenter.x - bw / 2, palmCenter.y - 54, bw, 20);
+    ctx.strokeStyle = '#a7f432';
+    ctx.lineWidth = 1.2;
+    ctx.strokeRect(palmCenter.x - bw / 2, palmCenter.y - 54, bw, 20);
+    ctx.fillStyle = '#a7f432';
+    ctx.fillText(badgeText, palmCenter.x, palmCenter.y - 44);
+    ctx.textAlign = 'left';
+    ctx.textBaseline = 'alphabetic';
+  }
+
+  ctx.restore();
+}
+
+function drawStripViewfinderGuide(ctx, camX, camY, camW, camH, slotW, slotH) {
+  const camRatio = camW / Math.max(1, camH);
+  const slotRatio = Math.max(0.35, slotW / Math.max(1, slotH));
+  const rawW = camRatio > slotRatio ? camH * slotRatio : camW;
+  const rawH = camRatio > slotRatio ? camH : camW / slotRatio;
+  const gw = rawW * 0.92;
+  const gh = rawH * 0.92;
+  const gx = camX + (camW - gw) * 0.5;
+  const gy = camY + (camH - gh) * 0.5;
+
+  ctx.save();
+  ctx.beginPath();
+  ctx.rect(camX, camY, camW, camH);
+  ctx.clip();
+
+  // Rule of thirds halus di dalam safe-zone strip
+  ctx.strokeStyle = 'rgba(255, 255, 255, 0.16)';
+  ctx.lineWidth = 1;
+  ctx.beginPath();
+  ctx.moveTo(gx + gw / 3, gy);
+  ctx.lineTo(gx + gw / 3, gy + gh);
+  ctx.moveTo(gx + (gw * 2) / 3, gy);
+  ctx.lineTo(gx + (gw * 2) / 3, gy + gh);
+  ctx.moveTo(gx, gy + gh / 3);
+  ctx.lineTo(gx + gw, gy + gh / 3);
+  ctx.moveTo(gx, gy + (gh * 2) / 3);
+  ctx.lineTo(gx + gw, gy + (gh * 2) / 3);
+  ctx.stroke();
+
+  // Siku L sudut batas crop slot strip
+  const arm = 18;
+  ctx.strokeStyle = 'rgba(167, 244, 50, 0.62)';
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.moveTo(gx, gy + arm);
+  ctx.lineTo(gx, gy);
+  ctx.lineTo(gx + arm, gy);
+  ctx.moveTo(gx + gw - arm, gy);
+  ctx.lineTo(gx + gw, gy);
+  ctx.lineTo(gx + gw, gy + arm);
+  ctx.moveTo(gx, gy + gh - arm);
+  ctx.lineTo(gx, gy + gh);
+  ctx.lineTo(gx + arm, gy + gh);
+  ctx.moveTo(gx + gw - arm, gy + gh);
+  ctx.lineTo(gx + gw, gy + gh);
+  ctx.lineTo(gx + gw, gy + gh - arm);
+  ctx.stroke();
+
   ctx.restore();
 }
 
@@ -513,9 +677,6 @@ function renderStripLiveStage(ctx, state) {
     width: W,
     height: H,
     liveSourceCanvas,
-    frames = [],
-    activeFrame = null,
-    remoteActiveFrames = [],
     stripPhotos = [],
     stripCols = 2,
     stripRows = 2,
@@ -524,9 +685,9 @@ function renderStripLiveStage(ctx, state) {
     phase,
     countdownValue,
     flashAlpha,
-    holdProgress = 0,
-    spawnProgress = 0,
-    diamondCenter = null,
+    palmProgress = 0,
+    palmCenter = null,
+    showStripGuide = true,
     mappedHands,
     isRecordingRecap,
     timeSec
@@ -539,7 +700,21 @@ function renderStripLiveStage(ctx, state) {
   ctx.fillStyle = '#0b1220';
   ctx.fillRect(0, 0, W, H);
 
-  // 1. Area kiri: Jendela kamera 16:9 (STRIP_CAM_RECT) + bingkai trapesium aktif di dalamnya
+  // Hitung dimensi strip slot lebih awal agar viewfinder guide & preview rail presisi 1:1
+  const railX = 938;
+  const railY = 12;
+  const railW = 324;
+  const railH = 538;
+  const padX = 14;
+  const topStart = railY + 42;
+  const footerH = 44;
+  const availW = railW - padX * 2;
+  const availH = railH - 42 - footerH;
+  const gap = 8;
+  const slotW = Math.floor((availW - gap * (stripCols - 1)) / stripCols);
+  const slotH = Math.floor((availH - gap * (stripRows - 1)) / stripRows);
+
+  // 1. Area kiri: Viewfinder bersih 16:9 (STRIP_CAM_RECT) tanpa bingkai trapesium melayang
   const { x: camX, y: camY, w: camW, h: camH } = STRIP_CAM_RECT;
 
   ctx.fillStyle = '#ece9d8';
@@ -557,7 +732,7 @@ function renderStripLiveStage(ctx, state) {
   ctx.fillStyle = '#ffffff';
   ctx.font = 'bold 12px "Space Mono", monospace';
   ctx.fillText(
-    `PHOTO_STRIP_${stripCols}x${stripRows}.EXE — ${filter.name.toUpperCase()} | BINGKAI: ${frames.length} | POSE: ${stripPhotos.length}/${totalSlots}`,
+    `PHOTO_STRIP_${stripCols}x${stripRows}.EXE — ${filter.name.toUpperCase()} | ${theme.name.replace(' ★', '').toUpperCase()} | POSE: ${stripPhotos.length}/${totalSlots}`,
     camX + 8,
     camY - 11
   );
@@ -566,57 +741,15 @@ function renderStripLiveStage(ctx, state) {
     renderFilteredViewport(ctx, liveSourceCanvas, camX, camY, camW, camH, filter, timeSec);
   }
 
-  // Render semua bingkai trapesium (terkunci & aktif) di dalam jendela kamera Foto Strip
-  ctx.save();
-  ctx.beginPath();
-  ctx.rect(camX, camY, camW, camH);
-  ctx.clip();
-
-  frames.forEach((frame, idx) => {
-    const ff = getFilterById(frame.filterId);
-    const corners = getFrameCorners(frame);
-    const { innerCorners, bounds } = drawQuadRetroFrameChrome(ctx, corners, ff, {
-      isShooting: phase === 'STRIP_COUNTDOWN',
-      indexLabel: `#${idx + 1}`
-    });
-
-    if (liveSourceCanvas) {
-      ctx.save();
-      traceQuadPath(ctx, innerCorners);
-      ctx.clip();
-      renderFilteredViewport(ctx, liveSourceCanvas, bounds.x, bounds.y, bounds.w, bounds.h, ff, timeSec);
-      ctx.restore();
-    }
-
-    ctx.save();
-    traceQuadPath(ctx, innerCorners);
-    ctx.strokeStyle = phase === 'STRIP_COUNTDOWN' ? '#a7f432' : 'rgba(15, 23, 42, 0.5)';
-    ctx.lineWidth = 1.4;
-    ctx.stroke();
-    ctx.restore();
-  });
-
-  if (remoteActiveFrames.length > 0 && liveSourceCanvas) {
-    remoteActiveFrames.forEach((rf) => {
-      drawActiveQuadOverlay(ctx, rf, liveSourceCanvas, rf.holdProgress || 0, rf.ownerLabel || 'TEMAN', timeSec);
-    });
+  if (showStripGuide) {
+    drawStripViewfinderGuide(ctx, camX, camY, camW, camH, slotW, slotH);
   }
-
-  if (activeFrame && liveSourceCanvas) {
-    drawActiveQuadOverlay(ctx, activeFrame, liveSourceCanvas, holdProgress, 'NEW', timeSec);
-  }
-  ctx.restore();
 
   ctx.strokeStyle = '#1e293b';
   ctx.lineWidth = 2;
   ctx.strokeRect(camX, camY, camW, camH);
 
   // 2. Area kanan: Live Preview Grid Strip (Lebar x Panjang) sesuai Tema Terpilih
-  const railX = 938;
-  const railY = 12;
-  const railW = 324;
-  const railH = 538;
-
   ctx.save();
   ctx.shadowColor = 'rgba(0,0,0,0.45)';
   ctx.shadowBlur = 18;
@@ -638,15 +771,6 @@ function renderStripLiveStage(ctx, state) {
     railX + railW / 2,
     railY + 21
   );
-
-  const padX = 14;
-  const topStart = railY + 42;
-  const footerH = 44;
-  const availW = railW - padX * 2;
-  const availH = railH - 42 - footerH;
-  const gap = 8;
-  const slotW = Math.floor((availW - gap * (stripCols - 1)) / stripCols);
-  const slotH = Math.floor((availH - gap * (stripRows - 1)) / stripRows);
 
   for (let i = 0; i < totalSlots; i += 1) {
     const c = i % stripCols;
@@ -685,7 +809,7 @@ function renderStripLiveStage(ctx, state) {
   ctx.textAlign = 'left';
 
   if (mappedHands && mappedHands.length > 0 && phase !== 'STRIP_COUNTDOWN') {
-    drawHandMarkers(ctx, mappedHands, W, H, Boolean(activeFrame), spawnProgress, diamondCenter);
+    drawHandMarkers(ctx, mappedHands, W, H, false, 0, null, palmProgress, palmCenter);
   }
 
   if (isRecordingRecap) {
@@ -1213,11 +1337,169 @@ function drawCassetteSpool(ctx, cx, cy, r = 24) {
   ctx.restore();
 }
 
+function drawEngineeringGrid(ctx, w, h) {
+  ctx.save();
+  ctx.fillStyle = '#0c4a6e';
+  ctx.fillRect(0, 0, w, h);
+  ctx.strokeStyle = 'rgba(186, 230, 253, 0.14)';
+  ctx.lineWidth = 1.5;
+  for (let x = 0; x < w; x += 36) {
+    ctx.beginPath();
+    ctx.moveTo(x, 0);
+    ctx.lineTo(x, h);
+    ctx.stroke();
+  }
+  for (let y = 0; y < h; y += 36) {
+    ctx.beginPath();
+    ctx.moveTo(0, y);
+    ctx.lineTo(w, y);
+    ctx.stroke();
+  }
+  ctx.strokeStyle = 'rgba(224, 242, 254, 0.28)';
+  ctx.lineWidth = 2;
+  for (let x = 0; x < w; x += 180) {
+    ctx.beginPath();
+    ctx.moveTo(x, 0);
+    ctx.lineTo(x, h);
+    ctx.stroke();
+  }
+  for (let y = 0; y < h; y += 180) {
+    ctx.beginPath();
+    ctx.moveTo(0, y);
+    ctx.lineTo(w, y);
+    ctx.stroke();
+  }
+  ctx.restore();
+}
+
+function drawCheckerStrip(ctx, x, y, w, h, size = 24, c1 = '#111827', c2 = '#ffffff') {
+  ctx.save();
+  ctx.beginPath();
+  ctx.rect(x, y, w, h);
+  ctx.clip();
+  for (let py = y; py < y + h; py += size) {
+    for (let px = x; px < x + w; px += size) {
+      const dark = ((Math.floor((px - x) / size) + Math.floor((py - y) / size)) % 2) === 0;
+      ctx.fillStyle = dark ? c1 : c2;
+      ctx.fillRect(px, py, size + 1, size + 1);
+    }
+  }
+  ctx.restore();
+}
+
+function drawEightPointStar(ctx, cx, cy, r = 16, color = '#fbbf24') {
+  ctx.save();
+  ctx.translate(cx, cy);
+  ctx.fillStyle = color;
+  ctx.beginPath();
+  for (let i = 0; i < 8; i += 1) {
+    const a = (i * Math.PI) / 4;
+    const rad = i % 2 === 0 ? r : r * 0.34;
+    const px = Math.cos(a) * rad;
+    const py = Math.sin(a) * rad;
+    if (i === 0) ctx.moveTo(px, py);
+    else ctx.lineTo(px, py);
+  }
+  ctx.closePath();
+  ctx.fill();
+  ctx.restore();
+}
+
+function drawEqBars(ctx, x, y, w, h, bars = 18) {
+  ctx.save();
+  const bw = (w - (bars - 1) * 5) / bars;
+  for (let i = 0; i < bars; i += 1) {
+    const level = 0.25 + ((i * 7 + 3) % 10) * 0.075;
+    const bh = Math.round(h * level);
+    const segs = Math.max(2, Math.round(bh / 8));
+    for (let s = 0; s < segs; s += 1) {
+      const sy = y + h - (s + 1) * 8;
+      ctx.fillStyle = s > segs * 0.72 ? '#ef4444' : s > segs * 0.45 ? '#facc15' : '#84cc16';
+      ctx.fillRect(x + i * (bw + 5), sy, bw, 5);
+    }
+  }
+  ctx.restore();
+}
+
+function drawVinylDisc(ctx, cx, cy, outerR) {
+  ctx.save();
+  ctx.beginPath();
+  ctx.arc(cx, cy, outerR, 0, Math.PI * 2);
+  ctx.fillStyle = '#09090b';
+  ctx.fill();
+  ctx.strokeStyle = '#3f3f46';
+  ctx.lineWidth = 4;
+  ctx.stroke();
+
+  ctx.strokeStyle = 'rgba(255,255,255,0.12)';
+  ctx.lineWidth = 2;
+  for (let r = outerR * 0.42; r < outerR * 0.94; r += outerR * 0.08) {
+    ctx.beginPath();
+    ctx.arc(cx, cy, r, 0, Math.PI * 2);
+    ctx.stroke();
+  }
+
+  ctx.beginPath();
+  ctx.arc(cx, cy, outerR * 0.34, 0, Math.PI * 2);
+  ctx.fillStyle = '#dc2626';
+  ctx.fill();
+  ctx.strokeStyle = '#fde68a';
+  ctx.lineWidth = 4;
+  ctx.stroke();
+
+  ctx.beginPath();
+  ctx.arc(cx, cy, outerR * 0.06, 0, Math.PI * 2);
+  ctx.fillStyle = '#fef3c7';
+  ctx.fill();
+  ctx.restore();
+}
+
+function drawCoffeeRing(ctx, cx, cy, r = 52) {
+  ctx.save();
+  ctx.strokeStyle = 'rgba(92, 48, 18, 0.28)';
+  ctx.lineWidth = 7;
+  ctx.beginPath();
+  ctx.arc(cx, cy, r, 0.2, Math.PI * 1.9);
+  ctx.stroke();
+  ctx.lineWidth = 3;
+  ctx.beginPath();
+  ctx.arc(cx + 3, cy - 2, r + 4, 0.6, Math.PI * 1.4);
+  ctx.stroke();
+  ctx.restore();
+}
+
+function renderBespokeWithStickers(bespokeRenderer, params, studioOptions) {
+  const out = document.createElement('canvas');
+  bespokeRenderer(out, params);
+  if (typeof studioOptions.drawStickers === 'function') {
+    studioOptions.drawStickers(out.getContext('2d'), out.width, out.height);
+  }
+  return out;
+}
+
 function buildPhotoStripCanvas(stripData, layout, footerTitle, footerSub, watermarkLine, studioOptions = {}) {
   const photos = stripData.photos || [];
   const cols = Math.max(1, Math.min(3, Number(stripData.cols) || 1));
   const rows = Math.max(1, Math.min(cols === 3 ? 2 : 3, Number(stripData.rows) || Math.min(3, photos.length || 1)));
   const count = Math.min(photos.length, cols * rows);
+
+  const bespokeRenderer = BESPOKE_TEMPLATE_MAP[layout];
+  if (bespokeRenderer) {
+    return renderBespokeWithStickers(
+      bespokeRenderer,
+      {
+        photos,
+        isStrip: true,
+        cols,
+        rows,
+        title: footerTitle,
+        sub: footerSub,
+        watermark: watermarkLine
+      },
+      studioOptions
+    );
+  }
+
   const bgChoice = studioOptions.bgPatternId;
 
   const slotW = cols === 1 ? 760 : cols === 2 ? 620 : 540;
@@ -1313,6 +1595,21 @@ function buildPhotoStripCanvas(stripData, layout, footerTitle, footerSub, waterm
   } else if (layout === 'strip-handheld' && !customBgSelected) {
     ctx.fillStyle = '#d4d4d8';
     ctx.fillRect(0, 0, out.width, out.height);
+  } else if (layout === 'strip-blueprint' && !customBgSelected) {
+    drawEngineeringGrid(ctx, out.width, out.height);
+  } else if (layout === 'strip-cafe-kraft' && !customBgSelected) {
+    ctx.fillStyle = '#dfcbb0';
+    ctx.fillRect(0, 0, out.width, out.height);
+    drawCoffeeRing(ctx, out.width - 78, 84, 48);
+    drawCoffeeRing(ctx, 84, out.height - 92, 54);
+  } else if (layout === 'strip-tarot' && !customBgSelected) {
+    ctx.fillStyle = '#090d16';
+    ctx.fillRect(0, 0, out.width, out.height);
+  } else if (layout === 'strip-checker' && !customBgSelected) {
+    ctx.fillStyle = '#fff1f2';
+    ctx.fillRect(0, 0, out.width, out.height);
+    drawCheckerStrip(ctx, 0, 0, out.width, 32, 20, '#18181b', '#ffffff');
+    drawCheckerStrip(ctx, 0, out.height - 32, out.width, 32, 20, '#18181b', '#ffffff');
   } else {
     let effBg = bgChoice;
     if (!customBgSelected) {
@@ -1331,6 +1628,8 @@ function buildPhotoStripCanvas(stripData, layout, footerTitle, footerSub, waterm
     layout === 'strip-film35' ||
     layout === 'strip-arcade' ||
     layout === 'strip-vhs-sleeve' ||
+    layout === 'strip-blueprint' ||
+    layout === 'strip-tarot' ||
     ['midnight-dark', 'starry-night', 'retro-grid', 'dark-chrome'].includes(bgChoice);
 
   // Header & Dekorasi Bingkai per Tema
@@ -1574,6 +1873,54 @@ function buildPhotoStripCanvas(stripData, layout, footerTitle, footerSub, waterm
     ctx.fillStyle = '#e4e4e7';
     ctx.font = 'bold 17px "Space Mono", monospace';
     ctx.fillText('BATTERY   •   DOT MATRIX POCKET STUDIO', 62, 68);
+  } else if (layout === 'strip-blueprint') {
+    ctx.strokeStyle = '#7dd3fc';
+    ctx.lineWidth = 4;
+    ctx.strokeRect(22, 22, out.width - 44, out.height - 44);
+    ctx.fillStyle = '#e0f2fe';
+    ctx.font = 'bold 21px "Space Mono", monospace';
+    ctx.fillText(`SPEC SHEET // ${footerTitle.slice(0, 14)}`, 38, 56);
+    ctx.textAlign = 'right';
+    ctx.fillStyle = '#7dd3fc';
+    ctx.font = 'bold 16px "Space Mono", monospace';
+    ctx.fillText('DEV: @IMAM_MAAJIID', out.width - 38, 56);
+    ctx.textAlign = 'left';
+  } else if (layout === 'strip-cafe-kraft') {
+    ctx.strokeStyle = '#78350f';
+    ctx.lineWidth = 4;
+    ctx.setLineDash([12, 8]);
+    ctx.strokeRect(24, 24, out.width - 48, out.height - 48);
+    ctx.setLineDash([]);
+    ctx.fillStyle = '#451a03';
+    ctx.font = 'italic bold 32px Georgia, serif';
+    ctx.textAlign = 'center';
+    ctx.fillText(`☕ ${footerTitle.slice(0, 14)} ROASTERY`, out.width / 2, 66);
+    ctx.textAlign = 'left';
+  } else if (layout === 'strip-tarot') {
+    ctx.strokeStyle = '#fbbf24';
+    ctx.lineWidth = 4;
+    ctx.strokeRect(24, 24, out.width - 48, out.height - 48);
+    ctx.lineWidth = 1.5;
+    ctx.strokeRect(34, 34, out.width - 68, out.height - 68);
+    drawEightPointStar(ctx, 56, 56, 15, '#fbbf24');
+    drawEightPointStar(ctx, out.width - 56, 56, 15, '#fbbf24');
+    ctx.fillStyle = '#fde68a';
+    ctx.font = 'bold 26px Georgia, serif';
+    ctx.textAlign = 'center';
+    ctx.fillText(`VI • ${footerTitle.slice(0, 16)}`, out.width / 2, 64);
+    ctx.textAlign = 'left';
+  } else if (layout === 'strip-checker') {
+    ctx.strokeStyle = '#e11d48';
+    ctx.lineWidth = 6;
+    ctx.strokeRect(24, 42, out.width - 48, out.height - 84);
+    ctx.strokeStyle = '#14b8a6';
+    ctx.lineWidth = 3;
+    ctx.strokeRect(32, 50, out.width - 64, out.height - 100);
+    ctx.fillStyle = '#9f1239';
+    ctx.font = 'italic bold 32px Georgia, serif';
+    ctx.textAlign = 'center';
+    ctx.fillText(`★ ${footerTitle.slice(0, 15)} DINER ★`, out.width / 2, 82);
+    ctx.textAlign = 'left';
   } else {
     ctx.strokeStyle = darkTheme ? 'rgba(255,255,255,0.22)' : 'rgba(15,23,42,0.16)';
     ctx.lineWidth = 4;
@@ -1810,6 +2157,23 @@ export function buildFinalPrintCanvas(rawComposite, config, layoutOverride, stud
       footerTitle,
       footerSub,
       watermarkLine,
+      studioOptions
+    );
+  }
+
+  const bespokeRenderer = BESPOKE_TEMPLATE_MAP[layout];
+  if (bespokeRenderer) {
+    return renderBespokeWithStickers(
+      bespokeRenderer,
+      {
+        photos: [rawComposite],
+        isStrip: false,
+        cols: 1,
+        rows: 1,
+        title: footerTitle,
+        sub: footerSub,
+        watermark: watermarkLine
+      },
       studioOptions
     );
   }
@@ -2368,6 +2732,276 @@ export function buildFinalPrintCanvas(rawComposite, config, layoutOverride, stud
       ctx.fillText(watermarkLine, out.width / 2, dcy + 36);
       ctx.textAlign = 'left';
     }
+  } else if (layout === 'pixel-winamp') {
+    out.width = 1520;
+    out.height = 1080;
+    ctx = out.getContext('2d');
+    ctx.fillStyle = '#18181b';
+    ctx.fillRect(0, 0, out.width, out.height);
+
+    ctx.strokeStyle = '#71717a';
+    ctx.lineWidth = 6;
+    ctx.strokeRect(32, 32, out.width - 64, out.height - 64);
+
+    // Header player Winamp klasik
+    const bar = ctx.createLinearGradient(0, 42, out.width, 42);
+    bar.addColorStop(0, '#1e293b');
+    bar.addColorStop(0.5, '#3b82f6');
+    bar.addColorStop(1, '#1e293b');
+    ctx.fillStyle = bar;
+    ctx.fillRect(46, 46, out.width - 92, 44);
+    ctx.fillStyle = '#fde047';
+    ctx.font = 'bold 21px "Space Mono", monospace';
+    ctx.fillText(`WINAMP DECK // ${footerTitle}.MP3`, 66, 76);
+
+    // Layar utama foto
+    const imgX = 56;
+    const imgY = 108;
+    const imgW = out.width - 112;
+    const imgH = out.height - 290;
+    drawCover(ctx, rawComposite, imgX, imgY, imgW, imgH);
+    ctx.strokeStyle = '#52525b';
+    ctx.lineWidth = 4;
+    ctx.strokeRect(imgX, imgY, imgW, imgH);
+
+    // Panel EQ Spectrum & LCD Bawah
+    ctx.fillStyle = '#090d16';
+    ctx.fillRect(56, imgY + imgH + 20, 420, 128);
+    ctx.strokeStyle = '#475569';
+    ctx.lineWidth = 3;
+    ctx.strokeRect(56, imgY + imgH + 20, 420, 128);
+    ctx.fillStyle = '#a7f432';
+    ctx.font = 'bold 34px "Space Mono", monospace';
+    ctx.fillText('02:48 • 128K', 82, imgY + imgH + 74);
+    ctx.fillStyle = '#38bdf8';
+    ctx.font = 'bold 17px "Space Mono", monospace';
+    ctx.fillText(watermarkLine || footerSub, 82, imgY + imgH + 118);
+
+    ctx.fillStyle = '#090d16';
+    ctx.fillRect(496, imgY + imgH + 20, out.width - 552, 128);
+    ctx.strokeRect(496, imgY + imgH + 20, out.width - 552, 128);
+    drawEqBars(ctx, 520, imgY + imgH + 34, out.width - 600, 100, 26);
+  } else if (layout === 'blueprint-mech') {
+    out.width = 1560;
+    out.height = 1080;
+    ctx = out.getContext('2d');
+    drawEngineeringGrid(ctx, out.width, out.height);
+
+    ctx.strokeStyle = '#e0f2fe';
+    ctx.lineWidth = 5;
+    ctx.strokeRect(42, 42, out.width - 84, out.height - 84);
+
+    // Garis dimensi teknik atas
+    ctx.fillStyle = '#bae6fd';
+    ctx.font = 'bold 18px "Space Mono", monospace';
+    ctx.fillText('◀────────────── SCALE 1:1 // FRAME_REF_A0 ──────────────▶', 84, 82);
+
+    const imgX = 76;
+    const imgY = 102;
+    const imgW = out.width - 152;
+    const imgH = out.height - 252;
+    drawCover(ctx, rawComposite, imgX, imgY, imgW, imgH);
+    ctx.strokeStyle = '#ffffff';
+    ctx.lineWidth = 4;
+    ctx.strokeRect(imgX, imgY, imgW, imgH);
+
+    // Etiket Teknik Mekatronika (Title Block CAD di kanan bawah)
+    const tbW = 696;
+    const tbH = 98;
+    const tbX = out.width - 76 - tbW;
+    const tbY = out.height - 56 - tbH;
+    const divX = tbX + 340;
+    ctx.fillStyle = 'rgba(12, 74, 110, 0.92)';
+    ctx.fillRect(tbX, tbY, tbW, tbH);
+    ctx.strokeStyle = '#e0f2fe';
+    ctx.lineWidth = 3;
+    ctx.strokeRect(tbX, tbY, tbW, tbH);
+    ctx.beginPath();
+    ctx.moveTo(divX, tbY);
+    ctx.lineTo(divX, tbY + tbH);
+    ctx.stroke();
+
+    ctx.fillStyle = '#ffffff';
+    ctx.font = 'bold 21px "Space Mono", monospace';
+    ctx.fillText(footerTitle.slice(0, 18), tbX + 16, tbY + 42, 310);
+    ctx.fillStyle = '#7dd3fc';
+    ctx.font = '15px "Space Mono", monospace';
+    ctx.fillText(footerSub.slice(0, 24), tbX + 16, tbY + 76, 310);
+
+    ctx.fillStyle = '#fde68a';
+    ctx.font = 'bold 17px "Space Mono", monospace';
+    ctx.fillText('DWG: @IMAM_MAAJIID', divX + 16, tbY + 42, tbW - 372);
+    ctx.fillStyle = '#e0f2fe';
+    ctx.font = '13.5px "Space Mono", monospace';
+    ctx.fillText(watermarkLine || 'REV. 02 • CAD-OK', divX + 16, tbY + 76, tbW - 372);
+  } else if (layout === 'tarot-gold') {
+    out.width = 1360;
+    out.height = 1760;
+    ctx = out.getContext('2d');
+    ctx.fillStyle = '#090d16';
+    ctx.fillRect(0, 0, out.width, out.height);
+
+    ctx.strokeStyle = '#fbbf24';
+    ctx.lineWidth = 7;
+    ctx.strokeRect(48, 48, out.width - 96, out.height - 96);
+    ctx.lineWidth = 2.5;
+    ctx.strokeRect(68, 68, out.width - 136, out.height - 136);
+
+    drawEightPointStar(ctx, 108, 108, 22, '#fbbf24');
+    drawEightPointStar(ctx, out.width - 108, 108, 22, '#fbbf24');
+    drawEightPointStar(ctx, 108, out.height - 108, 22, '#fbbf24');
+    drawEightPointStar(ctx, out.width - 108, out.height - 108, 22, '#fbbf24');
+
+    ctx.fillStyle = '#fde68a';
+    ctx.font = 'bold 34px Georgia, serif';
+    ctx.textAlign = 'center';
+    ctx.fillText('✦   VI  •  LA MÉMOIRE   ✦', out.width / 2, 126);
+
+    const imgX = 112;
+    const imgY = 170;
+    const imgW = out.width - 224;
+    const imgH = out.height - 380;
+    drawCover(ctx, rawComposite, imgX, imgY, imgW, imgH);
+    ctx.strokeStyle = '#f59e0b';
+    ctx.lineWidth = 5;
+    ctx.strokeRect(imgX, imgY, imgW, imgH);
+
+    ctx.fillStyle = '#fbbf24';
+    ctx.font = 'bold 42px Georgia, serif';
+    ctx.fillText(footerTitle, out.width / 2, out.height - 136);
+    ctx.fillStyle = '#fde68a';
+    ctx.font = '20px "Space Mono", monospace';
+    ctx.fillText(watermarkLine || footerSub, out.width / 2, out.height - 94);
+    ctx.textAlign = 'left';
+  } else if (layout === 'cyber-radar') {
+    out.width = 1540;
+    out.height = 1080;
+    ctx = out.getContext('2d');
+    ctx.fillStyle = '#090d16';
+    ctx.fillRect(0, 0, out.width, out.height);
+
+    // Visor sudut terpotong 45 derajat
+    const px = 48;
+    const py = 48;
+    const pw = out.width - 96;
+    const ph = out.height - 96;
+    const cut = 54;
+    ctx.strokeStyle = '#38bdf8';
+    ctx.lineWidth = 5;
+    ctx.beginPath();
+    ctx.moveTo(px + cut, py);
+    ctx.lineTo(px + pw - cut, py);
+    ctx.lineTo(px + pw, py + cut);
+    ctx.lineTo(px + pw, py + ph - cut);
+    ctx.lineTo(px + pw - cut, py + ph);
+    ctx.lineTo(px + cut, py + ph);
+    ctx.lineTo(px, py + ph - cut);
+    ctx.lineTo(px, py + cut);
+    ctx.closePath();
+    ctx.stroke();
+
+    const imgX = 92;
+    const imgY = 110;
+    const imgW = out.width - 184;
+    const imgH = out.height - 234;
+    drawCover(ctx, rawComposite, imgX, imgY, imgW, imgH);
+
+    // Bracket crosshair 4 sudut foto
+    ctx.strokeStyle = '#f59e0b';
+    ctx.lineWidth = 6;
+    const b = 40;
+    [[imgX, imgY, 1, 1], [imgX + imgW, imgY, -1, 1], [imgX, imgY + imgH, 1, -1], [imgX + imgW, imgY + imgH, -1, -1]].forEach(([cx, cy, dx, dy]) => {
+      ctx.beginPath();
+      ctx.moveTo(cx + dx * b, cy);
+      ctx.lineTo(cx, cy);
+      ctx.lineTo(cx, cy + dy * b);
+      ctx.stroke();
+    });
+
+    ctx.fillStyle = '#38bdf8';
+    ctx.font = 'bold 21px "Space Mono", monospace';
+    ctx.fillText(`SYS.OPTIC // ${footerTitle}  [LOCKED]`, imgX, 90);
+    ctx.textAlign = 'right';
+    ctx.fillStyle = '#f59e0b';
+    ctx.fillText('TARGET_REC ● ACTIVE', imgX + imgW, 90);
+    ctx.textAlign = 'left';
+
+    ctx.fillStyle = '#e2e8f0';
+    ctx.font = '19px "Space Mono", monospace';
+    ctx.fillText(watermarkLine || footerSub, imgX, out.height - 76);
+  } else if (layout === 'checker-diner') {
+    out.width = 1520;
+    out.height = 1080;
+    ctx = out.getContext('2d');
+    ctx.fillStyle = '#fff1f2';
+    ctx.fillRect(0, 0, out.width, out.height);
+
+    drawCheckerStrip(ctx, 0, 0, out.width, 48, 28, '#18181b', '#ffffff');
+    drawCheckerStrip(ctx, 0, out.height - 48, out.width, 48, 28, '#18181b', '#ffffff');
+
+    ctx.strokeStyle = '#e11d48';
+    ctx.lineWidth = 8;
+    ctx.strokeRect(48, 68, out.width - 96, out.height - 136);
+    ctx.strokeStyle = '#14b8a6';
+    ctx.lineWidth = 4;
+    ctx.strokeRect(62, 82, out.width - 124, out.height - 164);
+
+    const imgX = 88;
+    const imgY = 128;
+    const imgW = out.width - 176;
+    const imgH = out.height - 280;
+    drawCover(ctx, rawComposite, imgX, imgY, imgW, imgH);
+    ctx.strokeStyle = '#e11d48';
+    ctx.lineWidth = 5;
+    ctx.strokeRect(imgX, imgY, imgW, imgH);
+
+    ctx.fillStyle = '#9f1239';
+    ctx.font = 'italic bold 34px Georgia, serif';
+    ctx.textAlign = 'center';
+    ctx.fillText(`★  ${footerTitle} DRIVE-IN DINER  ★`, out.width / 2, 114);
+    ctx.fillStyle = '#0f766e';
+    ctx.font = 'bold 21px "Space Mono", monospace';
+    ctx.fillText(watermarkLine || footerSub, out.width / 2, out.height - 96);
+    ctx.textAlign = 'left';
+  } else if (layout === 'album-vinyl') {
+    out.width = 1660;
+    out.height = 1120;
+    ctx = out.getContext('2d');
+    drawBackgroundPattern(ctx, out.width, out.height, studioOptions.bgPatternId || 'midnight-dark');
+
+    // Piringan hitam mengintip dari sisi kanan cover LP
+    drawVinylDisc(ctx, 1170, out.height / 2, 410);
+
+    // Sleeve kiri
+    const sx = 86;
+    const sy = 90;
+    const sw = 980;
+    const sh = out.height - 180;
+    ctx.save();
+    ctx.shadowColor = 'rgba(0,0,0,0.55)';
+    ctx.shadowBlur = 30;
+    ctx.fillStyle = '#faf8f3';
+    ctx.fillRect(sx, sy, sw, sh);
+    ctx.restore();
+    ctx.strokeStyle = '#18181b';
+    ctx.lineWidth = 6;
+    ctx.strokeRect(sx, sy, sw, sh);
+
+    const imgX = sx + 38;
+    const imgY = sy + 38;
+    const imgW = sw - 76;
+    const imgH = sh - 170;
+    drawCover(ctx, rawComposite, imgX, imgY, imgW, imgH);
+    ctx.strokeStyle = '#18181b';
+    ctx.lineWidth = 3;
+    ctx.strokeRect(imgX, imgY, imgW, imgH);
+
+    ctx.fillStyle = '#18181b';
+    ctx.font = 'bold 34px Georgia, serif';
+    ctx.fillText(`${footerTitle} (LP EDITION)`, imgX, sy + sh - 76);
+    ctx.fillStyle = '#52525b';
+    ctx.font = '19px "Space Mono", monospace';
+    ctx.fillText(`33⅓ RPM STEREO  •  ${watermarkLine || footerSub}`, imgX, sy + sh - 38);
   } else {
     out.width = 1500;
     out.height = 1000;
@@ -2517,7 +3151,7 @@ export function renderTemplatePreviewDataUrl(templateId, isStrip = false, userRa
   const url = thumb.toDataURL('image/jpeg', 0.82);
 
   if (!hasUserSource) {
-    if (frameThumbCache.size > 48) frameThumbCache.clear();
+    if (frameThumbCache.size > 96) frameThumbCache.clear();
     frameThumbCache.set(cacheKey, url);
   }
   return url;

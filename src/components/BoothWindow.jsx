@@ -1,3 +1,4 @@
+import { BRAND_INFO } from '../modules/config.js';
 import { PRINT_TEMPLATES, STRIP_TEMPLATES, renderTemplatePreviewDataUrl } from '../modules/renderer.js';
 import { Dock } from './reactbits/Dock.jsx';
 
@@ -56,13 +57,17 @@ export function BoothWindow({
           }
         ]
       : []),
-    {
-      id: 'undo',
-      icon: 'ico-undo',
-      label: 'Undo [Z]',
-      onClick: actions.undoLastFrame,
-      disabled: hud.isShooting || (!hud.hasActiveFrame && hud.frameCount === 0 && !hud.isLdrGuest)
-    },
+    ...(!isStrip
+      ? [
+          {
+            id: 'undo',
+            icon: 'ico-undo',
+            label: 'Undo [Z]',
+            onClick: actions.undoLastFrame,
+            disabled: hud.isShooting || (!hud.hasActiveFrame && hud.frameCount === 0 && !hud.isLdrGuest)
+          }
+        ]
+      : []),
     {
       id: 'shoot',
       icon: 'ico-shutter',
@@ -222,6 +227,17 @@ export function BoothWindow({
                       </option>
                     ))}
                   </select>
+
+                  <button
+                    type="button"
+                    id="btnToggleStripGuide"
+                    className={`win-btn ${hud.showStripGuide ? 'active' : ''}`}
+                    aria-pressed={Boolean(hud.showStripGuide)}
+                    onClick={actions.toggleStripGuide}
+                    title="Tampilkan atau sembunyikan garis panduan crop di viewfinder"
+                  >
+                    <span>Panduan</span>
+                  </button>
                 </>
               )}
 
@@ -309,8 +325,9 @@ export function BoothWindow({
             <div className="flex flex-wrap items-center justify-between gap-2 text-[10.5px] font-mono">
               <span className="font-bold text-[#a7f432]">{hud.prompt}</span>
               <span className="text-[#93c5fd] shrink-0">
-                Filter: <strong>{hud.filterName}</strong> | Bingkai:{' '}
-                <strong>{activeFrameMeta.name.replace(' ★', '')}</strong> | {hud.frameCount}/{hud.maxFrames}
+                Filter: <strong>{hud.filterName}</strong> | {isStrip ? 'Tema' : 'Bingkai'}:{' '}
+                <strong>{activeFrameMeta.name.replace(' ★', '')}</strong> |{' '}
+                {isStrip ? `Pose: ${hud.frameCount}/${hud.maxFrames}` : `${hud.frameCount}/${hud.maxFrames}`}
               </span>
             </div>
           </div>
@@ -323,11 +340,20 @@ export function BoothWindow({
 
       {/* Status bar Windows XP */}
       <div className="os-statusbar">
-        <span>
-          Kendali: {hud.isDemoMode ? 'Virtual Demo Cam (Mouse)' : hud.inputMode === 'gesture' ? 'Gestur Tangan Offline' : 'Mouse / Sentuh'}
+        <span className="truncate">
+          <span className="hidden sm:inline">Kendali: </span>
+          {hud.isDemoMode ? 'Demo Cam' : hud.inputMode === 'gesture' ? 'Gestur Offline' : 'Mouse / Sentuh'}
         </span>
-        <span id="statusCenter">Kandra Studio XP Engine</span>
-        <span>{hud.fps} FPS</span>
+        <a
+          id="statusCenter"
+          href={BRAND_INFO.creatorInstagramUrl}
+          target="_blank"
+          rel="noopener noreferrer"
+          className="shrink-0 font-bold text-[#0f3a8a] no-underline hover:underline"
+        >
+          <span className="hidden sm:inline">Created by </span>IG: {BRAND_INFO.creatorHandle}
+        </a>
+        <span className="shrink-0">{hud.fps} FPS</span>
       </div>
     </section>
   );

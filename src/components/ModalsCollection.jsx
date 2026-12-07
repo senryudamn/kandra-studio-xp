@@ -1,3 +1,4 @@
+import { BRAND_INFO } from '../modules/config.js';
 import { PRINT_TEMPLATES } from '../modules/renderer.js';
 import { FILTERS } from '../modules/filters.js';
 import { SAWERIA_URL } from '../modules/pro.js';
@@ -180,9 +181,18 @@ export function SupportModal({ open, saweriaQrUrl, onClose, onOpenPro }) {
               <img src={saweriaQrUrl} alt="QR Code Saweria Kandra Studio" className="saweria-qr" />
             )}
             <div className="flex flex-col gap-2">
-              <h3 className="text-sm font-bold text-[#0a246a]">Suka Photobooth Retro Ini?</h3>
+              <h3 className="text-sm font-bold text-[#0a246a]">Suka Karya {BRAND_INFO.creatorHandle}?</h3>
               <p className="text-xs leading-relaxed text-slate-700">
-                Scan QR Saweria di samping atau buka link Saweria untuk traktir kopi &amp; bantu server peer-to-peer tetap gratis!
+                Follow Instagram{' '}
+                <a
+                  href={BRAND_INFO.creatorInstagramUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="font-bold text-[#1d4ed8] underline"
+                >
+                  {BRAND_INFO.creatorHandle}
+                </a>{' '}
+                atau scan QR Saweria untuk traktir kopi &amp; bantu server peer-to-peer tetap gratis!
               </p>
               <a
                 href={SAWERIA_URL}

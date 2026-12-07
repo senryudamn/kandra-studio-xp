@@ -321,8 +321,6 @@ export class ProManager {
     this.contextReason = '';
     this.lastStatus = null;
 
-    injectProStyles();
-    this._mountModal();
     this.verifyStoredPass();
   }
 
@@ -481,6 +479,11 @@ export class ProManager {
         remainingText: this.getRemainingText()
       });
     } else {
+      if (!this.modalEl) {
+        injectProStyles();
+        this._mountModal();
+        this._syncModalState();
+      }
       this.modalEl.classList.remove('hidden');
     }
     if (this.isProActive()) {

@@ -57,11 +57,29 @@ export function AboutWindow({
 
       <div className="about-body">
         <div className="about-hero">
-          <div className="about-hero-badge">{BRAND_INFO.personalBadge}</div>
+          <div className="mb-2 flex flex-wrap items-center gap-2">
+            <span className="about-hero-badge mb-0">{BRAND_INFO.personalBadge}</span>
+            <a
+              href={BRAND_INFO.creatorInstagramUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex items-center gap-1 rounded-[3px] border border-white/40 bg-white/15 px-2.5 py-0.5 font-mono text-[10.5px] font-bold text-white transition-colors hover:bg-white/25"
+            >
+              IG: {BRAND_INFO.creatorHandle} ↗
+            </a>
+          </div>
           <h1>Kandra Studio XP: Retro Gesture Photobooth</h1>
           <p>
-            Photobooth bergaya Windows XP langsung di browser. Bisa foto pakai gestur tangan tanpa sentuh layar,
-            pilih 14 desain bingkai unik &amp; 16 tema Foto Strip, hingga foto bareng jarak jauh (LDR) real-time.
+            Photobooth bergaya Windows XP langsung di browser, dirancang &amp; dibuat oleh{' '}
+            <a
+              href={BRAND_INFO.creatorInstagramUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="font-bold underline decoration-[#a7f432] underline-offset-2 text-white"
+            >
+              {BRAND_INFO.creatorHandle}
+            </a>
+            . Bisa foto pakai gestur tangan offline, pilih 24 bingkai unik &amp; 24 tema Foto Strip, hingga foto bareng LDR real-time.
           </p>
         </div>
 
@@ -74,9 +92,9 @@ export function AboutWindow({
             <span className="inline-block w-fit rounded bg-[#e0ebff] px-2 py-0.5 font-mono text-[10px] font-bold text-[#0f3a8a]">
               LANGKAH 01
             </span>
-            <h3 className="text-[13px] font-bold text-slate-900">Buat Bingkai Tangan / Mouse</h3>
+            <h3 className="text-[13px] font-bold text-slate-900">Kontrol Gestur &amp; Mouse</h3>
             <p className="text-[12px] leading-relaxed text-slate-700">
-              Arahkan kedua tangan membentuk wajik (◇) atau cukup seret mouse di layar kamera untuk membuat bingkai foto.
+              Mode Bingkai Bebas: bentuk wajik (◇) atau seret mouse. Mode Strip 4-Cut: tahan telapak tangan (🖐️) untuk mulai &amp; jepit jari (🤏) ganti filter.
             </p>
           </div>
 
@@ -86,7 +104,7 @@ export function AboutWindow({
             </span>
             <h3 className="text-[13px] font-bold text-slate-900">Pilih Filter &amp; Desain Bingkai</h3>
             <p className="text-[12px] leading-relaxed text-slate-700">
-              Pilih dari <CountUp to={18} /> filter Y2K/VHS/Digicam dan lihat langsung pratinjau visual 14 bingkai &amp; 16 tema Photo Strip.
+              Pilih dari <CountUp to={18} /> filter Y2K/VHS/Digicam dan lihat langsung pratinjau visual 24 bingkai &amp; 24 tema Photo Strip.
             </p>
           </div>
 

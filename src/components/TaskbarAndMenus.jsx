@@ -118,7 +118,7 @@ export function StartMenu({
         <div>
           <div className="start-user-name">{BRAND_INFO.brandName}</div>
           <div className="start-user-sub">
-            {isPro ? 'Edisi Kandra Pro Aktif' : 'Edition XP • Browser Photobooth'}
+            {isPro ? 'Edisi Kandra Pro Aktif' : `Dibuat oleh ${BRAND_INFO.creatorHandle}`}
           </div>
         </div>
       </div>
@@ -131,7 +131,7 @@ export function StartMenu({
             </svg>
             <div>
               <strong>Buka Kandra Studio</strong>
-              <span>Gestur, Strip &amp; 14 Bingkai</span>
+              <span>Gestur, Strip &amp; 24 Bingkai</span>
             </div>
           </button>
 
