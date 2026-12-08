@@ -9,6 +9,15 @@ import {
 } from './filters.js';
 import { BRAND_INFO } from './config.js';
 import {
+  CUSTOM_BLANK_FRAME_ID,
+  CUSTOM_BLANK_STRIP_ID,
+  recordFrameSlot,
+  resetRecordedSlots,
+  renderCustomBlankFrame,
+  resizeCanvasToTargetSize,
+  renderInteractiveFrameOverlay
+} from './frameSlotEngine.js';
+import {
   renderNewspaperEditorial,
   renderWeddingLace,
   renderWavyMascot,
@@ -53,40 +62,41 @@ const BESPOKE_TEMPLATE_MAP = {
 // Area kamera 16:9 pada Mode Foto Strip (menyisakan ruang lega untuk HUD bawah & panel preview kanan)
 export const STRIP_CAM_RECT = { x: 18, y: 40, w: 896, h: 504 };
 
+// Semua 24 Desain Bingkai Preset 100% GRATIS! (Yang Pro adalah Bingkai Kosongan Kustom)
 export const PRINT_TEMPLATES = [
   { id: 'xp-viewer', name: 'XP Picture Viewer', desc: 'Jendela Windows XP Luna klasik', badge: 'KLASIK', isPro: false },
   { id: 'polaroid-4r', name: 'Polaroid 4R', desc: 'Kertas Polaroid archival retro', badge: '4R', isPro: false },
   { id: 'newspaper-edition', name: 'Koran Edisi Khusus', desc: 'Halaman depan koran vintage & sketsa kota', badge: 'KORAN', isPro: false },
   { id: 'wavy-botanical', name: 'Kelinci Awan Organik', desc: 'Potongan gelombang awan & ilustrasi kelinci', badge: 'AWAN', isPro: false },
-  { id: 'receipt-lyfe', name: 'Struk Kasir Studio', desc: 'Struk monokrom asimetris & barcode belanja', badge: 'STRUK', isPro: false },
+  { id: 'receipt-lyfe', name: 'Struk Kasir Studio', desc: 'Struk monokrom asimetris 5 foto & barcode belanja', badge: 'STRUK', isPro: false },
   { id: 'theater-ticket', name: 'Tiket Bioskop Vintage', desc: 'Karcis marun tepi berlekuk & stub barcode', badge: 'TIKET', isPro: false },
-  { id: 'every-moment', name: 'Every Moment Cobalt', desc: 'Gradasi biru kobalt & kapsul pil sudut bulat', badge: 'COBALT', isPro: false },
+  { id: 'every-moment', name: 'Every Moment Cobalt', desc: 'Gradasi biru kobalt & 4 kapsul pil sudut bulat', badge: 'COBALT', isPro: false },
   { id: 'borderless', name: 'Full Borderless', desc: 'Foto penuh tanpa bingkai luar', badge: 'FULL', isPro: false },
   { id: 'mac-aqua', name: 'Mac Aqua 2001', desc: 'Pinstripe perak & tombol Aqua', badge: 'OS9', isPro: false },
   { id: 'zine-riso', name: 'Indie Riso Zine', desc: 'Cetakan majalah indie & halftone', badge: 'ZINE', isPro: false },
   { id: 'postage-airmail', name: 'Kartu Pos Airmail', desc: 'Tepi perangko bergigi & cap pos', badge: 'POS', isPro: false },
   { id: 'blueprint-mech', name: 'Blueprint Teknik CAD', desc: 'Kertas teknik grid by @imam_maajiid', badge: 'CAD', isPro: false },
-  { id: 'wedding-lace', name: 'Renda Pengantin Emerald ★', desc: 'Beludru emerald & renda bunga pita krem', badge: 'PRO', isPro: true },
-  { id: 'boarding-pass', name: 'Boarding Pass Air ★', desc: 'Pas naik pesawat sobekan QR & kode rute', badge: 'PRO', isPro: true },
-  { id: 'airplane-red', name: 'Tiket Maskapai Merah ★', desc: 'Garis merah vertikal & film monokrom', badge: 'PRO', isPro: true },
-  { id: 'pixel-arcade', name: 'Kabinet Arcade 3D ★', desc: 'Mesin dingdong 3D joystick & tombol neon', badge: 'PRO', isPro: true },
-  { id: 'y2k-pop', name: 'Kolase Y2K Pixel ★', desc: 'L-frame navy hiasan headphone, digicam & wave', badge: 'PRO', isPro: true },
-  { id: 'comic-hero', name: 'Komik Split Dwi-Warna ★', desc: 'Panel komik merah-biru jaring & stiker hello', badge: 'PRO', isPro: true },
-  { id: 'rad-doodle', name: 'Doodle Catur Kuning ★', desc: 'Grid kuning catur biru & awan corat-coret', badge: 'PRO', isPro: true },
-  { id: 'film-35mm', name: 'Film 35mm Cinema ★', desc: 'Roll film negatif 35mm Kodak', badge: 'PRO', isPro: true },
-  { id: 'magazine-cover', name: 'Magazine Cover ★', desc: 'Sampul majalah mode editorial', badge: 'PRO', isPro: true },
-  { id: 'cassette-jcard', name: 'Kaset Tape J-Card ★', desc: 'Cover mixtape kaset era 90an', badge: 'PRO', isPro: true },
-  { id: 'tarot-gold', name: 'Kartu Tarot Emas ★', desc: 'Beludru navy & ornamen foil emas', badge: 'PRO', isPro: true },
-  { id: 'album-vinyl', name: 'Vinyl LP Gatefold ★', desc: 'Sampul piringan hitam 33⅓ RPM', badge: 'PRO', isPro: true }
+  { id: 'wedding-lace', name: 'Renda Pengantin Emerald', desc: 'Beludru emerald & renda bunga pita krem', badge: 'RENDA', isPro: false },
+  { id: 'boarding-pass', name: 'Boarding Pass Air', desc: 'Pas naik pesawat sobekan QR & kode rute', badge: 'FLIGHT', isPro: false },
+  { id: 'airplane-red', name: 'Tiket Maskapai Merah', desc: 'Garis merah vertikal & film monokrom', badge: 'TIKET', isPro: false },
+  { id: 'pixel-arcade', name: 'Kabinet Arcade 3D', desc: 'Mesin dingdong 3D joystick & tombol neon', badge: 'ARCADE', isPro: false },
+  { id: 'y2k-pop', name: 'Kolase Y2K Pixel', desc: 'L-frame navy hiasan headphone, digicam & wave', badge: 'Y2K', isPro: false },
+  { id: 'comic-hero', name: 'Komik Split Dwi-Warna', desc: 'Panel komik merah-biru jaring & stiker hello', badge: 'KOMIK', isPro: false },
+  { id: 'rad-doodle', name: 'Doodle Catur Kuning', desc: 'Grid kuning catur biru & awan corat-coret', badge: 'DOODLE', isPro: false },
+  { id: 'film-35mm', name: 'Film 35mm Cinema', desc: 'Roll film negatif 35mm Kodak', badge: '35MM', isPro: false },
+  { id: 'magazine-cover', name: 'Magazine Cover', desc: 'Sampul majalah mode editorial', badge: 'COVER', isPro: false },
+  { id: 'cassette-jcard', name: 'Kaset Tape J-Card', desc: 'Cover mixtape kaset era 90an', badge: 'KASET', isPro: false },
+  { id: 'tarot-gold', name: 'Kartu Tarot Emas', desc: 'Beludru navy & ornamen foil emas', badge: 'TAROT', isPro: false },
+  { id: 'album-vinyl', name: 'Vinyl LP Gatefold', desc: 'Sampul piringan hitam 33⅓ RPM', badge: 'VINYL', isPro: false }
 ];
 
-// 24 Tema Foto Strip Unik (12 Gratis + 12 Pro) — simetris rapi di grid 2, 3 & 4 kolom
+// Semua 24 Tema Foto Strip Unik 100% GRATIS!
 export const STRIP_TEMPLATES = [
   { id: 'strip-xp', name: 'XP Photo Strip', desc: 'Jendela biru Windows XP Luna', isPro: false, pBg: '#ece9d8', pAcc: '#0058e6', pTxt: '#0a246a' },
   { id: 'strip-classic-white', name: 'Classic 4-Cut Putih', desc: 'Minimalis galeri Korea putih', isPro: false, pBg: '#faf8f3', pAcc: '#1e293b', pTxt: '#111827' },
   { id: 'strip-newspaper', name: 'Koran Edisi Khusus', desc: 'Halaman depan koran vintage & sketsa kota', isPro: false, pBg: '#ece8df', pAcc: '#141414', pTxt: '#141414' },
   { id: 'strip-wavy-mascot', name: 'Kelinci Awan Organik', desc: 'Potongan gelombang awan & ilustrasi kelinci', isPro: false, pBg: '#f7ebd6', pAcc: '#5e3c24', pTxt: '#3f2818' },
-  { id: 'strip-receipt', name: 'Struk Kasir Studio', desc: 'Struk split asimetris 2+3 & barcode belanja', isPro: false, pBg: '#fafafa', pAcc: '#171717', pTxt: '#171717' },
+  { id: 'strip-receipt', name: 'Struk Kasir Studio', desc: 'Struk split asimetris 5 foto & barcode belanja', isPro: false, pBg: '#fafafa', pAcc: '#171717', pTxt: '#171717' },
   { id: 'strip-theater', name: 'Tiket Bioskop Vintage', desc: 'Karcis marun tepi berlekuk & stub barcode', isPro: false, pBg: '#5b0e14', pAcc: '#991b1b', pTxt: '#f8efe2' },
   { id: 'strip-every-moment', name: 'Every Moment Cobalt', desc: 'Gradasi biru kobalt & kapsul pil sudut bulat', isPro: false, pBg: '#1d4ed8', pAcc: '#38bdf8', pTxt: '#ffffff' },
   { id: 'strip-noir', name: 'Midnight Noir', desc: 'Gelap elegan kontras tinggi', isPro: false, pBg: '#0f172a', pAcc: '#94a3b8', pTxt: '#f8fafc' },
@@ -94,18 +104,18 @@ export const STRIP_TEMPLATES = [
   { id: 'strip-postage', name: 'Prangko Pos Airmail', desc: 'Lubang perangko bergigi & pos', isPro: false, pBg: '#fffdf7', pAcc: '#dc2626', pTxt: '#1e3a8a' },
   { id: 'strip-blueprint', name: 'Blueprint Teknik Grid', desc: 'Biru teknik CAD + @imam_maajiid', isPro: false, pBg: '#0c4a6e', pAcc: '#38bdf8', pTxt: '#f0f9ff' },
   { id: 'strip-cafe-kraft', name: 'Kopi Kraft Paper', desc: 'Kertas kraft hangat + stempel kopi', isPro: false, pBg: '#e7d5bc', pAcc: '#78350f', pTxt: '#451a03' },
-  { id: 'strip-wedding-lace', name: 'Renda Pengantin Emerald ★', desc: 'Beludru emerald & renda bunga pita krem', isPro: true, pBg: '#1a3528', pAcc: '#efe4c8', pTxt: '#f7f1de' },
-  { id: 'strip-boarding', name: 'Boarding Pass Air ★', desc: 'Pas naik pesawat sobekan QR & kode rute', isPro: true, pBg: '#f8fafc', pAcc: '#7f1d1d', pTxt: '#0f172a' },
-  { id: 'strip-airplane-red', name: 'Tiket Maskapai Merah ★', desc: 'Garis merah vertikal & bingkai monokrom', isPro: true, pBg: '#fafaf9', pAcc: '#dc2626', pTxt: '#18181b' },
-  { id: 'strip-arcade', name: 'Kabinet Arcade 3D ★', desc: 'Mesin dingdong 3D joystick & tombol neon', isPro: true, pBg: '#1e1b4b', pAcc: '#facc15', pTxt: '#fde047' },
-  { id: 'strip-y2k', name: 'Kolase Y2K Pixel ★', desc: 'L-frame navy hiasan headphone, digicam & wave', isPro: true, pBg: '#0d2b66', pAcc: '#7dd3fc', pTxt: '#f8fafc' },
-  { id: 'strip-comic-hero', name: 'Komik Split Dwi-Warna ★', desc: 'Panel komik merah-biru jaring & stiker hello', isPro: true, pBg: '#0f172a', pAcc: '#dc2626', pTxt: '#facc15' },
-  { id: 'strip-rad-doodle', name: 'Doodle Catur Kuning ★', desc: 'Grid kuning catur biru & awan corat-coret', isPro: true, pBg: '#facc15', pAcc: '#1e40af', pTxt: '#1e293b' },
-  { id: 'strip-film35', name: 'Film 35mm Roll ★', desc: 'Bingkai seluloid lubang sprocket', isPro: true, pBg: '#141414', pAcc: '#f59e0b', pTxt: '#fde68a' },
-  { id: 'strip-scrapbook', name: 'Scrapbook Washi ★', desc: 'Selotip washi kertas grid', isPro: true, pBg: '#fef3c7', pAcc: '#d97706', pTxt: '#78350f' },
-  { id: 'strip-vhs-sleeve', name: 'VHS Tape Sleeve ★', desc: 'Sampul kaset video retro 80an', isPro: true, pBg: '#18181b', pAcc: '#ef4444', pTxt: '#facc15' },
-  { id: 'strip-handheld', name: 'Game Pocket Strip ★', desc: 'Casing konsol 90an & tombol A/B', isPro: true, pBg: '#d4d4d8', pAcc: '#374151', pTxt: '#1f2937' },
-  { id: 'strip-tarot', name: 'Tarot Emas Arcana ★', desc: 'Bingkai emas ganda & bulan sabit', isPro: true, pBg: '#090d16', pAcc: '#f59e0b', pTxt: '#fde68a' }
+  { id: 'strip-wedding-lace', name: 'Renda Pengantin Emerald', desc: 'Beludru emerald & renda bunga pita krem', isPro: false, pBg: '#1a3528', pAcc: '#efe4c8', pTxt: '#f7f1de' },
+  { id: 'strip-boarding', name: 'Boarding Pass Air', desc: 'Pas naik pesawat sobekan QR & kode rute', isPro: false, pBg: '#f8fafc', pAcc: '#7f1d1d', pTxt: '#0f172a' },
+  { id: 'strip-airplane-red', name: 'Tiket Maskapai Merah', desc: 'Garis merah vertikal & bingkai monokrom', isPro: false, pBg: '#fafaf9', pAcc: '#dc2626', pTxt: '#18181b' },
+  { id: 'strip-arcade', name: 'Kabinet Arcade 3D', desc: 'Mesin dingdong 3D joystick & tombol neon', isPro: false, pBg: '#1e1b4b', pAcc: '#facc15', pTxt: '#fde047' },
+  { id: 'strip-y2k', name: 'Kolase Y2K Pixel', desc: 'L-frame navy hiasan headphone, digicam & wave', isPro: false, pBg: '#0d2b66', pAcc: '#7dd3fc', pTxt: '#f8fafc' },
+  { id: 'strip-comic-hero', name: 'Komik Split Dwi-Warna', desc: 'Panel komik merah-biru jaring & stiker hello', isPro: false, pBg: '#0f172a', pAcc: '#dc2626', pTxt: '#facc15' },
+  { id: 'strip-rad-doodle', name: 'Doodle Catur Kuning', desc: 'Grid kuning catur biru & awan corat-coret', isPro: false, pBg: '#facc15', pAcc: '#1e40af', pTxt: '#1e293b' },
+  { id: 'strip-film35', name: 'Film 35mm Roll', desc: 'Bingkai seluloid lubang sprocket', isPro: false, pBg: '#141414', pAcc: '#f59e0b', pTxt: '#fde68a' },
+  { id: 'strip-scrapbook', name: 'Scrapbook Washi', desc: 'Selotip washi kertas grid', isPro: false, pBg: '#fef3c7', pAcc: '#d97706', pTxt: '#78350f' },
+  { id: 'strip-vhs-sleeve', name: 'VHS Tape Sleeve', desc: 'Sampul kaset video retro 80an', isPro: false, pBg: '#18181b', pAcc: '#ef4444', pTxt: '#facc15' },
+  { id: 'strip-handheld', name: 'Game Pocket Strip', desc: 'Casing konsol 90an & tombol A/B', isPro: false, pBg: '#d4d4d8', pAcc: '#374151', pTxt: '#1f2937' },
+  { id: 'strip-tarot', name: 'Tarot Emas Arcana', desc: 'Bingkai emas ganda & bulan sabit', isPro: false, pBg: '#090d16', pAcc: '#f59e0b', pTxt: '#fde68a' }
 ];
 
 export const BG_PATTERNS = [
@@ -867,6 +877,28 @@ function renderStripLiveStage(ctx, state) {
 }
 
 export function renderStage(ctx, state) {
+  if (state.liveFrameMode && !state.isGuestMirrorOnly && state.liveFrameCanvas && state.liveFrameTransform) {
+    renderInteractiveFrameOverlay(ctx, {
+      width: state.width,
+      height: state.height,
+      frameCanvas: state.liveFrameCanvas,
+      slots: state.liveFrameSlots || [],
+      transform: state.liveFrameTransform,
+      liveSourceCanvas: state.liveSourceCanvas,
+      customBgImage: state.customBgImage || null,
+      slotPhotos: state.liveSlotPhotos || [],
+      activeSlotIdx: state.activeSlotIdx || 0,
+      activeFilterId: state.activeFilterId || 'xp-classic',
+      phase: state.phase || 'IDLE',
+      countdownValue: state.countdownValue || 0,
+      zoomMode: state.liveZoomMode || 'focus',
+      flashAlpha: state.flashAlpha || 0,
+      isRecordingRecap: Boolean(state.isRecordingRecap),
+      timeSec: state.timeSec || 0
+    });
+    return;
+  }
+
   if (state.boothMode === 'strip' && !state.isGuestMirrorOnly) {
     renderStripLiveStage(ctx, state);
     return;
@@ -894,7 +926,9 @@ export function renderStage(ctx, state) {
 
   ctx.clearRect(0, 0, W, H);
 
-  if (phase === 'FRAME_COUNTDOWN' && backgroundCanvas) {
+  if (state.customBgImage) {
+    drawCover(ctx, state.customBgImage, 0, 0, W, H);
+  } else if (phase === 'FRAME_COUNTDOWN' && backgroundCanvas) {
     ctx.drawImage(backgroundCanvas, 0, 0, W, H);
   } else if (liveSourceCanvas) {
     ctx.drawImage(liveSourceCanvas, 0, 0, W, H);
@@ -1042,8 +1076,13 @@ export function renderCompositeRaw(backgroundCanvas, frames) {
 // =========================================================
 // 16 POLA LATAR, 8 TEMPLATE BINGKAI & 12 TEMA FOTO STRIP UNIK
 // =========================================================
-function drawBackgroundPattern(ctx, w, h, patternId = 'bliss-xp') {
+function drawBackgroundPattern(ctx, w, h, patternId = 'bliss-xp', customBgImage = null) {
   ctx.save();
+  if (customBgImage) {
+    drawCover(ctx, customBgImage, 0, 0, w, h);
+    ctx.restore();
+    return;
+  }
   if (patternId === 'cream-paper') {
     ctx.fillStyle = '#faf8f3';
     ctx.fillRect(0, 0, w, h);
@@ -1468,9 +1507,33 @@ function drawCoffeeRing(ctx, cx, cy, r = 52) {
   ctx.restore();
 }
 
-function renderBespokeWithStickers(bespokeRenderer, params, studioOptions) {
-  const out = document.createElement('canvas');
-  bespokeRenderer(out, params);
+function renderBespokeWithStickers(bespokeRenderer, params, studioOptions = {}) {
+  const inner = document.createElement('canvas');
+  bespokeRenderer(inner, params);
+
+  let out = inner;
+  if (studioOptions.customBgImage) {
+    const pad = Math.round(Math.min(inner.width, inner.height) * 0.065);
+    const wrapped = document.createElement('canvas');
+    wrapped.width = inner.width + pad * 2;
+    wrapped.height = inner.height + pad * 2;
+    const wCtx = wrapped.getContext('2d');
+    drawCover(wCtx, studioOptions.customBgImage, 0, 0, wrapped.width, wrapped.height);
+    wCtx.save();
+    wCtx.shadowColor = 'rgba(0, 0, 0, 0.5)';
+    wCtx.shadowBlur = 32;
+    wCtx.shadowOffsetY = 10;
+    wCtx.drawImage(inner, pad, pad);
+    wCtx.restore();
+    // Geser koordinat _slotRects agar klik & auto-zoom tetap 100% presisi 1:1!
+    wrapped._slotRects = (inner._slotRects || []).map((sl) => ({
+      ...sl,
+      x: sl.x + pad,
+      y: sl.y + pad
+    }));
+    out = wrapped;
+  }
+
   if (typeof studioOptions.drawStickers === 'function') {
     studioOptions.drawStickers(out.getContext('2d'), out.width, out.height);
   }
@@ -1480,8 +1543,22 @@ function renderBespokeWithStickers(bespokeRenderer, params, studioOptions) {
 function buildPhotoStripCanvas(stripData, layout, footerTitle, footerSub, watermarkLine, studioOptions = {}) {
   const photos = stripData.photos || [];
   const cols = Math.max(1, Math.min(3, Number(stripData.cols) || 1));
-  const rows = Math.max(1, Math.min(cols === 3 ? 2 : 3, Number(stripData.rows) || Math.min(3, photos.length || 1)));
-  const count = Math.min(photos.length, cols * rows);
+  const rows = Math.max(1, Math.min(cols === 3 ? 2 : 3, Number(stripData.rows) || Math.min(3, photos.length || 2)));
+  const count = Math.max(1, cols * rows);
+
+  if (layout === CUSTOM_BLANK_STRIP_ID || layout === CUSTOM_BLANK_FRAME_ID) {
+    const customOut = document.createElement('canvas');
+    renderCustomBlankFrame(customOut, {
+      photos,
+      customFrameConfig: studioOptions.customFrameConfig,
+      customBgImage: studioOptions.customBgImage || null,
+      watermark: watermarkLine
+    });
+    if (typeof studioOptions.drawStickers === 'function') {
+      studioOptions.drawStickers(customOut.getContext('2d'), customOut.width, customOut.height);
+    }
+    return customOut;
+  }
 
   const bespokeRenderer = BESPOKE_TEMPLATE_MAP[layout];
   if (bespokeRenderer) {
@@ -1494,7 +1571,8 @@ function buildPhotoStripCanvas(stripData, layout, footerTitle, footerSub, waterm
         rows,
         title: footerTitle,
         sub: footerSub,
-        watermark: watermarkLine
+        watermark: watermarkLine,
+        strictSlots: Boolean(studioOptions.strictSlots)
       },
       studioOptions
     );
@@ -1536,11 +1614,14 @@ function buildPhotoStripCanvas(stripData, layout, footerTitle, footerSub, waterm
   const out = document.createElement('canvas');
   out.width = padX * 2 + cols * slotW + (cols - 1) * gapX;
   out.height = headerH + rows * slotH + (rows - 1) * gapY + footerH;
+  resetRecordedSlots(out);
   const ctx = out.getContext('2d');
 
-  // Latar dasar masing-masing dari 12 tema unik
+  // Latar dasar masing-masing tema (atau foto latar kustom yang diupload pengguna)
   const customBgSelected = bgChoice && bgChoice !== 'bliss-xp';
-  if (layout === 'strip-film35') {
+  if (studioOptions.customBgImage) {
+    drawBackgroundPattern(ctx, out.width, out.height, bgChoice || 'bliss-xp', studioOptions.customBgImage);
+  } else if (layout === 'strip-film35') {
     ctx.fillStyle = '#141414';
     ctx.fillRect(0, 0, out.width, out.height);
   } else if (layout === 'strip-newspaper' && !customBgSelected) {
@@ -1950,14 +2031,22 @@ function buildPhotoStripCanvas(stripData, layout, footerTitle, footerSub, waterm
     }
     ctx.restore();
 
-    if (layout === 'strip-newspaper') {
-      ctx.save();
-      ctx.filter = 'grayscale(0.92) contrast(1.18) sepia(0.22)';
-      drawCover(ctx, photos[i], sx, sy, slotW, slotH);
-      ctx.filter = 'none';
-      ctx.restore();
+    const slotFilter = layout === 'strip-newspaper' ? 'grayscale(0.92) contrast(1.18) sepia(0.22)' : null;
+    recordFrameSlot(out, { x: sx, y: sy, w: slotW, h: slotH, radius: 0, shape: 'rect', slotFilter });
+    const slotSrc = photos[i] || (!studioOptions.strictSlots && photos.length > 0 ? photos[i % photos.length] : null);
+    if (slotSrc) {
+      if (slotFilter) {
+        ctx.save();
+        ctx.filter = slotFilter;
+        drawCover(ctx, slotSrc, sx, sy, slotW, slotH);
+        ctx.filter = 'none';
+        ctx.restore();
+      } else {
+        drawCover(ctx, slotSrc, sx, sy, slotW, slotH);
+      }
     } else {
-      drawCover(ctx, photos[i], sx, sy, slotW, slotH);
+      ctx.fillStyle = '#0f172a';
+      ctx.fillRect(sx, sy, slotW, slotH);
     }
 
     ctx.strokeStyle =
@@ -2124,7 +2213,26 @@ function buildPhotoStripCanvas(stripData, layout, footerTitle, footerSub, waterm
   return out;
 }
 
-export function buildFinalPrintCanvas(rawComposite, config, layoutOverride, studioOptions = {}) {
+function drawAndRecordPrintSlot(ctx, source, x, y, w, h) {
+  recordFrameSlot(ctx.canvas, { x, y, w, h, radius: 0, shape: 'rect' });
+  if (source) {
+    drawCover(ctx, source, x, y, w, h);
+  } else {
+    ctx.fillStyle = '#0f172a';
+    ctx.fillRect(x, y, w, h);
+  }
+}
+
+function applyCustomOutputSize(canvas, studioOptions = {}) {
+  const tw = Number(studioOptions.targetWidth) || 0;
+  const th = Number(studioOptions.targetHeight) || 0;
+  if (tw >= 240 && th >= 240 && !studioOptions.skipTargetResize) {
+    return resizeCanvasToTargetSize(canvas, tw, th, '#0b0f17', studioOptions.customBgImage || null);
+  }
+  return canvas;
+}
+
+export function buildFinalPrintCanvas(rawComposite, config = {}, layoutOverride, studioOptions = {}) {
   const isStrip = Boolean(rawComposite?._stripData?.isStrip);
   const layout = layoutOverride || (isStrip ? 'strip-xp' : config.printLayout || 'xp-viewer');
   const isPro = Boolean(studioOptions.isPro);
@@ -2150,8 +2258,29 @@ export function buildFinalPrintCanvas(rawComposite, config, layoutOverride, stud
   if (showDate) wmParts.push(nowStr);
   const watermarkLine = wmParts.join(' • ');
 
+  if (layout === CUSTOM_BLANK_FRAME_ID || layout === CUSTOM_BLANK_STRIP_ID) {
+    const customPhotos = isStrip
+      ? rawComposite?._stripData?.photos || []
+      : Array.isArray(rawComposite?._slotPhotos)
+        ? rawComposite._slotPhotos
+        : rawComposite
+          ? [rawComposite]
+          : [];
+    const customOut = document.createElement('canvas');
+    renderCustomBlankFrame(customOut, {
+      photos: customPhotos,
+      customFrameConfig: studioOptions.customFrameConfig,
+      customBgImage: studioOptions.customBgImage || null,
+      watermark: watermarkLine
+    });
+    if (typeof studioOptions.drawStickers === 'function') {
+      studioOptions.drawStickers(customOut.getContext('2d'), customOut.width, customOut.height);
+    }
+    return applyCustomOutputSize(customOut, studioOptions);
+  }
+
   if (isStrip) {
-    return buildPhotoStripCanvas(
+    const stripOut = buildPhotoStripCanvas(
       rawComposite._stripData,
       layout.startsWith('strip-') ? layout : 'strip-xp',
       footerTitle,
@@ -2159,33 +2288,42 @@ export function buildFinalPrintCanvas(rawComposite, config, layoutOverride, stud
       watermarkLine,
       studioOptions
     );
+    return applyCustomOutputSize(stripOut, studioOptions);
   }
+
+  const slotPhotos = Array.isArray(rawComposite?._slotPhotos) ? rawComposite._slotPhotos : null;
+  const photosForBespoke = slotPhotos ? slotPhotos : rawComposite ? [rawComposite] : [];
+  const strictSlots = Boolean(studioOptions.strictSlots || slotPhotos);
 
   const bespokeRenderer = BESPOKE_TEMPLATE_MAP[layout];
   if (bespokeRenderer) {
-    return renderBespokeWithStickers(
+    const bespokeOut = renderBespokeWithStickers(
       bespokeRenderer,
       {
-        photos: [rawComposite],
+        photos: photosForBespoke,
         isStrip: false,
         cols: 1,
         rows: 1,
         title: footerTitle,
         sub: footerSub,
-        watermark: watermarkLine
+        watermark: watermarkLine,
+        strictSlots
       },
       studioOptions
     );
+    return applyCustomOutputSize(bespokeOut, studioOptions);
   }
 
+  const primaryPhoto = slotPhotos ? slotPhotos.find(Boolean) || null : rawComposite || null;
   const out = document.createElement('canvas');
+  resetRecordedSlots(out);
   let ctx;
 
   if (layout === 'borderless') {
-    out.width = rawComposite.width;
-    out.height = rawComposite.height;
+    out.width = primaryPhoto?.width || 1280;
+    out.height = primaryPhoto?.height || 720;
     ctx = out.getContext('2d');
-    ctx.drawImage(rawComposite, 0, 0);
+    drawAndRecordPrintSlot(ctx, primaryPhoto, 0, 0, out.width, out.height);
 
     if (customTitle) {
       ctx.fillStyle = 'rgba(0,0,0,0.52)';
@@ -2207,7 +2345,7 @@ export function buildFinalPrintCanvas(rawComposite, config, layoutOverride, stud
     out.width = 1800;
     out.height = 1200;
     ctx = out.getContext('2d');
-    drawBackgroundPattern(ctx, out.width, out.height, studioOptions.bgPatternId || 'cream-paper');
+    drawBackgroundPattern(ctx, out.width, out.height, studioOptions.bgPatternId || 'cream-paper', studioOptions.customBgImage || null);
 
     const padX = 72;
     const padTop = 64;
@@ -2216,7 +2354,7 @@ export function buildFinalPrintCanvas(rawComposite, config, layoutOverride, stud
 
     ctx.fillStyle = '#111111';
     ctx.fillRect(padX - 4, padTop - 4, imgW + 8, imgH + 8);
-    drawCover(ctx, rawComposite, padX, padTop, imgW, imgH);
+    drawAndRecordPrintSlot(ctx, primaryPhoto, padX, padTop, imgW, imgH);
 
     const darkBg = ['midnight-dark', 'starry-night', 'retro-grid', 'dark-chrome'].includes(
       studioOptions.bgPatternId
@@ -2238,7 +2376,7 @@ export function buildFinalPrintCanvas(rawComposite, config, layoutOverride, stud
     out.width = 1600;
     out.height = 1120;
     ctx = out.getContext('2d');
-    drawBackgroundPattern(ctx, out.width, out.height, studioOptions.bgPatternId || 'gingham-pink');
+    drawBackgroundPattern(ctx, out.width, out.height, studioOptions.bgPatternId || 'gingham-pink', studioOptions.customBgImage || null);
 
     const mx = 74;
     const my = 62;
@@ -2264,7 +2402,7 @@ export function buildFinalPrintCanvas(rawComposite, config, layoutOverride, stud
     const imgY = my + 56;
     const imgW = cw - 104;
     const imgH = ch - 196;
-    drawCover(ctx, rawComposite, imgX, imgY, imgW, imgH);
+    drawAndRecordPrintSlot(ctx, primaryPhoto, imgX, imgY, imgW, imgH);
     ctx.strokeStyle = '#fbcfe8';
     ctx.lineWidth = 6;
     ctx.strokeRect(imgX, imgY, imgW, imgH);
@@ -2307,7 +2445,7 @@ export function buildFinalPrintCanvas(rawComposite, config, layoutOverride, stud
     const imgY = 132;
     const imgW = out.width - 96;
     const imgH = out.height - 262;
-    drawCover(ctx, rawComposite, imgX, imgY, imgW, imgH);
+    drawAndRecordPrintSlot(ctx, primaryPhoto, imgX, imgY, imgW, imgH);
     ctx.strokeStyle = '#44403c';
     ctx.lineWidth = 3;
     ctx.strokeRect(imgX, imgY, imgW, imgH);
@@ -2315,7 +2453,7 @@ export function buildFinalPrintCanvas(rawComposite, config, layoutOverride, stud
     out.width = 1600;
     out.height = 1100;
     ctx = out.getContext('2d');
-    drawBackgroundPattern(ctx, out.width, out.height, studioOptions.bgPatternId || 'pastel-aura');
+    drawBackgroundPattern(ctx, out.width, out.height, studioOptions.bgPatternId || 'pastel-aura', studioOptions.customBgImage || null);
 
     const pad = 68;
     const cw = out.width - pad * 2;
@@ -2343,7 +2481,7 @@ export function buildFinalPrintCanvas(rawComposite, config, layoutOverride, stud
     const imgY = pad + 82;
     const imgW = cw - 52;
     const imgH = ch - 178;
-    drawCover(ctx, rawComposite, imgX, imgY, imgW, imgH);
+    drawAndRecordPrintSlot(ctx, primaryPhoto, imgX, imgY, imgW, imgH);
     ctx.strokeStyle = '#0f172a';
     ctx.lineWidth = 3;
     ctx.strokeRect(imgX, imgY, imgW, imgH);
@@ -2361,7 +2499,7 @@ export function buildFinalPrintCanvas(rawComposite, config, layoutOverride, stud
     out.width = 1600;
     out.height = 1100;
     ctx = out.getContext('2d');
-    drawBackgroundPattern(ctx, out.width, out.height, studioOptions.bgPatternId || 'retro-grid');
+    drawBackgroundPattern(ctx, out.width, out.height, studioOptions.bgPatternId || 'retro-grid', studioOptions.customBgImage || null);
 
     const pad = 64;
     const cw = out.width - pad * 2;
@@ -2388,7 +2526,7 @@ export function buildFinalPrintCanvas(rawComposite, config, layoutOverride, stud
     const imgY = pad + 84;
     const imgW = cw - 72;
     const imgH = ch - 168;
-    drawCover(ctx, rawComposite, imgX, imgY, imgW, imgH);
+    drawAndRecordPrintSlot(ctx, primaryPhoto, imgX, imgY, imgW, imgH);
     ctx.strokeStyle = '#38bdf8';
     ctx.lineWidth = 4;
     ctx.strokeRect(imgX, imgY, imgW, imgH);
@@ -2406,9 +2544,9 @@ export function buildFinalPrintCanvas(rawComposite, config, layoutOverride, stud
     out.width = 1400;
     out.height = 1750;
     ctx = out.getContext('2d');
-    drawBackgroundPattern(ctx, out.width, out.height, studioOptions.bgPatternId || 'midnight-dark');
+    drawBackgroundPattern(ctx, out.width, out.height, studioOptions.bgPatternId || 'midnight-dark', studioOptions.customBgImage || null);
 
-    drawCover(ctx, rawComposite, 0, 0, out.width, out.height);
+    drawAndRecordPrintSlot(ctx, primaryPhoto, 0, 0, out.width, out.height);
 
     const topGrad = ctx.createLinearGradient(0, 0, 0, 380);
     topGrad.addColorStop(0, 'rgba(0,0,0,0.62)');
@@ -2449,7 +2587,7 @@ export function buildFinalPrintCanvas(rawComposite, config, layoutOverride, stud
     out.width = 1520;
     out.height = 1040;
     ctx = out.getContext('2d');
-    drawBackgroundPattern(ctx, out.width, out.height, studioOptions.bgPatternId || 'baby-blue');
+    drawBackgroundPattern(ctx, out.width, out.height, studioOptions.bgPatternId || 'baby-blue', studioOptions.customBgImage || null);
 
     const wx = 72;
     const wy = 58;
@@ -2494,7 +2632,7 @@ export function buildFinalPrintCanvas(rawComposite, config, layoutOverride, stud
     const imgY = wy + 68;
     const imgW = ww - 48;
     const imgH = wh - 134;
-    drawCover(ctx, rawComposite, imgX, imgY, imgW, imgH);
+    drawAndRecordPrintSlot(ctx, primaryPhoto, imgX, imgY, imgW, imgH);
     ctx.strokeStyle = '#475569';
     ctx.lineWidth = 2;
     ctx.strokeRect(imgX, imgY, imgW, imgH);
@@ -2529,7 +2667,7 @@ export function buildFinalPrintCanvas(rawComposite, config, layoutOverride, stud
     const imgY = 148;
     const imgW = out.width - 192;
     const imgH = out.height - 300;
-    drawCover(ctx, rawComposite, imgX, imgY, imgW, imgH);
+    drawAndRecordPrintSlot(ctx, primaryPhoto, imgX, imgY, imgW, imgH);
     ctx.strokeStyle = '#111827';
     ctx.lineWidth = 4;
     ctx.strokeRect(imgX, imgY, imgW, imgH);
@@ -2561,7 +2699,7 @@ export function buildFinalPrintCanvas(rawComposite, config, layoutOverride, stud
     const imgY = sy + 64;
     const imgW = sw - 112;
     const imgH = sh - 190;
-    drawCover(ctx, rawComposite, imgX, imgY, imgW, imgH);
+    drawAndRecordPrintSlot(ctx, primaryPhoto, imgX, imgY, imgW, imgH);
     ctx.strokeStyle = '#1e3a8a';
     ctx.lineWidth = 4;
     ctx.strokeRect(imgX, imgY, imgW, imgH);
@@ -2580,7 +2718,7 @@ export function buildFinalPrintCanvas(rawComposite, config, layoutOverride, stud
     out.width = 1560;
     out.height = 1080;
     ctx = out.getContext('2d');
-    drawBackgroundPattern(ctx, out.width, out.height, studioOptions.bgPatternId || 'midnight-dark');
+    drawBackgroundPattern(ctx, out.width, out.height, studioOptions.bgPatternId || 'midnight-dark', studioOptions.customBgImage || null);
 
     const pad = 64;
     const cw = out.width - pad * 2;
@@ -2613,7 +2751,7 @@ export function buildFinalPrintCanvas(rawComposite, config, layoutOverride, stud
     const imgY = pad + 114;
     const imgW = cw - 186;
     const imgH = ch - 216;
-    drawCover(ctx, rawComposite, imgX, imgY, imgW, imgH);
+    drawAndRecordPrintSlot(ctx, primaryPhoto, imgX, imgY, imgW, imgH);
     ctx.strokeStyle = '#0f172a';
     ctx.lineWidth = 4;
     ctx.strokeRect(imgX, imgY, imgW, imgH);
@@ -2639,7 +2777,7 @@ export function buildFinalPrintCanvas(rawComposite, config, layoutOverride, stud
     const imgY = 82;
     const imgW = out.width - 164;
     const imgH = out.height - 220;
-    drawCover(ctx, rawComposite, imgX, imgY, imgW, imgH);
+    drawAndRecordPrintSlot(ctx, primaryPhoto, imgX, imgY, imgW, imgH);
     ctx.strokeStyle = '#09090b';
     ctx.lineWidth = 8;
     ctx.strokeRect(imgX, imgY, imgW, imgH);
@@ -2667,7 +2805,7 @@ export function buildFinalPrintCanvas(rawComposite, config, layoutOverride, stud
     out.width = 1480;
     out.height = 1140;
     ctx = out.getContext('2d');
-    drawBackgroundPattern(ctx, out.width, out.height, studioOptions.bgPatternId || 'pastel-aura');
+    drawBackgroundPattern(ctx, out.width, out.height, studioOptions.bgPatternId || 'pastel-aura', studioOptions.customBgImage || null);
 
     const pad = 64;
     const cw = out.width - pad * 2;
@@ -2702,7 +2840,7 @@ export function buildFinalPrintCanvas(rawComposite, config, layoutOverride, stud
     const imgY = by + 64;
     const imgW = bw - 136;
     const imgH = bh - 102;
-    drawCover(ctx, rawComposite, imgX, imgY, imgW, imgH);
+    drawAndRecordPrintSlot(ctx, primaryPhoto, imgX, imgY, imgW, imgH);
     ctx.strokeStyle = '#8bac0f';
     ctx.lineWidth = 8;
     ctx.strokeRect(imgX, imgY, imgW, imgH);
@@ -2759,7 +2897,7 @@ export function buildFinalPrintCanvas(rawComposite, config, layoutOverride, stud
     const imgY = 108;
     const imgW = out.width - 112;
     const imgH = out.height - 290;
-    drawCover(ctx, rawComposite, imgX, imgY, imgW, imgH);
+    drawAndRecordPrintSlot(ctx, primaryPhoto, imgX, imgY, imgW, imgH);
     ctx.strokeStyle = '#52525b';
     ctx.lineWidth = 4;
     ctx.strokeRect(imgX, imgY, imgW, imgH);
@@ -2800,7 +2938,7 @@ export function buildFinalPrintCanvas(rawComposite, config, layoutOverride, stud
     const imgY = 102;
     const imgW = out.width - 152;
     const imgH = out.height - 252;
-    drawCover(ctx, rawComposite, imgX, imgY, imgW, imgH);
+    drawAndRecordPrintSlot(ctx, primaryPhoto, imgX, imgY, imgW, imgH);
     ctx.strokeStyle = '#ffffff';
     ctx.lineWidth = 4;
     ctx.strokeRect(imgX, imgY, imgW, imgH);
@@ -2861,7 +2999,7 @@ export function buildFinalPrintCanvas(rawComposite, config, layoutOverride, stud
     const imgY = 170;
     const imgW = out.width - 224;
     const imgH = out.height - 380;
-    drawCover(ctx, rawComposite, imgX, imgY, imgW, imgH);
+    drawAndRecordPrintSlot(ctx, primaryPhoto, imgX, imgY, imgW, imgH);
     ctx.strokeStyle = '#f59e0b';
     ctx.lineWidth = 5;
     ctx.strokeRect(imgX, imgY, imgW, imgH);
@@ -2904,7 +3042,7 @@ export function buildFinalPrintCanvas(rawComposite, config, layoutOverride, stud
     const imgY = 110;
     const imgW = out.width - 184;
     const imgH = out.height - 234;
-    drawCover(ctx, rawComposite, imgX, imgY, imgW, imgH);
+    drawAndRecordPrintSlot(ctx, primaryPhoto, imgX, imgY, imgW, imgH);
 
     // Bracket crosshair 4 sudut foto
     ctx.strokeStyle = '#f59e0b';
@@ -2950,7 +3088,7 @@ export function buildFinalPrintCanvas(rawComposite, config, layoutOverride, stud
     const imgY = 128;
     const imgW = out.width - 176;
     const imgH = out.height - 280;
-    drawCover(ctx, rawComposite, imgX, imgY, imgW, imgH);
+    drawAndRecordPrintSlot(ctx, primaryPhoto, imgX, imgY, imgW, imgH);
     ctx.strokeStyle = '#e11d48';
     ctx.lineWidth = 5;
     ctx.strokeRect(imgX, imgY, imgW, imgH);
@@ -2967,7 +3105,7 @@ export function buildFinalPrintCanvas(rawComposite, config, layoutOverride, stud
     out.width = 1660;
     out.height = 1120;
     ctx = out.getContext('2d');
-    drawBackgroundPattern(ctx, out.width, out.height, studioOptions.bgPatternId || 'midnight-dark');
+    drawBackgroundPattern(ctx, out.width, out.height, studioOptions.bgPatternId || 'midnight-dark', studioOptions.customBgImage || null);
 
     // Piringan hitam mengintip dari sisi kanan cover LP
     drawVinylDisc(ctx, 1170, out.height / 2, 410);
@@ -2991,7 +3129,7 @@ export function buildFinalPrintCanvas(rawComposite, config, layoutOverride, stud
     const imgY = sy + 38;
     const imgW = sw - 76;
     const imgH = sh - 170;
-    drawCover(ctx, rawComposite, imgX, imgY, imgW, imgH);
+    drawAndRecordPrintSlot(ctx, primaryPhoto, imgX, imgY, imgW, imgH);
     ctx.strokeStyle = '#18181b';
     ctx.lineWidth = 3;
     ctx.strokeRect(imgX, imgY, imgW, imgH);
@@ -3006,7 +3144,7 @@ export function buildFinalPrintCanvas(rawComposite, config, layoutOverride, stud
     out.width = 1500;
     out.height = 1000;
     ctx = out.getContext('2d');
-    drawBackgroundPattern(ctx, out.width, out.height, studioOptions.bgPatternId || 'bliss-xp');
+    drawBackgroundPattern(ctx, out.width, out.height, studioOptions.bgPatternId || 'bliss-xp', studioOptions.customBgImage || null);
 
     const wx = 70;
     const wy = 56;
@@ -3042,7 +3180,7 @@ export function buildFinalPrintCanvas(rawComposite, config, layoutOverride, stud
     const imgY = wy + 62;
     const imgW = ww - 36;
     const imgH = wh - 122;
-    drawCover(ctx, rawComposite, imgX, imgY, imgW, imgH);
+    drawAndRecordPrintSlot(ctx, primaryPhoto, imgX, imgY, imgW, imgH);
     ctx.strokeStyle = '#4a4a4a';
     ctx.lineWidth = 2;
     ctx.strokeRect(imgX, imgY, imgW, imgH);
@@ -3061,7 +3199,38 @@ export function buildFinalPrintCanvas(rawComposite, config, layoutOverride, stud
     studioOptions.drawStickers(ctx, out.width, out.height);
   }
 
-  return out;
+  return applyCustomOutputSize(out, studioOptions);
+}
+
+// Bangun kanvas bingkai dasar beserta koordinat slot 1:1 untuk Live Interactive Frame Stage
+export function buildLiveFrameBase({
+  templateId,
+  isStrip = false,
+  cols = 2,
+  rows = 2,
+  config = {},
+  customFrameConfig = null,
+  customBgImage = null,
+  isPro = false
+}) {
+  const raw = isStrip
+    ? { _stripData: { isStrip: true, photos: [], cols, rows } }
+    : { _slotPhotos: [] };
+  const canvas = buildFinalPrintCanvas(raw, config, templateId, {
+    isPro,
+    strictSlots: true,
+    showDate: false,
+    skipTargetResize: true,
+    customFrameConfig,
+    customBgImage
+  });
+  const slots = Array.isArray(canvas._slotRects) ? canvas._slotRects : [];
+  return {
+    canvas,
+    width: canvas.width,
+    height: canvas.height,
+    slots
+  };
 }
 
 // =========================================================
@@ -3114,9 +3283,15 @@ function getSamplePreviewComposite(isStrip) {
   return sample;
 }
 
-export function renderTemplatePreviewDataUrl(templateId, isStrip = false, userRawCanvas = null) {
+export function renderTemplatePreviewDataUrl(
+  templateId,
+  isStrip = false,
+  userRawCanvas = null,
+  customFrameConfig = null
+) {
   const modeKey = isStrip ? 'strip' : 'print';
-  const hasUserSource = Boolean(userRawCanvas);
+  const isCustomBlank = templateId === CUSTOM_BLANK_FRAME_ID || templateId === CUSTOM_BLANK_STRIP_ID;
+  const hasUserSource = Boolean(userRawCanvas) || isCustomBlank;
   const cacheKey = `${modeKey}:${templateId}:${hasUserSource ? 'user' : 'sample'}`;
 
   if (!hasUserSource && frameThumbCache.has(cacheKey)) {
@@ -3131,8 +3306,10 @@ export function renderTemplatePreviewDataUrl(templateId, isStrip = false, userRa
     {
       isPro: true,
       showDate: false,
+      skipTargetResize: true,
       customTitle: 'KANDRA',
-      customSubtitle: 'MEMORIES'
+      customSubtitle: 'MEMORIES',
+      customFrameConfig
     }
   );
 

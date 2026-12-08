@@ -10,6 +10,7 @@ import { ResultViewerModal } from './components/ResultViewerModal.jsx';
 import { LdrModal } from './components/LdrModal.jsx';
 import { ProPassModal } from './components/ProPassModal.jsx';
 import { FramePickerModal } from './components/FramePickerModal.jsx';
+import { CustomFrameBuilderModal } from './components/CustomFrameBuilderModal.jsx';
 import {
   FilterPickerModal,
   GalleryModal,
@@ -45,6 +46,9 @@ export function App() {
     resultState,
     galleryItems,
     commentsState,
+    customFrameConfig,
+    frameOutputSize,
+    customBgPreviewUrl,
     rawCompositeCanvas,
     actions
   } = useBoothEngine();
@@ -71,6 +75,7 @@ export function App() {
           onOpenGallery={() => actions.openModal('gallery')}
           onOpenLdr={() => actions.openModal('ldr')}
           onOpenPro={() => actions.openProModal('')}
+          onOpenSupport={() => actions.openModal('support')}
           onClearDesktopMenus={() => {
             if (startMenuOpen) actions.closeStartMenu();
             if (volumeOpen) actions.toggleVolumePopup();
@@ -117,6 +122,9 @@ export function App() {
           hud={hud}
           config={config}
           isPro={proState.isPro}
+          customFrameConfig={customFrameConfig}
+          frameOutputSize={frameOutputSize}
+          customBgPreviewUrl={customBgPreviewUrl}
           stageCanvasRef={refs.stageCanvasRef}
           galleryCount={galleryItems.length}
           actions={actions}
@@ -163,12 +171,19 @@ export function App() {
         open={modals.result}
         resultState={resultState}
         rawComposite={rawCompositeCanvas}
+        customFrameConfig={customFrameConfig}
+        frameOutputSize={frameOutputSize}
+        customBgPreviewUrl={customBgPreviewUrl}
+        onUploadCustomBackground={actions.uploadCustomBackground}
+        onClearCustomBackground={actions.clearCustomBackground}
         onClose={() => actions.closeModal('result')}
         onDownloadPng={() =>
           triggerDownloadUrl(resultState.imageDataUrl, `Kandra_Studio_${Date.now()}.png`)
         }
         onOpenStickerStudio={actions.openStickerStudio}
         onOpenVisualFramePicker={() => actions.openModal('framePicker')}
+        onOpenCustomBlankBuilder={actions.openCustomBlankBuilder}
+        onUpdateFrameOutputSize={actions.updateFrameOutputSize}
         onGenerateCloudQr={actions.generateCloudQr}
         onChangeLayout={actions.changeResultLayout}
         onPrint={() => actions.triggerPrint(resultState.imageDataUrl)}
@@ -218,7 +233,7 @@ export function App() {
 
       <FramePickerModal
         open={modals.framePicker}
-        mode={modals.result ? (resultState.isStrip ? 'strip' : 'freeform') : hud.boothMode}
+        mode={modals.result ? (resultState.isStrip ? 'strip' : 'freeform') : hud.boothMode === 'strip' ? 'strip' : 'freeform'}
         activeTemplateId={
           modals.result
             ? resultState.layout
@@ -227,6 +242,9 @@ export function App() {
               : config.printLayout || 'xp-viewer'
         }
         rawComposite={modals.result ? rawCompositeCanvas : null}
+        customFrameConfig={customFrameConfig}
+        stripCols={hud.stripCols}
+        stripRows={hud.stripRows}
         isPro={proState.isPro}
         onSelectTemplate={(id) => {
           if (modals.result) {
@@ -237,7 +255,15 @@ export function App() {
           }
           return actions.setPrintLayoutPreference(id);
         }}
+        onOpenCustomBlankBuilder={(customId) => actions.openCustomBlankBuilder(customId)}
         onClose={() => actions.closeModal('framePicker')}
+      />
+
+      <CustomFrameBuilderModal
+        open={modals.customFrameBuilder}
+        initialConfig={customFrameConfig}
+        onSave={actions.saveCustomFrameConfig}
+        onClose={() => actions.closeModal('customFrameBuilder')}
       />
 
       <GalleryModal

@@ -440,6 +440,9 @@
 .xp-art-ldr { background: linear-gradient(135deg, #0f766e, #14b8a6); color: #ffffff; }
 .xp-art-pro-active { background: linear-gradient(135deg, #16a34a, #15803d); color: #ffffff; }
 .xp-art-support { background: linear-gradient(135deg, #fde68a, #f59e0b); color: #1c1917; border-color: #b45309; }
+.xp-art-saweria, .xp-art-trakteer { background: linear-gradient(135deg, #be1e2d, #991b1b); color: #ffffff; border-color: #fecdd3; }
+.xp-art-instagram { background: linear-gradient(135deg, #f58529 0%, #dd2a7b 52%, #8134af 100%); color: #ffffff; border-color: #fbcfe8; }
+.xp-art-tiktok { background: linear-gradient(135deg, #090d16 0%, #1e1b4b 100%); color: #ffffff; border-color: #22d3ee; }
 
 .ico-desktop {
   width: 26px;
@@ -1419,7 +1422,7 @@
   align-items: center;
   justify-content: center;
   padding: 16px;
-  z-index: 120;
+  z-index: 200;
 }
 
 .modal-window { width: 100%; max-height: 92dvh; }

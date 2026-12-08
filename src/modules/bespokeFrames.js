@@ -1,8 +1,13 @@
 import { drawCover } from './filters.js';
+import { recordFrameSlot, resetRecordedSlots } from './frameSlotEngine.js';
 
-export function getPhotoAt(photos, idx) {
+export function getPhotoAt(photos, idx, strictSlots = false) {
   if (!Array.isArray(photos) || photos.length === 0) return null;
-  return photos[idx % photos.length];
+  if (strictSlots) return photos[idx] || null;
+  if (idx < photos.length) return photos[idx] || null;
+  const nonNull = photos.filter(Boolean);
+  if (nonNull.length === 0) return null;
+  return nonNull[idx % nonNull.length];
 }
 
 export function traceWavyCloudRect(ctx, x, y, w, h, amp = 9, lobesX = 5, lobesY = 6) {
@@ -142,7 +147,21 @@ function drawEightPointStar(ctx, cx, cy, outerR, color = '#ffffff') {
   ctx.restore();
 }
 
-function drawClippedPhoto(ctx, photo, x, y, w, h, shapeFn, filterStr = null, zoomCrop = 1) {
+function drawClippedPhoto(ctx, photo, x, y, w, h, shapeFn, filterStr = null, zoomCrop = 1, slotMeta = null) {
+  if (ctx && ctx.canvas) {
+    recordFrameSlot(ctx.canvas, {
+      x,
+      y,
+      w,
+      h,
+      radius: slotMeta?.radius || 0,
+      shape: slotMeta?.shape || 'rect',
+      wavyAmp: slotMeta?.wavyAmp || 12,
+      wavyLobesX: slotMeta?.wavyLobesX || 5,
+      wavyLobesY: slotMeta?.wavyLobesY || 6,
+      slotFilter: filterStr || null
+    });
+  }
   ctx.save();
   shapeFn();
   ctx.clip();
@@ -161,6 +180,9 @@ function drawClippedPhoto(ctx, photo, x, y, w, h, shapeFn, filterStr = null, zoo
     } else {
       drawCover(ctx, photo, x, y, w, h);
     }
+  } else {
+    ctx.fillStyle = '#0f172a';
+    ctx.fillRect(x - 28, y - 28, w + 56, h + 56);
   }
   ctx.filter = 'none';
   ctx.restore();
@@ -179,7 +201,9 @@ function drawSlotByShape(ctx, photo, x, y, w, h, radius = 0, borderCol = null, b
       if (radius > 0) ctx.roundRect(x, y, w, h, radius);
       else ctx.rect(x, y, w, h);
     },
-    filterStr
+    filterStr,
+    1,
+    { radius, shape: 'rect' }
   );
   if (borderCol && borderW > 0) {
     ctx.save();
@@ -208,9 +232,10 @@ export function drawBarcode(ctx, cx, y, w, h, color = '#111827') {
 }
 
 // 1. KORAN EDISI KHUSUS (Ref #1: Photolookup Semarang Newspaper Editorial)
-export function renderNewspaperEditorial(out, { photos, isStrip, title, sub, watermark }) {
+export function renderNewspaperEditorial(out, { photos, isStrip, cols = 1, rows = 2, title, sub, watermark, strictSlots = false }) {
   out.width = 1200;
   out.height = 1600;
+  resetRecordedSlots(out);
   const ctx = out.getContext('2d');
 
   ctx.fillStyle = '#f5f2ea';
@@ -284,7 +309,7 @@ export function renderNewspaperEditorial(out, { photos, isStrip, title, sub, wat
   const hy = m + 250;
   const hw = cw - 76;
   const hh = 685;
-  drawSlotByShape(ctx, getPhotoAt(photos, 0), hx, hy, hw, hh, 0, '#18181b', 3, 'contrast(1.06) saturate(0.95)');
+  drawSlotByShape(ctx, getPhotoAt(photos, 0, strictSlots), hx, hy, hw, hh, 0, '#18181b', 3, 'contrast(1.06) saturate(0.95)');
 
   // Dark Ticker Strip below Hero
   ctx.fillStyle = '#141414';
@@ -343,14 +368,15 @@ export function renderNewspaperEditorial(out, { photos, isStrip, title, sub, wat
   ctx.fillRect(cx, lowY + 26, cwMid, 3);
 
   const midH = Math.min(308, lowH - 122);
-  if (isStrip && photos.length >= 3) {
+  const stripTarget = Math.max(1, (cols || 1) * (rows || 2));
+  if (isStrip && stripTarget >= 3) {
     const subW = (cwMid - 12) / 2;
-    drawSlotByShape(ctx, getPhotoAt(photos, 1), cx, lowY + 38, subW, midH, 0, '#18181b', 2.5, 'contrast(1.06)');
-    drawSlotByShape(ctx, getPhotoAt(photos, 2), cx + subW + 12, lowY + 38, subW, midH, 0, '#18181b', 2.5, 'contrast(1.06)');
+    drawSlotByShape(ctx, getPhotoAt(photos, 1, strictSlots), cx, lowY + 38, subW, midH, 0, '#18181b', 2.5, 'contrast(1.06)');
+    drawSlotByShape(ctx, getPhotoAt(photos, 2, strictSlots), cx + subW + 12, lowY + 38, subW, midH, 0, '#18181b', 2.5, 'contrast(1.06)');
   } else {
     drawClippedPhoto(
       ctx,
-      isStrip && photos.length >= 2 ? getPhotoAt(photos, 1) : getPhotoAt(photos, 0),
+      getPhotoAt(photos, 1, strictSlots),
       cx,
       lowY + 38,
       cwMid,
@@ -360,7 +386,8 @@ export function renderNewspaperEditorial(out, { photos, isStrip, title, sub, wat
         ctx.rect(cx, lowY + 38, cwMid, midH);
       },
       'contrast(1.08)',
-      isStrip ? 1 : 1.45
+      isStrip || strictSlots || photos.length >= 2 ? 1 : 1.45,
+      { radius: 0, shape: 'rect' }
     );
     ctx.strokeStyle = '#18181b';
     ctx.lineWidth = 2.5;
@@ -418,10 +445,11 @@ export function renderNewspaperEditorial(out, { photos, isStrip, title, sub, wat
 }
 
 // 2. EMERALD & LACE WEDDING (Ref #2: Alvin & Intan emerald green/burgundy scalloped lace & corner bows)
-export function renderWeddingLace(out, { photos, isStrip, cols, rows, title, sub, watermark }) {
-  const cCount = isStrip ? Math.min(photos.length, cols * rows) : 1;
+export function renderWeddingLace(out, { photos, isStrip, cols = 2, rows = 2, title, sub, watermark, strictSlots = false }) {
+  const cCount = isStrip ? Math.max(1, cols * rows) : 1;
   out.width = isStrip && cols === 1 ? 820 : 1280;
   out.height = isStrip && cols === 1 ? 1860 : 1580;
+  resetRecordedSlots(out);
   const ctx = out.getContext('2d');
 
   ctx.fillStyle = '#1a3528';
@@ -454,7 +482,7 @@ export function renderWeddingLace(out, { photos, isStrip, cols, rows, title, sub
   if (!isStrip || cCount === 1) {
     const pw = availW;
     const ph = availH - 20;
-    drawSlotByShape(ctx, getPhotoAt(photos, 0), padX, startY, pw, ph, 6);
+    drawSlotByShape(ctx, getPhotoAt(photos, 0, strictSlots), padX, startY, pw, ph, 6);
     drawScallopedLaceRect(ctx, padX - 8, startY - 8, pw + 16, ph + 16, '#efe4c8', 12);
     drawDelicateBow(ctx, padX, startY, 1.35, '#efe4c8', '#1a3528');
     drawDelicateBow(ctx, padX + pw, startY, 1.35, '#efe4c8', '#1a3528');
@@ -472,7 +500,7 @@ export function renderWeddingLace(out, { photos, isStrip, cols, rows, title, sub
       const r = Math.floor(i / gCols);
       const sx = padX + c * (sw + gap);
       const sy = startY + r * (sh + gap);
-      drawSlotByShape(ctx, getPhotoAt(photos, i), sx, sy, sw, sh, 4);
+      drawSlotByShape(ctx, getPhotoAt(photos, i, strictSlots), sx, sy, sw, sh, 4);
       drawScallopedLaceRect(ctx, sx - 6, sy - 6, sw + 12, sh + 12, '#efe4c8', 8);
       drawDelicateBow(ctx, sx, sy, 0.95, '#efe4c8', '#1a3528');
       drawDelicateBow(ctx, sx + sw, sy, 0.95, '#efe4c8', '#1a3528');
@@ -520,9 +548,10 @@ function drawInkBunnyPeek(ctx, cx, cy, scale = 1, flip = false) {
   ctx.restore();
 }
 
-export function renderWavyMascot(out, { photos, isStrip, cols, rows, title, sub, watermark }) {
+export function renderWavyMascot(out, { photos, isStrip, cols = 2, rows = 2, title, sub, watermark, strictSlots = false }) {
   out.width = 1260;
   out.height = 1660;
+  resetRecordedSlots(out);
   const ctx = out.getContext('2d');
 
   ctx.fillStyle = '#f7ebd6';
@@ -538,15 +567,24 @@ export function renderWavyMascot(out, { photos, isStrip, cols, rows, title, sub,
   ctx.font = 'italic bold 30px Georgia, serif';
   ctx.fillText('"Good Mood · Kandra Moments"', out.width / 2, 86);
 
-  const count = isStrip ? Math.min(photos.length, cols * rows) : 1;
+  const count = isStrip ? Math.max(1, cols * rows) : 1;
   const padX = 88;
   const startY = 124;
   const availW = out.width - padX * 2;
   const availH = out.height - startY - 220;
 
   if (!isStrip || count === 1) {
-    drawClippedPhoto(ctx, getPhotoAt(photos, 0), padX, startY, availW, availH, () =>
-      traceWavyCloudRect(ctx, padX, startY, availW, availH, 20, 6, 7)
+    drawClippedPhoto(
+      ctx,
+      getPhotoAt(photos, 0, strictSlots),
+      padX,
+      startY,
+      availW,
+      availH,
+      () => traceWavyCloudRect(ctx, padX, startY, availW, availH, 20, 6, 7),
+      null,
+      1,
+      { shape: 'wavy', wavyAmp: 20, wavyLobesX: 6, wavyLobesY: 7 }
     );
     ctx.strokeStyle = '#3f2e21';
     ctx.lineWidth = 4;
@@ -566,8 +604,17 @@ export function renderWavyMascot(out, { photos, isStrip, cols, rows, title, sub,
       const r = Math.floor(i / gCols);
       const sx = padX + c * (sw + gap);
       const sy = startY + r * (sh + gap);
-      drawClippedPhoto(ctx, getPhotoAt(photos, i), sx, sy, sw, sh, () =>
-        traceWavyCloudRect(ctx, sx, sy, sw, sh, 12, 4, 5)
+      drawClippedPhoto(
+        ctx,
+        getPhotoAt(photos, i, strictSlots),
+        sx,
+        sy,
+        sw,
+        sh,
+        () => traceWavyCloudRect(ctx, sx, sy, sw, sh, 12, 4, 5),
+        null,
+        1,
+        { shape: 'wavy', wavyAmp: 12, wavyLobesX: 4, wavyLobesY: 5 }
       );
       ctx.strokeStyle = '#3f2e21';
       ctx.lineWidth = 3.2;
@@ -592,9 +639,10 @@ export function renderWavyMascot(out, { photos, isStrip, cols, rows, title, sub,
 }
 
 // 4. BOARDING PASS AIR (Ref #4 & #8: IDN -> ICN Detik Air / Garuda Boarding Pass + Tear Stub)
-export function renderBoardingPass(out, { photos, isStrip, cols, rows, title, watermark }) {
+export function renderBoardingPass(out, { photos, isStrip, cols = 2, rows = 2, title, watermark, strictSlots = false }) {
   out.width = 1220;
   out.height = 1720;
+  resetRecordedSlots(out);
   const ctx = out.getContext('2d');
 
   ctx.fillStyle = '#0f172a';
@@ -676,10 +724,10 @@ export function renderBoardingPass(out, { photos, isStrip, cols, rows, title, wa
   const px = mx + 38;
   const pw = cw - 76;
   const ph = ch - 548;
-  const count = isStrip ? Math.min(photos.length, cols * rows) : 1;
+  const count = isStrip ? Math.max(1, cols * rows) : 1;
 
   if (!isStrip || count === 1) {
-    drawSlotByShape(ctx, getPhotoAt(photos, 0), px, py, pw, ph, 14, '#7f1d28', 4);
+    drawSlotByShape(ctx, getPhotoAt(photos, 0, strictSlots), px, py, pw, ph, 14, '#7f1d28', 4);
   } else {
     const gCols = cols === 1 ? 1 : Math.min(2, cols);
     const gRows = Math.ceil(count / gCols);
@@ -689,7 +737,7 @@ export function renderBoardingPass(out, { photos, isStrip, cols, rows, title, wa
     for (let i = 0; i < count; i += 1) {
       const c = i % gCols;
       const r = Math.floor(i / gCols);
-      drawSlotByShape(ctx, getPhotoAt(photos, i), px + c * (sw + gap), py + r * (sh + gap), sw, sh, 12, '#0f172a', 3);
+      drawSlotByShape(ctx, getPhotoAt(photos, i, strictSlots), px + c * (sw + gap), py + r * (sh + gap), sw, sh, 12, '#0f172a', 3);
     }
   }
 
@@ -706,9 +754,10 @@ export function renderBoardingPass(out, { photos, isStrip, cols, rows, title, wa
 }
 
 // 5. RED STRIPE AIRPLANE TICKET B&W (Ref #11: TOO AIRPLANE TICKET vibrant crimson side strip + BW photos)
-export function renderAirplaneRedTicket(out, { photos, isStrip, cols, rows, title, watermark }) {
+export function renderAirplaneRedTicket(out, { photos, isStrip, cols = 1, rows = 3, title, watermark, strictSlots = false }) {
   out.width = 920;
   out.height = 1760;
+  resetRecordedSlots(out);
   const ctx = out.getContext('2d');
 
   ctx.fillStyle = '#f3f1ec';
@@ -737,19 +786,19 @@ export function renderAirplaneRedTicket(out, { photos, isStrip, cols, rows, titl
   ctx.fillText(`PASSENGER: ${title.slice(0, 14)}   •   SEAT 19D`, 46, 214);
 
   // Monochrome Photo Frames
-  const count = isStrip ? Math.min(photos.length, cols * rows) : 1;
+  const count = isStrip ? Math.max(1, cols * rows) : 1;
   const px = 46;
   const pw = out.width - bandW - px - 36;
   const py = 250;
   const ph = out.height - py - 190;
 
   if (!isStrip || count === 1) {
-    drawSlotByShape(ctx, getPhotoAt(photos, 0), px, py, pw, ph, 6, '#18181b', 4, 'grayscale(1) contrast(1.18)');
+    drawSlotByShape(ctx, getPhotoAt(photos, 0, strictSlots), px, py, pw, ph, 6, '#18181b', 4, 'grayscale(1) contrast(1.18)');
   } else {
     const gap = 22;
     const sh = (ph - gap * (count - 1)) / count;
     for (let i = 0; i < count; i += 1) {
-      drawSlotByShape(ctx, getPhotoAt(photos, i), px, py + i * (sh + gap), pw, sh, 4, '#18181b', 3.5, 'grayscale(1) contrast(1.18)');
+      drawSlotByShape(ctx, getPhotoAt(photos, i, strictSlots), px, py + i * (sh + gap), pw, sh, 4, '#18181b', 3.5, 'grayscale(1) contrast(1.18)');
     }
   }
 
@@ -763,9 +812,10 @@ export function renderAirplaneRedTicket(out, { photos, isStrip, cols, rows, titl
 }
 
 // 6. SCALLOPED VINTAGE THEATER TICKET (Ref #5 & #7 left: Theater Show maroon/cream ticket + stubs)
-export function renderTheaterTicket(out, { photos, isStrip, cols, rows, title, watermark }) {
+export function renderTheaterTicket(out, { photos, isStrip, cols = 1, rows = 3, title, watermark, strictSlots = false }) {
   out.width = 960;
   out.height = 1760;
+  resetRecordedSlots(out);
   const ctx = out.getContext('2d');
 
   // Deep burgundy card with scalloped edges
@@ -816,19 +866,19 @@ export function renderTheaterTicket(out, { photos, isStrip, cols, rows, title, w
   ctx.fillText('20:00', mx + 640, ty + 66);
 
   // Photo Slots
-  const count = isStrip ? Math.min(photos.length, cols * rows) : 1;
+  const count = isStrip ? Math.max(1, cols * rows) : 1;
   const px = mx + 42;
   const pw = cw - 84;
   const py = ty + 100;
   const ph = ch - 360;
 
   if (!isStrip || count === 1) {
-    drawSlotByShape(ctx, getPhotoAt(photos, 0), px, py, pw, ph, 10, '#7f1d1d', 4);
+    drawSlotByShape(ctx, getPhotoAt(photos, 0, strictSlots), px, py, pw, ph, 10, '#7f1d1d', 4);
   } else {
     const gap = 18;
     const sh = (ph - gap * (count - 1)) / count;
     for (let i = 0; i < count; i += 1) {
-      drawSlotByShape(ctx, getPhotoAt(photos, i), px, py + i * (sh + gap), pw, sh, 8, '#7f1d1d', 3);
+      drawSlotByShape(ctx, getPhotoAt(photos, i, strictSlots), px, py + i * (sh + gap), pw, sh, 8, '#7f1d1d', 3);
     }
   }
 
@@ -853,9 +903,10 @@ export function renderTheaterTicket(out, { photos, isStrip, cols, rows, title, w
 }
 
 // 7. LYFE RECEIPT ASYMMETRIC SPLIT (Ref #6: Left 3 mini frames + ledger, Right 2 tall rounded hero frames)
-export function renderReceiptAsymmetric(out, { photos, isStrip, title, watermark }) {
+export function renderReceiptAsymmetric(out, { photos, isStrip, title, watermark, strictSlots = false }) {
   out.width = 1220;
   out.height = 1660;
+  resetRecordedSlots(out);
   const ctx = out.getContext('2d');
 
   ctx.fillStyle = '#ecece8';
@@ -911,7 +962,7 @@ export function renderReceiptAsymmetric(out, { photos, isStrip, title, watermark
   const miniH = 310;
   const miniGap = 18;
   for (let i = 0; i < 3; i += 1) {
-    const src = isStrip ? getPhotoAt(photos, i) : getPhotoAt(photos, 0);
+    const src = getPhotoAt(photos, i, strictSlots);
     drawSlotByShape(ctx, src, m, miniStartY + i * (miniH + miniGap), leftW, miniH, 16, '#18181b', 3, 'grayscale(0.95) contrast(1.16)');
   }
 
@@ -926,8 +977,8 @@ export function renderReceiptAsymmetric(out, { photos, isStrip, title, watermark
   // RIGHT COLUMN: 2 Tall Vertical Rounded BW Hero Slots + Subtotal Summary
   const tallW = rightW;
   const tallH = 590;
-  drawSlotByShape(ctx, getPhotoAt(photos, isStrip && photos.length > 1 ? 1 : 0), rightX, 46, tallW, tallH, 22, '#18181b', 3, 'grayscale(0.95) contrast(1.12)');
-  drawSlotByShape(ctx, getPhotoAt(photos, isStrip && photos.length > 2 ? 2 : 0), rightX, 46 + tallH + 22, tallW, tallH, 22, '#18181b', 3, 'grayscale(0.95) contrast(1.12)');
+  drawSlotByShape(ctx, getPhotoAt(photos, 3, strictSlots), rightX, 46, tallW, tallH, 22, '#18181b', 3, 'grayscale(0.95) contrast(1.12)');
+  drawSlotByShape(ctx, getPhotoAt(photos, 4, strictSlots), rightX, 46 + tallH + 22, tallW, tallH, 22, '#18181b', 3, 'grayscale(0.95) contrast(1.12)');
 
   const sumY = 46 + (tallH + 22) * 2 + 24;
   ctx.strokeStyle = '#6b7280';
@@ -957,9 +1008,10 @@ export function renderReceiptAsymmetric(out, { photos, isStrip, title, watermark
 }
 
 // 8. PIXEL ARCADE CABINET + 3D JOYSTICK (Ref #7 right: BAHeLA arcade machine with marquee & joystick console)
-export function renderArcadeCabinet(out, { photos, isStrip, cols, rows, title, watermark }) {
+export function renderArcadeCabinet(out, { photos, isStrip, cols = 1, rows = 3, title, watermark, strictSlots = false }) {
   out.width = 980;
   out.height = 1780;
+  resetRecordedSlots(out);
   const ctx = out.getContext('2d');
 
   ctx.fillStyle = '#090d16';
@@ -995,15 +1047,15 @@ export function renderArcadeCabinet(out, { photos, isStrip, cols, rows, title, w
   ctx.fillStyle = '#111827';
   ctx.fillRect(sx - 12, sy - 12, sw + 24, sh + 24);
 
-  const count = isStrip ? Math.min(photos.length, cols * rows) : 1;
+  const count = isStrip ? Math.max(1, cols * rows) : 1;
   if (!isStrip || count === 1) {
-    drawSlotByShape(ctx, getPhotoAt(photos, 0), sx, sy, sw, sh, 8, '#facc15', 4);
+    drawSlotByShape(ctx, getPhotoAt(photos, 0, strictSlots), sx, sy, sw, sh, 8, '#facc15', 4);
   } else {
     const gap = 20;
     const cellH = (sh - gap * (count - 1)) / count;
     for (let i = 0; i < count; i += 1) {
       const cy = sy + i * (cellH + gap);
-      drawSlotByShape(ctx, getPhotoAt(photos, i), sx, cy, sw, cellH, 8, '#facc15', 4);
+      drawSlotByShape(ctx, getPhotoAt(photos, i, strictSlots), sx, cy, sw, cellH, 8, '#facc15', 4);
       // Pixel HUD badges on screen slots
       ctx.fillStyle = '#090d16';
       ctx.fillRect(sx + 16, cy + cellH - 34, 190, 24);
@@ -1080,9 +1132,10 @@ export function renderArcadeCabinet(out, { photos, isStrip, cols, rows, title, w
 }
 
 // 9. EVERY MOMENT COBALT GRADIENT (Ref #14: Textured blue gradient, generous pill corners, italic overlap)
-export function renderEveryMomentCobalt(out, { photos, isStrip, cols, rows, title, watermark }) {
+export function renderEveryMomentCobalt(out, { photos, isStrip, cols = 2, rows = 3, title, watermark, strictSlots = false }) {
   out.width = 1220;
   out.height = 1720;
+  resetRecordedSlots(out);
   const ctx = out.getContext('2d');
 
   const g = ctx.createLinearGradient(0, 0, out.width, out.height);
@@ -1135,21 +1188,21 @@ export function renderEveryMomentCobalt(out, { photos, isStrip, cols, rows, titl
   drawBarcode(ctx, m + colW / 2, 356, 280, 44, '#0f2e6e');
 
   // Photo Cutouts with Soft Pill Corners (26px)
-  const count = isStrip ? Math.min(photos.length, cols * rows) : 1;
-  if (!isStrip || count === 1) {
-    // Print mode: Giant pill-rounded portrait + crisp side stack
-    drawSlotByShape(ctx, getPhotoAt(photos, 0), rx, 56, colW, 740, 30);
-    drawSlotByShape(ctx, getPhotoAt(photos, 0), m, 430, colW, 560, 30);
-    drawSlotByShape(ctx, getPhotoAt(photos, 0), m, 1020, colW, 590, 30);
-    drawSlotByShape(ctx, getPhotoAt(photos, 0), rx, 826, colW, 470, 30);
+  const count = isStrip ? Math.max(1, cols * rows) : 4;
+  if (!isStrip || count <= 4) {
+    // 4 Slot Kapsul Sudut Bulat Unik
+    drawSlotByShape(ctx, getPhotoAt(photos, 0, strictSlots), rx, 56, colW, 740, 30);
+    drawSlotByShape(ctx, getPhotoAt(photos, 1, strictSlots), m, 430, colW, 560, 30);
+    drawSlotByShape(ctx, getPhotoAt(photos, 2, strictSlots), m, 1020, colW, 590, 30);
+    drawSlotByShape(ctx, getPhotoAt(photos, 3, strictSlots), rx, 826, colW, 470, 30);
   } else {
-    // Left column lower poses, right column upper poses!
-    drawSlotByShape(ctx, getPhotoAt(photos, 0), rx, 56, colW, 385, 28);
-    drawSlotByShape(ctx, getPhotoAt(photos, 1), m, 440, colW, 385, 28);
-    drawSlotByShape(ctx, getPhotoAt(photos, 2), rx, 466, colW, 385, 28);
-    drawSlotByShape(ctx, getPhotoAt(photos, 3), m, 855, colW, 385, 28);
-    drawSlotByShape(ctx, getPhotoAt(photos, count > 4 ? 4 : 0), rx, 876, colW, 385, 28);
-    drawSlotByShape(ctx, getPhotoAt(photos, count > 5 ? 5 : 1), m, 1270, colW, 385, 28);
+    // 6 Slot Strip Unik
+    drawSlotByShape(ctx, getPhotoAt(photos, 0, strictSlots), rx, 56, colW, 385, 28);
+    drawSlotByShape(ctx, getPhotoAt(photos, 1, strictSlots), m, 440, colW, 385, 28);
+    drawSlotByShape(ctx, getPhotoAt(photos, 2, strictSlots), rx, 466, colW, 385, 28);
+    drawSlotByShape(ctx, getPhotoAt(photos, 3, strictSlots), m, 855, colW, 385, 28);
+    drawSlotByShape(ctx, getPhotoAt(photos, 4, strictSlots), rx, 876, colW, 385, 28);
+    drawSlotByShape(ctx, getPhotoAt(photos, 5, strictSlots), m, 1270, colW, 385, 28);
   }
 
   // Bottom-Right Repeating Lockup
@@ -1176,9 +1229,10 @@ export function renderEveryMomentCobalt(out, { photos, isStrip, cols, rows, titl
 }
 
 // 10. Y2K STICKER COLLAGE & PIXEL PROPS (Ref #9 & #10: Navy L-frame, Pixel Camera/Headphones/Chat Bubble)
-export function renderY2kCollage(out, { photos, isStrip, cols, rows, title, watermark }) {
+export function renderY2kCollage(out, { photos, isStrip, cols = 2, rows = 2, title, watermark, strictSlots = false }) {
   out.width = 1140;
   out.height = 1660;
+  resetRecordedSlots(out);
   const ctx = out.getContext('2d');
 
   ctx.fillStyle = '#f8fafc';
@@ -1214,10 +1268,10 @@ export function renderY2kCollage(out, { photos, isStrip, cols, rows, title, wate
   const py = 174;
   const pw = out.width - px - 48;
   const ph = out.height - py - 295;
-  const count = isStrip ? Math.min(photos.length, cols * rows) : 1;
+  const count = isStrip ? Math.max(1, cols * rows) : 1;
 
   if (!isStrip || count === 1) {
-    drawSlotByShape(ctx, getPhotoAt(photos, 0), px, py, pw, ph, 14, '#0f2f73', 4);
+    drawSlotByShape(ctx, getPhotoAt(photos, 0, strictSlots), px, py, pw, ph, 14, '#0f2f73', 4);
   } else {
     const gCols = Math.min(2, cols === 1 ? 1 : cols);
     const gRows = Math.ceil(count / gCols);
@@ -1227,7 +1281,7 @@ export function renderY2kCollage(out, { photos, isStrip, cols, rows, title, wate
     for (let i = 0; i < count; i += 1) {
       const c = i % gCols;
       const r = Math.floor(i / gCols);
-      drawSlotByShape(ctx, getPhotoAt(photos, i), px + c * (sw + gap), py + r * (sh + gap), sw, sh, 12, '#0f2f73', 4);
+      drawSlotByShape(ctx, getPhotoAt(photos, i, strictSlots), px + c * (sw + gap), py + r * (sh + gap), sw, sh, 12, '#0f2f73', 4);
     }
   }
 
@@ -1291,9 +1345,10 @@ export function renderY2kCollage(out, { photos, isStrip, cols, rows, title, wate
 }
 
 // 11. COMIC HERO DUAL SPLIT (Ref #12 & #13: Crimson + Cobalt vertical half split, web corners & name badge)
-export function renderComicHeroSplit(out, { photos, isStrip, cols, rows, title, watermark }) {
+export function renderComicHeroSplit(out, { photos, isStrip, cols = 2, rows = 2, title, watermark, strictSlots = false }) {
   out.width = 1140;
   out.height = 1720;
+  resetRecordedSlots(out);
   const ctx = out.getContext('2d');
 
   // Deep blueprint desk behind angled split card
@@ -1349,25 +1404,25 @@ export function renderComicHeroSplit(out, { photos, isStrip, cols, rows, title, 
   }
 
   // Comic Photo Panels (Dual Action Split!)
-  const count = isStrip ? Math.min(photos.length, cols * rows) : 1;
+  const count = isStrip ? Math.max(2, cols * rows) : 2;
   const px = mx + 36;
   const pw = cw - 72;
   const py = my + 42;
   const ph = ch - 230;
 
-  if (!isStrip || count === 1) {
+  if (!isStrip || count <= 2) {
     const half = (pw - 24) / 2;
-    drawSlotByShape(ctx, getPhotoAt(photos, 0), px, py, half, ph, 6, '#ffffff', 5);
-    drawSlotByShape(ctx, getPhotoAt(photos, 0), px + half + 24, py, half, ph, 6, '#facc15', 5, 'contrast(1.32) saturate(1.4)');
+    drawSlotByShape(ctx, getPhotoAt(photos, 0, strictSlots), px, py, half, ph, 6, '#ffffff', 5);
+    drawSlotByShape(ctx, getPhotoAt(photos, 1, strictSlots), px + half + 24, py, half, ph, 6, '#facc15', 5, 'contrast(1.32) saturate(1.4)');
   } else {
     const gap = 18;
-    const rowsN = Math.min(4, count);
+    const rowsN = Math.min(3, Math.ceil(count / 2));
     const sh = (ph - gap * (rowsN - 1)) / rowsN;
     const half = (pw - 24) / 2;
     for (let i = 0; i < rowsN; i += 1) {
       const sy = py + i * (sh + gap);
-      drawSlotByShape(ctx, getPhotoAt(photos, i), px, sy, half, sh, 4, '#ffffff', 4);
-      drawSlotByShape(ctx, getPhotoAt(photos, i), px + half + 24, sy, half, sh, 4, '#facc15', 4, i % 2 === 1 ? 'grayscale(1) contrast(1.4)' : 'contrast(1.3) saturate(1.35)');
+      drawSlotByShape(ctx, getPhotoAt(photos, i * 2, strictSlots), px, sy, half, sh, 4, '#ffffff', 4);
+      drawSlotByShape(ctx, getPhotoAt(photos, i * 2 + 1, strictSlots), px + half + 24, sy, half, sh, 4, '#facc15', 4, i % 2 === 1 ? 'grayscale(1) contrast(1.4)' : 'contrast(1.3) saturate(1.35)');
     }
   }
 
@@ -1390,9 +1445,10 @@ export function renderComicHeroSplit(out, { photos, isStrip, cols, rows, title, 
 }
 
 // 12. RAD CHECKER DOODLE YELLOW (Ref #15: Canary yellow grid, checkerboard border, wavy cloud cutouts, marker stars)
-export function renderRadDoodleYellow(out, { photos, isStrip, cols, rows, title, watermark }) {
+export function renderRadDoodleYellow(out, { photos, isStrip, cols = 2, rows = 2, title, watermark, strictSlots = false }) {
   out.width = 1140;
   out.height = 1660;
+  resetRecordedSlots(out);
   const ctx = out.getContext('2d');
 
   ctx.fillStyle = '#facc15';
@@ -1430,15 +1486,24 @@ export function renderRadDoodleYellow(out, { photos, isStrip, cols, rows, title,
   ctx.fillText(title.slice(0, 14).toUpperCase(), out.width / 2, 184);
 
   // Cloud Speech-Bubble Wavy Photo Cutouts
-  const count = isStrip ? Math.min(photos.length, cols * rows) : 1;
+  const count = isStrip ? Math.max(1, cols * rows) : 1;
   const px = 88;
   const pw = out.width - px * 2;
   const py = 260;
   const ph = out.height - py - 190;
 
   if (!isStrip || count === 1) {
-    drawClippedPhoto(ctx, getPhotoAt(photos, 0), px, py, pw, ph, () =>
-      traceWavyCloudRect(ctx, px, py, pw, ph, 22, 6, 7)
+    drawClippedPhoto(
+      ctx,
+      getPhotoAt(photos, 0, strictSlots),
+      px,
+      py,
+      pw,
+      ph,
+      () => traceWavyCloudRect(ctx, px, py, pw, ph, 22, 6, 7),
+      null,
+      1,
+      { shape: 'wavy', wavyAmp: 22, wavyLobesX: 6, wavyLobesY: 7 }
     );
     ctx.strokeStyle = '#1e3a8a';
     ctx.lineWidth = 6;
@@ -1455,8 +1520,17 @@ export function renderRadDoodleYellow(out, { photos, isStrip, cols, rows, title,
       const r = Math.floor(i / gCols);
       const sx = px + c * (sw + gap);
       const sy = py + r * (sh + gap);
-      drawClippedPhoto(ctx, getPhotoAt(photos, i), sx, sy, sw, sh, () =>
-        traceWavyCloudRect(ctx, sx, sy, sw, sh, 15, 4, 5)
+      drawClippedPhoto(
+        ctx,
+        getPhotoAt(photos, i, strictSlots),
+        sx,
+        sy,
+        sw,
+        sh,
+        () => traceWavyCloudRect(ctx, sx, sy, sw, sh, 15, 4, 5),
+        null,
+        1,
+        { shape: 'wavy', wavyAmp: 15, wavyLobesX: 4, wavyLobesY: 5 }
       );
       ctx.strokeStyle = '#1e3a8a';
       ctx.lineWidth = 5;

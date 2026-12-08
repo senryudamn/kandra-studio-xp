@@ -69,8 +69,8 @@ export function Taskbar({
           type="button"
           className="tray-icon-btn"
           onClick={onOpenSupport}
-          title="Dukung Kreator (Saweria)"
-          aria-label="Dukung kreator di Saweria"
+          title="Dukung Kreator (Trakteer)"
+          aria-label="Dukung kreator di Trakteer"
         >
           <svg className="ico" aria-hidden="true">
             <use href="#ico-support" />
@@ -199,7 +199,7 @@ export function StartMenu({
             <svg className="ico" aria-hidden="true">
               <use href="#ico-copy" />
             </svg>
-            <span>Traktir Kopi (Saweria)</span>
+            <span>Dukung via Trakteer</span>
           </button>
         </div>
       </div>

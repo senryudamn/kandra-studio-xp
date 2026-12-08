@@ -1,7 +1,9 @@
 import { getApps, getApp, initializeApp } from 'firebase/app';
 import { getFirestore, doc, getDoc, onSnapshot } from 'firebase/firestore';
 
-export const SAWERIA_URL = 'https://saweria.co/Imammajid';
+export const TRAKTEER_URL = 'https://trakteer.id/kandrastudioxp';
+export const TRAKTEER_TIP_URL = 'https://trakteer.id/kandrastudioxp/tip';
+export const SAWERIA_URL = TRAKTEER_URL;
 const SESSION_CODE_KEY = 'kandra_pro_session_code_v1';
 const ACTIVE_PASS_KEY = 'kandra_pro_active_pass_v1';
 
@@ -453,7 +455,7 @@ export class ProManager {
           code,
           expiresAtMs: serverExpires,
           donatorName: d.donatorName || 'Supporter',
-          source: 'saweria'
+          source: 'trakteer'
         });
       }
     } catch {
@@ -523,7 +525,7 @@ export class ProManager {
             code,
             expiresAtMs,
             donatorName: d.donatorName || 'Supporter',
-            source: 'saweria'
+            source: 'trakteer'
           });
           this._setStatus('Pembayaran terdeteksi! Kandra Pro (24 Jam) otomatis AKTIF.', 'ok');
           this._stopRealtimeWatch();
@@ -553,7 +555,7 @@ export class ProManager {
       if (!snap.exists()) {
         if (!silent) {
           this._setStatus(
-            `Kode ${code} belum aktif. Jika baru bayar di Saweria, tunggu 5 detik lalu cek lagi.`,
+            `Kode ${code} belum aktif. Jika baru traktir di Trakteer, tunggu 5 detik lalu cek lagi.`,
             'err'
           );
         }
@@ -570,7 +572,7 @@ export class ProManager {
         code,
         expiresAtMs,
         donatorName: d.donatorName || 'Supporter',
-        source: 'saweria'
+        source: 'trakteer'
       });
       if (!silent) this._setStatus(`Berhasil! Kandra Pro aktif (${this.getRemainingText()}).`, 'ok');
       return true;
@@ -724,16 +726,16 @@ export class ProManager {
             </div>
 
             <div class="pro-xp-card">
-              <div class="pro-xp-card-title">CARA AKTIVASI OTOMATIS VIA SAWERIA</div>
+              <div class="pro-xp-card-title">CARA AKTIVASI OTOMATIS VIA TRAKTEER</div>
               <ol class="pro-xp-steps">
-                <li>Klik tombol di bawah — kode otomatis disalin &amp; halaman <strong>Saweria</strong> terbuka.</li>
-                <li><strong>Tempel (Paste)</strong> kode <code data-pro-code-mirror></code> di kolom <strong>Pesan</strong> Saweria, lalu bayar minimal <strong>Rp5.000</strong>.</li>
+                <li>Klik tombol di bawah — kode otomatis disalin &amp; halaman <strong>Trakteer</strong> terbuka.</li>
+                <li><strong>Tempel (Paste)</strong> kode <code data-pro-code-mirror></code> di kolom <strong>Pesan Dukungan</strong> Trakteer, lalu bayar minimal <strong>Rp5.000</strong>.</li>
                 <li>Kembali ke jendela ini — <strong>Kandra Pro (24 Jam)</strong> aktif otomatis dalam 2–5 detik.</li>
               </ol>
             </div>
 
             <button type="button" class="pro-xp-cta" id="btnOpenSaweriaPro">
-              ★ SALIN KODE &amp; BUKA SAWERIA (MIN. RP5.000)
+              ★ SALIN KODE &amp; BUKA TRAKTEER (MIN. RP5.000)
             </button>
 
             <button type="button" class="win-btn full-width" id="btnRecheckPayment" style="min-height: 36px; font-weight: 700;">
@@ -773,7 +775,7 @@ export class ProManager {
                 <summary>Sudah bayar tapi belum terbuka?</summary>
                 <div class="pro-xp-details-body">
                   <span class="tiny-text">
-                    Pastikan nominal minimal <strong>Rp5.000</strong> dan kode <strong data-pro-code-mirror></strong> tertulis di kolom Pesan Saweria, lalu klik tombol <strong>Cek Status Pembayaran</strong> di atas.
+                    Pastikan nominal minimal <strong>Rp5.000</strong> dan kode <strong data-pro-code-mirror></strong> tertulis di kolom Pesan Dukungan Trakteer, lalu klik tombol <strong>Cek Status Pembayaran</strong> di atas.
                   </span>
                 </div>
               </details>
@@ -782,7 +784,7 @@ export class ProManager {
         </div>
 
         <div class="os-statusbar">
-          <span>Saweria Auto-Unlock • Min. Rp5.000</span>
+          <span>Trakteer Auto-Unlock • Min. Rp5.000</span>
           <span>Masa Aktif: 24 Jam</span>
         </div>
       </div>
@@ -810,16 +812,16 @@ export class ProManager {
       try {
         await navigator.clipboard.writeText(this.sessionCode);
         this._setStatus(
-          `Kode ${this.sessionCode} tersalin! Tempel di kolom Pesan Saweria & bayar min. Rp5.000.`,
+          `Kode ${this.sessionCode} tersalin! Tempel di kolom Pesan Dukungan Trakteer & bayar min. Rp5.000.`,
           'ok'
         );
       } catch {
         this._setStatus(
-          `Ketik kode ${this.sessionCode} di kolom Pesan Saweria & bayar min. Rp5.000.`
+          `Ketik kode ${this.sessionCode} di kolom Pesan Dukungan Trakteer & bayar min. Rp5.000.`
         );
       }
       this._startRealtimeWatch(this.sessionCode);
-      window.open(SAWERIA_URL, '_blank', 'noopener');
+      window.open(TRAKTEER_TIP_URL, '_blank', 'noopener');
     });
 
     const inputClaim = wrap.querySelector('#inputClaimCode');

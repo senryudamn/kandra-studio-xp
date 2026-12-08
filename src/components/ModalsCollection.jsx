@@ -1,7 +1,7 @@
 import { BRAND_INFO } from '../modules/config.js';
 import { PRINT_TEMPLATES } from '../modules/renderer.js';
 import { FILTERS } from '../modules/filters.js';
-import { SAWERIA_URL } from '../modules/pro.js';
+import { TRAKTEER_URL } from '../modules/pro.js';
 import { AnimatedList } from './reactbits/AnimatedList.jsx';
 import { CountUp } from './reactbits/CountUp.jsx';
 import { PixelTransition } from './reactbits/PixelTransition.jsx';
@@ -167,7 +167,7 @@ export function SupportModal({ open, saweriaQrUrl, onClose, onOpenPro }) {
             type="button"
             className="xp-ctrl-btn xp-ctrl-close"
             onClick={onClose}
-            aria-label="Tutup jendela dukungan Saweria"
+            aria-label="Tutup jendela dukungan Trakteer"
           >
             <svg className="ico" aria-hidden="true">
               <use href="#ico-close" />
@@ -178,7 +178,7 @@ export function SupportModal({ open, saweriaQrUrl, onClose, onOpenPro }) {
         <div className="modal-body flex flex-col gap-3">
           <div className="saweria-card">
             {saweriaQrUrl && (
-              <img src={saweriaQrUrl} alt="QR Code Saweria Kandra Studio" className="saweria-qr" />
+              <img src={saweriaQrUrl} alt="QR Code Trakteer Kandra Studio" className="saweria-qr" />
             )}
             <div className="flex flex-col gap-2">
               <h3 className="text-sm font-bold text-[#0a246a]">Suka Karya {BRAND_INFO.creatorHandle}?</h3>
@@ -192,15 +192,15 @@ export function SupportModal({ open, saweriaQrUrl, onClose, onOpenPro }) {
                 >
                   {BRAND_INFO.creatorHandle}
                 </a>{' '}
-                atau scan QR Saweria untuk traktir kopi &amp; bantu server peer-to-peer tetap gratis!
+                atau scan QR Trakteer untuk traktir kopi &amp; bantu server peer-to-peer tetap gratis!
               </p>
               <a
-                href={SAWERIA_URL}
+                href={TRAKTEER_URL}
                 target="_blank"
                 rel="noopener noreferrer"
                 className="win-btn btn-support min-h-[40px]"
               >
-                Buka Halaman Saweria
+                Buka Halaman Trakteer
               </a>
               <button type="button" onClick={onOpenPro} className="win-btn btn-primary min-h-[38px]">
                 Atau Aktifkan Kandra Pro (24 Jam)
@@ -221,7 +221,7 @@ export function FilterPickerModal({ open, activeFilterIndex, isPro, onSelectFilt
   return (
     <div
       id="kandraFilterPickerModal"
-      className="fixed inset-0 z-[130] flex items-center justify-center bg-slate-950/80 p-3"
+      className="fixed inset-0 z-[220] flex items-center justify-center bg-slate-950/80 p-3"
       role="dialog"
       aria-modal="true"
       aria-label="Pilih Filter Kandra Studio"

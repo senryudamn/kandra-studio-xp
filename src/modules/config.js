@@ -3,10 +3,16 @@ const STORAGE_KEY = 'kandra_studio_personal_config_v4';
 export const BRAND_INFO = {
   brandName: 'Kandra Studio',
   eventSubtitle: 'INTERACTIVE RETRO BOOTH',
-  watermarkText: 'KANDRA STUDIO • @IMAM_MAAJIID',
+  watermarkText: 'KANDRA STUDIO • @KANDRASTUDIO.XP',
   creatorHandle: '@imam_maajiid',
   creatorInstagramUrl: 'https://www.instagram.com/imam_maajiid/',
-  saweriaUrl: 'https://saweria.co/Imammajid'
+  instagramHandle: '@kandrastudio.xp',
+  instagramUrl: 'https://www.instagram.com/kandrastudio.xp/',
+  tiktokHandle: '@kandrastudioxp',
+  tiktokUrl: 'https://www.tiktok.com/@kandrastudioxp?lang=id-ID',
+  trakteerUrl: 'https://trakteer.id/kandrastudioxp',
+  trakteerTipUrl: 'https://trakteer.id/kandrastudioxp/tip',
+  saweriaUrl: 'https://trakteer.id/kandrastudioxp'
 };
 
 export const DEFAULT_CONFIG = {

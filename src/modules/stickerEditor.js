@@ -1928,7 +1928,7 @@ function injectStudioStyles() {
   style.id = 'kandra-studio-editor-css';
   style.textContent = `
     .se-backdrop {
-      position: fixed; inset: 0; z-index: 135;
+      position: fixed; inset: 0; z-index: 235;
       background: rgba(8, 12, 20, 0.84);
       display: flex; align-items: center; justify-content: center;
       padding: 10px;
@@ -2085,11 +2085,17 @@ export class StickerEditor {
     this._mount();
   }
 
-  open({ rawComposite, config, layout }) {
+  open({ rawComposite, config, layout, customFrameConfig = null, customBgImage = null, targetWidth = 0, targetHeight = 0 }) {
     this.rawComposite = rawComposite;
     this.config = config;
+    this.customFrameConfig = customFrameConfig;
+    this.customBgImage = customBgImage;
+    this.targetWidth = Number(targetWidth) || 0;
+    this.targetHeight = Number(targetHeight) || 0;
     const isStrip = Boolean(rawComposite?._stripData?.isStrip);
-    if (isStrip) {
+    if (layout === 'custom-pro-blank' || layout === 'strip-custom-pro-blank') {
+      this.layout = layout;
+    } else if (isStrip) {
       this.layout = layout && layout.startsWith('strip-') ? layout : 'strip-xp';
     } else {
       this.layout = layout && !layout.startsWith('strip-') ? layout : 'xp-viewer';
@@ -2120,6 +2126,10 @@ export class StickerEditor {
       showDate: this.showDate,
       customTitle: isPro ? this.customTitle : '',
       customSubtitle: isPro ? this.customSubtitle : '',
+      customFrameConfig: this.customFrameConfig || null,
+      customBgImage: this.customBgImage || null,
+      targetWidth: this.targetWidth || 0,
+      targetHeight: this.targetHeight || 0,
       drawStickers: (ctx, w, h) => drawStickersOnCanvas(ctx, this.stickers, w, h, null)
     };
   }
@@ -2139,6 +2149,10 @@ export class StickerEditor {
       showDate: this.showDate,
       customTitle: isPro ? this.customTitle : '',
       customSubtitle: isPro ? this.customSubtitle : '',
+      customFrameConfig: this.customFrameConfig || null,
+      customBgImage: this.customBgImage || null,
+      targetWidth: this.targetWidth || 0,
+      targetHeight: this.targetHeight || 0,
       drawStickers: (ctx, w, h) => drawStickersOnCanvas(ctx, this.stickers, w, h, this.selectedId)
     });
 

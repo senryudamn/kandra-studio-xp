@@ -1,5 +1,11 @@
+import { useRef } from 'react';
 import { BRAND_INFO } from '../modules/config.js';
 import { PRINT_TEMPLATES, STRIP_TEMPLATES, renderTemplatePreviewDataUrl } from '../modules/renderer.js';
+import {
+  CUSTOM_BLANK_FRAME_ID,
+  CUSTOM_BLANK_STRIP_ID,
+  FRAME_SIZE_PRESETS
+} from '../modules/frameSlotEngine.js';
 import { Dock } from './reactbits/Dock.jsx';
 
 const STRIP_GRID_OPTIONS = [
@@ -16,19 +22,44 @@ export function BoothWindow({
   hud,
   config,
   isPro,
+  customFrameConfig,
+  frameOutputSize,
+  customBgPreviewUrl,
   stageCanvasRef,
   galleryCount,
   actions
 }) {
+  const uploadPhotosInputRef = useRef(null);
+  const uploadBgInputRef = useRef(null);
+
   if (!winState.open || winState.minimized) return null;
 
   const isStrip = hud.boothMode === 'strip';
+  const isFreeform = hud.boothMode === 'freeform';
+  const isLiveFrame = hud.boothMode === 'frame' || hud.boothMode === 'strip';
   const curGridVal = `${hud.stripCols}x${hud.stripRows}`;
 
   const activeFrameId = isStrip ? hud.stripThemeId : config.printLayout || 'xp-viewer';
+  const isUsingCustomBlank =
+    activeFrameId === CUSTOM_BLANK_FRAME_ID || activeFrameId === CUSTOM_BLANK_STRIP_ID;
   const activeFrameList = isStrip ? STRIP_TEMPLATES : PRINT_TEMPLATES;
-  const activeFrameMeta = activeFrameList.find((t) => t.id === activeFrameId) || activeFrameList[0];
-  const frameThumbUrl = renderTemplatePreviewDataUrl(activeFrameMeta.id, isStrip);
+  const activeFrameMeta = isUsingCustomBlank
+    ? { id: activeFrameId, name: 'Bingkai Kustom Pro ★' }
+    : activeFrameList.find((t) => t.id === activeFrameId) || activeFrameList[0];
+  const frameThumbUrl = renderTemplatePreviewDataUrl(
+    activeFrameMeta.id,
+    isStrip,
+    null,
+    customFrameConfig
+  );
+
+  const slotCount = Math.max(1, hud.slotCount || 1);
+  const activeSlotIdx = Math.max(0, Math.min(slotCount - 1, hud.activeSlotIdx || 0));
+  const slotFilledFlags = Array.isArray(hud.slotFilledFlags)
+    ? hud.slotFilledFlags
+    : Array(slotCount).fill(false);
+  const activeSlotFilled = Boolean(slotFilledFlags[activeSlotIdx]);
+  const filledSlotCount = hud.filledSlotCount || 0;
 
   const dockItems = [
     {
@@ -45,7 +76,29 @@ export function BoothWindow({
       onClick: () => actions.openModal('framePicker'),
       disabled: hud.isShooting
     },
-    ...(hud.hasActiveFrame
+    ...(!hud.isLdrGuest
+      ? [
+          {
+            id: 'upload-photo',
+            icon: 'ico-upload',
+            label: isLiveFrame ? `Upload Foto #${activeSlotIdx + 1}` : 'Upload Foto',
+            onClick: () => uploadPhotosInputRef.current?.click(),
+            disabled: hud.isShooting
+          }
+        ]
+      : []),
+    ...(isLiveFrame && slotCount > 1
+      ? [
+          {
+            id: 'zoom',
+            icon: 'ico-fullscreen',
+            label: hud.liveZoomMode === 'focus' ? 'Lihat Penuh' : `Zoom #${activeSlotIdx + 1}`,
+            onClick: actions.toggleLiveZoomMode,
+            disabled: hud.isShooting
+          }
+        ]
+      : []),
+    ...(isFreeform && hud.hasActiveFrame
       ? [
           {
             id: 'lock',
@@ -57,25 +110,42 @@ export function BoothWindow({
           }
         ]
       : []),
-    ...(!isStrip
+    ...(isFreeform
       ? [
           {
             id: 'undo',
             icon: 'ico-undo',
             label: 'Undo [Z]',
             onClick: actions.undoLastFrame,
-            disabled: hud.isShooting || (!hud.hasActiveFrame && hud.frameCount === 0 && !hud.isLdrGuest)
+            disabled:
+              hud.isShooting || (!hud.hasActiveFrame && hud.frameCount === 0 && !hud.isLdrGuest)
           }
         ]
       : []),
     {
       id: 'shoot',
       icon: 'ico-shutter',
-      label: isStrip ? 'Mulai Foto Strip [Space]' : 'Ambil Foto [Space]',
+      label: isLiveFrame
+        ? activeSlotFilled
+          ? `Foto Ulang #${activeSlotIdx + 1} [Space]`
+          : `Foto #${activeSlotIdx + 1} [Space]`
+        : 'Ambil Foto [Space]',
       variant: 'primary',
       onClick: actions.triggerShootNow,
-      disabled: !isStrip && hud.frameCount === 0 && !hud.hasActiveFrame && !hud.isLdrGuest
+      disabled: isFreeform && hud.frameCount === 0 && !hud.hasActiveFrame && !hud.isLdrGuest
     },
+    ...(isLiveFrame && filledSlotCount > 0 && !hud.isLdrGuest
+      ? [
+          {
+            id: 'finish',
+            icon: 'ico-download',
+            label: `✓ Selesai (${filledSlotCount}/${slotCount})`,
+            variant: 'primary',
+            onClick: actions.finalizeLiveFrameSession,
+            disabled: hud.isShooting
+          }
+        ]
+      : []),
     {
       id: 'reset',
       icon: 'ico-reset',
@@ -93,6 +163,32 @@ export function BoothWindow({
       onMouseDown={() => actions.focusWindow('booth')}
       aria-label="Photobooth Kandra Studio"
     >
+      {/* Hidden File Inputs: Upload Foto ke Slot & Upload Foto Latar Belakang */}
+      <input
+        ref={uploadPhotosInputRef}
+        type="file"
+        accept="image/*"
+        multiple
+        className="hidden"
+        onChange={(ev) => {
+          if (ev.target.files?.length) {
+            actions.uploadPhotosToSlots(ev.target.files);
+          }
+          ev.target.value = '';
+        }}
+      />
+      <input
+        ref={uploadBgInputRef}
+        type="file"
+        accept="image/*"
+        className="hidden"
+        onChange={(ev) => {
+          const f = ev.target.files?.[0];
+          if (f) actions.uploadCustomBackground(f);
+          ev.target.value = '';
+        }}
+      />
+
       {/* Baris 1: Titlebar Murni */}
       <div className="xp-titlebar">
         <div className="titlebar-left">
@@ -131,7 +227,7 @@ export function BoothWindow({
         </div>
       </div>
 
-      {/* Baris 2: Toolbar Studio Terpisah dengan Pemisah Visual */}
+      {/* Baris 2: Toolbar Studio Terpisah */}
       <div className="booth-toolbar" role="toolbar" aria-label="Alat Kandra Studio">
         <div className="booth-toolbar-group">
           <button
@@ -150,7 +246,7 @@ export function BoothWindow({
             type="button"
             className={`win-btn ${hud.inputMode === 'mouse' && !hud.isDemoMode ? 'active' : ''}`}
             onClick={() => actions.setInputMode('mouse')}
-            title="Buat & geser bingkai memakai mouse atau sentuhan"
+            title="Kendali memakai mouse atau sentuhan"
           >
             <svg className="ico" aria-hidden="true">
               <use href="#ico-mouse" />
@@ -167,7 +263,7 @@ export function BoothWindow({
             <svg className="ico" aria-hidden="true">
               <use href="#ico-democam" />
             </svg>
-            <span>Demo Cam</span>
+            <span>Demo</span>
           </button>
         </div>
 
@@ -185,11 +281,12 @@ export function BoothWindow({
                 value={hud.boothMode}
                 onChange={(e) => actions.setBoothMode(e.target.value)}
               >
-                <option value="freeform">Mode: Bingkai Bebas</option>
-                <option value="strip">Mode: Foto Strip 4-Cut</option>
+                <option value="frame">Mode: Bingkai Live</option>
+                <option value="strip">Mode: Foto Strip Live</option>
+                <option value="freeform">Mode: Gestur Udara (◇)</option>
               </select>
 
-              {!isStrip ? (
+              {isFreeform && (
                 <>
                   <label className="sr-only" htmlFor="hudMaxFramesSelect">
                     Target Maksimal Bingkai
@@ -207,7 +304,9 @@ export function BoothWindow({
                     ))}
                   </select>
                 </>
-              ) : (
+              )}
+
+              {isStrip && !isUsingCustomBlank && (
                 <>
                   <label className="sr-only" htmlFor="hudStripGridSelect">
                     Pilih Susunan Foto Strip
@@ -227,35 +326,116 @@ export function BoothWindow({
                       </option>
                     ))}
                   </select>
-
-                  <button
-                    type="button"
-                    id="btnToggleStripGuide"
-                    className={`win-btn ${hud.showStripGuide ? 'active' : ''}`}
-                    aria-pressed={Boolean(hud.showStripGuide)}
-                    onClick={actions.toggleStripGuide}
-                    title="Tampilkan atau sembunyikan garis panduan crop di viewfinder"
-                  >
-                    <span>Panduan</span>
-                  </button>
                 </>
               )}
 
-              {/* Tombol Visual Bingkai (selalu tampil dengan thumbnail mini nyata!) */}
+              {/* Tombol Visual Pilih Bingkai */}
               <button
                 type="button"
                 id="btnOpenFramePickerTop"
                 className="win-btn"
                 onClick={() => actions.openModal('framePicker')}
-                title="Lihat & pilih desain bingkai visual"
+                title="Lihat & pilih desain bingkai visual (semua 24 bingkai preset gratis)"
               >
                 <img
                   src={frameThumbUrl}
                   alt=""
                   className="h-4 w-5 rounded-[1px] border border-slate-500 object-cover"
                 />
-                <span>Pilih Bingkai ({activeFrameList.length})</span>
+                <span>Bingkai ({activeFrameList.length})</span>
               </button>
+
+              {isUsingCustomBlank && (
+                <button
+                  type="button"
+                  className="win-btn btn-support"
+                  onClick={() => actions.openCustomBlankBuilder(activeFrameId)}
+                  title="Edit desain, warna, ukuran & emote bingkai kosongan Pro"
+                >
+                  <span>✎ Edit Kanvas Pro</span>
+                </button>
+              )}
+
+              {/* Upload Foto Latar Belakang Kustom */}
+              <button
+                type="button"
+                className={`win-btn ${customBgPreviewUrl ? 'active' : ''}`}
+                onClick={() => uploadBgInputRef.current?.click()}
+                title="Upload foto dari perangkat untuk dijadikan latar belakang bingkai/foto"
+              >
+                {customBgPreviewUrl ? (
+                  <img
+                    src={customBgPreviewUrl}
+                    alt=""
+                    className="h-4 w-4 rounded-[2px] border border-slate-400 object-cover"
+                  />
+                ) : (
+                  <svg className="ico" aria-hidden="true">
+                    <use href="#ico-image-bg" />
+                  </svg>
+                )}
+                <span>{customBgPreviewUrl ? 'Ganti Latar' : 'Upload Latar'}</span>
+              </button>
+
+              {customBgPreviewUrl && (
+                <button
+                  type="button"
+                  className="win-btn btn-danger"
+                  onClick={actions.clearCustomBackground}
+                  title="Hapus foto latar belakang kustom"
+                >
+                  <span>✕ Latar</span>
+                </button>
+              )}
+
+              {/* Pengatur Ukuran Output Bingkai (GRATIS untuk semua bingkai) */}
+              <label className="sr-only" htmlFor="hudFrameSizeSelect">
+                Ukuran Output Bingkai
+              </label>
+              <select
+                id="hudFrameSizeSelect"
+                className="hud-select"
+                value={frameOutputSize?.presetId || 'auto'}
+                onChange={(e) => actions.updateFrameOutputSize({ presetId: e.target.value })}
+                title="Atur ukuran hasil cetak bingkai secara bebas (Gratis)"
+              >
+                {FRAME_SIZE_PRESETS.map((p) => (
+                  <option key={p.id} value={p.id}>
+                    {p.label}
+                  </option>
+                ))}
+              </select>
+
+              {frameOutputSize?.presetId === 'custom-px' && (
+                <div className="inline-flex items-center gap-1 rounded border border-[#7f9db9] bg-white px-1.5 py-0.5 font-mono text-[10px]">
+                  <input
+                    type="number"
+                    min="360"
+                    max="3000"
+                    step="20"
+                    aria-label="Lebar bingkai px"
+                    className="w-12 border-none bg-transparent text-center font-bold text-[#0f172a] outline-none"
+                    value={frameOutputSize.width}
+                    onChange={(e) =>
+                      actions.updateFrameOutputSize({ width: Number(e.target.value) || 1200 })
+                    }
+                  />
+                  <span>×</span>
+                  <input
+                    type="number"
+                    min="360"
+                    max="3600"
+                    step="20"
+                    aria-label="Tinggi bingkai px"
+                    className="w-12 border-none bg-transparent text-center font-bold text-[#0f172a] outline-none"
+                    value={frameOutputSize.height}
+                    onChange={(e) =>
+                      actions.updateFrameOutputSize({ height: Number(e.target.value) || 1600 })
+                    }
+                  />
+                  <span className="text-slate-500">px</span>
+                </div>
+              )}
             </>
           )}
         </div>
@@ -318,16 +498,71 @@ export function BoothWindow({
           onPointerDown={actions.onStagePointerDown}
           onPointerMove={actions.onStagePointerMove}
           onWheel={actions.onStageWheel}
+          style={{ cursor: isLiveFrame ? 'pointer' : 'crosshair' }}
         />
 
         <div className="stage-hud-bottom">
+          {/* Bar Navigasi Slot Bebas (Pindah Foto #1..#5 / Upload Foto / Hapus Slot) */}
+          {isLiveFrame && !hud.isLdrGuest && (
+            <div
+              className="flex flex-wrap items-center justify-center gap-1.5 px-2"
+              role="group"
+              aria-label="Navigasi Slot Foto"
+            >
+              {Array.from({ length: slotCount }, (_, i) => {
+                const isActive = i === activeSlotIdx;
+                const isDone = Boolean(slotFilledFlags[i]);
+                return (
+                  <button
+                    key={i}
+                    type="button"
+                    disabled={hud.isShooting}
+                    onClick={() => actions.selectActiveSlot(i)}
+                    className={`rounded-[3px] border px-2.5 py-1 font-mono text-[10.5px] font-bold transition-all ${
+                      isActive
+                        ? 'border-[#a7f432] bg-[#a7f432] text-[#0f172a] shadow'
+                        : isDone
+                          ? 'border-[#38bdf8] bg-[#0c4a6e]/90 text-white hover:bg-[#0284c7]'
+                          : 'border-slate-500 bg-slate-900/85 text-slate-200 hover:border-white'
+                    }`}
+                  >
+                    {isDone ? `✓ Foto #${i + 1}` : `Foto #${i + 1}`}
+                  </button>
+                );
+              })}
+
+              <button
+                type="button"
+                disabled={hud.isShooting}
+                onClick={() => uploadPhotosInputRef.current?.click()}
+                className="rounded-[3px] border border-emerald-400 bg-emerald-950/90 px-2.5 py-1 font-mono text-[10.5px] font-bold text-emerald-200 hover:bg-emerald-800"
+                title="Upload 1 atau beberapa foto sekaligus dari galeri ke dalam slot bingkai"
+              >
+                ↑ Upload Galeri
+              </button>
+
+              {activeSlotFilled && !hud.isShooting && (
+                <button
+                  type="button"
+                  onClick={actions.clearActiveSlotPhoto}
+                  className="rounded-[3px] border border-rose-400 bg-rose-950/90 px-2 py-1 font-mono text-[10px] font-bold text-rose-200 hover:bg-rose-800"
+                  title="Kosongkan slot aktif ini untuk foto ulang"
+                >
+                  ↺ Hapus #{activeSlotIdx + 1}
+                </button>
+              )}
+            </div>
+          )}
+
           <div className="hud-guide-text" role="status" aria-live="polite">
             <div className="flex flex-wrap items-center justify-between gap-2 text-[10.5px] font-mono">
               <span className="font-bold text-[#a7f432]">{hud.prompt}</span>
-              <span className="text-[#93c5fd] shrink-0">
-                Filter: <strong>{hud.filterName}</strong> | {isStrip ? 'Tema' : 'Bingkai'}:{' '}
+              <span className="shrink-0 text-[#93c5fd]">
+                Filter: <strong>{hud.filterName}</strong> | Bingkai:{' '}
                 <strong>{activeFrameMeta.name.replace(' ★', '')}</strong> |{' '}
-                {isStrip ? `Pose: ${hud.frameCount}/${hud.maxFrames}` : `${hud.frameCount}/${hud.maxFrames}`}
+                {isLiveFrame
+                  ? `Slot: ${filledSlotCount}/${slotCount}`
+                  : `${hud.frameCount}/${hud.maxFrames}`}
               </span>
             </div>
           </div>
@@ -338,21 +573,30 @@ export function BoothWindow({
         </div>
       </div>
 
-      {/* Status bar Windows XP */}
+      {/* Status bar Windows XP dengan pintasan IG, TikTok & Saweria */}
       <div className="os-statusbar">
         <span className="truncate">
           <span className="hidden sm:inline">Kendali: </span>
           {hud.isDemoMode ? 'Demo Cam' : hud.inputMode === 'gesture' ? 'Gestur Offline' : 'Mouse / Sentuh'}
         </span>
-        <a
-          id="statusCenter"
-          href={BRAND_INFO.creatorInstagramUrl}
-          target="_blank"
-          rel="noopener noreferrer"
-          className="shrink-0 font-bold text-[#0f3a8a] no-underline hover:underline"
-        >
-          <span className="hidden sm:inline">Created by </span>IG: {BRAND_INFO.creatorHandle}
-        </a>
+        <div className="flex shrink-0 items-center gap-3">
+          <a
+            href={BRAND_INFO.instagramUrl}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="font-bold text-[#0f3a8a] no-underline hover:underline"
+          >
+            IG: {BRAND_INFO.instagramHandle}
+          </a>
+          <a
+            href={BRAND_INFO.tiktokUrl}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="hidden sm:inline font-bold text-[#0f3a8a] no-underline hover:underline"
+          >
+            TikTok: {BRAND_INFO.tiktokHandle}
+          </a>
+        </div>
         <span className="shrink-0">{hud.fps} FPS</span>
       </div>
     </section>

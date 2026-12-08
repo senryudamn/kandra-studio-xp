@@ -1,3 +1,4 @@
+import { BRAND_INFO } from '../modules/config.js';
 import { Folder } from './reactbits/Folder.jsx';
 
 export function DesktopWorkspace({
@@ -11,6 +12,7 @@ export function DesktopWorkspace({
   onOpenGallery,
   onOpenLdr,
   onOpenPro,
+  onOpenSupport,
   onClearDesktopMenus
 }) {
   return (
@@ -96,6 +98,46 @@ export function DesktopWorkspace({
           </span>
           <span className="xp-shortcut-label">{isPro ? 'Pro Aktif' : 'Kandra Pro'}</span>
         </button>
+
+        {/* Ikon Tambahan: Trakteer Support, Instagram & TikTok Kandra Studio */}
+        <button type="button" className="xp-shortcut" onClick={onOpenSupport}>
+          <span className="xp-shortcut-art xp-art-trakteer" aria-hidden="true">
+            <svg className="ico ico-desktop">
+              <use href="#ico-trakteer" />
+            </svg>
+          </span>
+          <span className="xp-shortcut-label">Trakteer</span>
+        </button>
+
+        <a
+          href={BRAND_INFO.instagramUrl}
+          target="_blank"
+          rel="noopener noreferrer"
+          className="xp-shortcut no-underline"
+          title="Instagram @kandrastudio.xp"
+        >
+          <span className="xp-shortcut-art xp-art-instagram" aria-hidden="true">
+            <svg className="ico ico-desktop">
+              <use href="#ico-instagram" />
+            </svg>
+          </span>
+          <span className="xp-shortcut-label">Instagram</span>
+        </a>
+
+        <a
+          href={BRAND_INFO.tiktokUrl}
+          target="_blank"
+          rel="noopener noreferrer"
+          className="xp-shortcut no-underline"
+          title="TikTok @kandrastudioxp"
+        >
+          <span className="xp-shortcut-art xp-art-tiktok" aria-hidden="true">
+            <svg className="ico ico-desktop">
+              <use href="#ico-tiktok" />
+            </svg>
+          </span>
+          <span className="xp-shortcut-label">TikTok</span>
+        </a>
       </div>
     </div>
   );

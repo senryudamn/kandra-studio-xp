@@ -21,16 +21,16 @@ try {
 }
 
 const firebaseConfig = {
-  apiKey: (import.meta.env.VITE_FIREBASE_API_KEY || '').trim(),
-  authDomain: (import.meta.env.VITE_FIREBASE_AUTH_DOMAIN || '').trim(),
-  projectId: (import.meta.env.VITE_FIREBASE_PROJECT_ID || '').trim(),
-  storageBucket: (import.meta.env.VITE_FIREBASE_STORAGE_BUCKET || '').trim(),
-  messagingSenderId: (import.meta.env.VITE_FIREBASE_MESSAGING_SENDER_ID || '').trim(),
-  appId: (import.meta.env.VITE_FIREBASE_APP_ID || '').trim()
+  apiKey: (import.meta.env?.VITE_FIREBASE_API_KEY || '').trim(),
+  authDomain: (import.meta.env?.VITE_FIREBASE_AUTH_DOMAIN || '').trim(),
+  projectId: (import.meta.env?.VITE_FIREBASE_PROJECT_ID || '').trim(),
+  storageBucket: (import.meta.env?.VITE_FIREBASE_STORAGE_BUCKET || '').trim(),
+  messagingSenderId: (import.meta.env?.VITE_FIREBASE_MESSAGING_SENDER_ID || '').trim(),
+  appId: (import.meta.env?.VITE_FIREBASE_APP_ID || '').trim()
 };
 
-const cloudinaryCloudName = (import.meta.env.VITE_CLOUDINARY_CLOUD_NAME || '').trim();
-const cloudinaryUploadPreset = (import.meta.env.VITE_CLOUDINARY_UPLOAD_PRESET || '').trim();
+const cloudinaryCloudName = (import.meta.env?.VITE_CLOUDINARY_CLOUD_NAME || '').trim();
+const cloudinaryUploadPreset = (import.meta.env?.VITE_CLOUDINARY_UPLOAD_PRESET || '').trim();
 
 let db = null;
 
@@ -159,25 +159,57 @@ export async function addGuestbookComment({ name, filterUsed, message, photoUrl 
   return { source: 'firebase' };
 }
 
-export async function uploadPhotoToCloudinary(dataUrl) {
-  if (!isCloudinaryConfigured()) {
-    throw new Error('Cloudinary belum diatur di file .env.local / Cloudflare Pages.');
+export function extractCloudShareUrl(uploadResult) {
+  if (typeof uploadResult === 'string') {
+    const trimmed = uploadResult.trim();
+    return /^https?:\/\//i.test(trimmed) ? trimmed : '';
+  }
+  if (uploadResult && uploadResult.ok && typeof uploadResult.url === 'string') {
+    return uploadResult.url.trim();
+  }
+  return '';
+}
+
+export async function uploadPhotoToCloudinary(dataUrl, options = {}) {
+  const cloudName = (options.cloudName ?? cloudinaryCloudName).trim();
+  const uploadPreset = (options.uploadPreset ?? cloudinaryUploadPreset).trim();
+  const fetchFn = options.fetchImpl || globalThis.fetch;
+
+  if (!cloudName || !uploadPreset) {
+    return {
+      ok: false,
+      reason: 'Cloudinary belum diatur di file .env.local / Cloudflare Pages.'
+    };
   }
 
   const formData = new FormData();
   formData.append('file', dataUrl);
-  formData.append('upload_preset', cloudinaryUploadPreset);
+  formData.append('upload_preset', uploadPreset);
 
-  const res = await fetch(
-    `https://api.cloudinary.com/v1_1/${encodeURIComponent(cloudinaryCloudName)}/image/upload`,
+  const res = await fetchFn(
+    `https://api.cloudinary.com/v1_1/${encodeURIComponent(cloudName)}/image/upload`,
     { method: 'POST', body: formData }
   );
 
   if (!res.ok) {
     const errText = await res.text();
-    throw new Error(`Upload Cloudinary gagal (${res.status}): ${errText}`);
+    let cleanMsg = errText;
+    try {
+      const parsed = JSON.parse(errText);
+      cleanMsg = parsed?.error?.message || errText;
+    } catch {
+      // Gunakan raw error text bila bukan JSON
+    }
+    throw new Error(`Upload Cloudinary gagal (${res.status}): ${cleanMsg}`);
   }
 
   const data = await res.json();
-  return data.secure_url;
+  if (!data?.secure_url) {
+    return {
+      ok: false,
+      reason: 'Cloudinary tidak mengembalikan URL foto yang valid.'
+    };
+  }
+
+  return { ok: true, url: data.secure_url };
 }

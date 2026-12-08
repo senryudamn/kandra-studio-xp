@@ -21,7 +21,7 @@ export function ProPassModal({
   return (
     <div
       id="kandraProModalReact"
-      className="fixed inset-0 z-[150] flex items-center justify-center bg-slate-950/80 p-3 backdrop-blur-xs"
+      className="fixed inset-0 z-[250] flex items-center justify-center bg-slate-950/80 p-3 backdrop-blur-xs"
       role="dialog"
       aria-modal="true"
       aria-label="Kandra Studio Pro 24 Jam"
@@ -48,7 +48,7 @@ export function ProPassModal({
 
         <div className="overflow-y-auto bg-[#ece9d8] p-3.5 flex flex-col gap-3">
           <Stepper
-            steps={['1. Salin Kode & Saweria', '2. Cek Status', '3. Pro 24 Jam Aktif']}
+            steps={['1. Salin Kode & Trakteer', '2. Cek Status', '3. Pro 24 Jam Aktif']}
             currentStep={activeStep}
           />
 
@@ -75,13 +75,13 @@ export function ProPassModal({
               <div className="grid grid-cols-2 gap-1.5 rounded-[4px] border border-[#95bdee] bg-white p-2.5 text-[11px] font-semibold text-slate-800">
                 <div>✓ LDR Squad 3–6 Kamera (Grid 2×2 &amp; 3×2)</div>
                 <div>✓ Total 18 Filter &amp; 126 Stiker Vektor</div>
-                <div>✓ 12 Tema Foto Strip + Upload Stiker Foto</div>
-                <div>✓ Judul Event Kustom &amp; Bebas Watermark</div>
+                <div>✓ <strong>Bingkai Kosongan Kustom</strong> (warna, ukuran &amp; emote bebas)</div>
+                <div>✓ Upload Stiker Foto &amp; Bebas Watermark (24 Bingkai Preset GRATIS!)</div>
               </div>
 
               <div className="rounded-[4px] border border-[#003c9d] bg-white p-3 text-center">
                 <div className="font-mono text-[10.5px] font-bold uppercase text-slate-600">
-                  Kode Unik Sesi Anda (Tulis di Pesan Saweria)
+                  Kode Unik Sesi Anda (Tempel di Pesan Dukungan Trakteer)
                 </div>
                 <div className="mt-1 font-mono text-2xl font-extrabold tracking-widest text-[#0a246a]">
                   {proState.sessionCode}
@@ -94,7 +94,7 @@ export function ProPassModal({
                   onClick={onOpenSaweria}
                   className="win-btn btn-support min-h-[44px] w-full text-xs font-bold"
                 >
-                  ★ SALIN KODE &amp; DUKUNG DI SAWERIA (MIN. RP5.000)
+                  ★ SALIN KODE &amp; TRAKTIR DI TRAKTEER (MIN. RP5.000)
                 </button>
 
                 <button
@@ -107,7 +107,7 @@ export function ProPassModal({
               </div>
 
               <div className="rounded-[3px] border border-slate-300 bg-[#f8fafc] px-2.5 py-1.5 text-[10.5px] text-slate-700">
-                <strong>Privasi 100% Aman:</strong> Semua foto diproses lokal di perangkat Anda. Pembayaran Saweria terverifikasi otomatis lewat webhook kode sesi tanpa login akun.
+                <strong>Privasi 100% Aman:</strong> Semua foto diproses lokal di perangkat Anda. Dukungan Trakteer terverifikasi otomatis lewat webhook kode sesi tanpa login akun.
               </div>
 
               {proState.status?.text && (
