@@ -405,7 +405,7 @@ export function renderNewspaperEditorial(out, { photos, isStrip, cols = 1, rows 
   ctx.fillRect(hx, out.height - m - 36, hw, 2);
   ctx.font = 'bold 11px "Space Mono", monospace';
   ctx.textAlign = 'left';
-  ctx.fillText('ARCHIVAL STUDIO EDITION · @IMAM_MAAJIID', hx, out.height - m - 16);
+  ctx.fillText('ARCHIVAL STUDIO EDITION · @KANDRASTUDIO.XP', hx, out.height - m - 16);
   ctx.textAlign = 'right';
   ctx.fillText('VOL. 2026 // PHOTOBOOTH ARCHIVE', hx + hw, out.height - m - 16);
 
@@ -415,14 +415,15 @@ export function renderNewspaperEditorial(out, { photos, isStrip, cols = 1, rows 
   ctx.strokeStyle = '#18181b';
   ctx.lineWidth = 2;
   ctx.strokeRect(rx, lowY + 4, rw, 152);
+  ctx.textAlign = 'center';
   ctx.font = 'bold 15px "Space Mono", monospace';
   ctx.fillStyle = '#141414';
-  ctx.fillText('SPACE FOR MEMORIES', rx + rw / 2, lowY + 26);
+  ctx.fillText('SPACE FOR MEMORIES', rx + rw / 2, lowY + 27, rw - 16);
   ctx.strokeRect(rx + 14, lowY + 38, rw - 28, 102);
-  ctx.font = 'bold 13px Georgia, serif';
-  ctx.fillText('KEEP THIS PRINT', rx + rw / 2, lowY + 76);
-  ctx.font = 'bold 26px "Space Mono", monospace';
-  ctx.fillText('100% REAL', rx + rw / 2, lowY + 114);
+  ctx.font = 'bold 14px Georgia, serif';
+  ctx.fillText('KEEP THIS PRINT', rx + rw / 2, lowY + 76, rw - 40);
+  ctx.font = 'bold 24px "Space Mono", monospace';
+  ctx.fillText('100% REAL', rx + rw / 2, lowY + 114, rw - 40);
 
   ctx.textAlign = 'left';
   ctx.font = 'bold 14px "Space Mono", monospace';
@@ -748,7 +749,7 @@ export function renderBoardingPass(out, { photos, isStrip, cols = 2, rows = 2, t
   ctx.font = 'bold 20px "Space Mono", monospace';
   ctx.fillText('DESTINATION: MEMORIES', mx + 44, my + ch - 38);
   ctx.textAlign = 'right';
-  ctx.fillText(watermark || 'BOARDING CONFIRMED', mx + cw - 44, my + ch - 38);
+  ctx.fillText(watermark || 'BOARDING CONFIRMED', mx + cw - 44, my + ch - 38, cw * 0.46);
   ctx.textAlign = 'left';
   ctx.restore();
 }
@@ -807,7 +808,7 @@ export function renderAirplaneRedTicket(out, { photos, isStrip, cols = 1, rows =
   ctx.fillStyle = '#52525b';
   ctx.font = 'bold 16px "Space Mono", monospace';
   ctx.textAlign = 'center';
-  ctx.fillText(watermark || 'GATE CLOSES 25 MINUTES BEFORE DEPARTURE', (out.width - bandW) / 2, out.height - 40);
+  ctx.fillText(watermark || 'GATE CLOSES 25 MINUTES BEFORE DEPARTURE', (out.width - bandW) / 2, out.height - 40, pw);
   ctx.textAlign = 'left';
 }
 
@@ -870,7 +871,7 @@ export function renderTheaterTicket(out, { photos, isStrip, cols = 1, rows = 3, 
   const px = mx + 42;
   const pw = cw - 84;
   const py = ty + 100;
-  const ph = ch - 360;
+  const ph = ch - 384;
 
   if (!isStrip || count === 1) {
     drawSlotByShape(ctx, getPhotoAt(photos, 0, strictSlots), px, py, pw, ph, 10, '#7f1d1d', 4);
@@ -883,7 +884,7 @@ export function renderTheaterTicket(out, { photos, isStrip, cols = 1, rows = 3, 
   }
 
   // Bottom Tear Stub & Barcode
-  const stubY = out.height - my - 122;
+  const stubY = out.height - my - 148;
   ctx.strokeStyle = '#991b1b';
   ctx.lineWidth = 2.5;
   ctx.setLineDash([10, 8]);
@@ -893,12 +894,13 @@ export function renderTheaterTicket(out, { photos, isStrip, cols = 1, rows = 3, 
   ctx.stroke();
   ctx.setLineDash([]);
 
+  ctx.textAlign = 'center';
   ctx.fillStyle = '#7f1d1d';
   ctx.font = 'bold 22px Georgia, serif';
-  ctx.fillText(`SAVE THE BEST MOMENT • ${title.slice(0, 14)}`, out.width / 2, stubY + 38);
-  drawBarcode(ctx, out.width / 2, stubY + 54, 340, 34, '#7f1d1d');
-  ctx.font = '14px "Space Mono", monospace';
-  ctx.fillText(watermark || 'ADMIT ONE • KANDRA STUDIO', out.width / 2, stubY + 106);
+  ctx.fillText(`SAVE THE BEST MOMENT • ${title.slice(0, 14)}`, out.width / 2, stubY + 34, cw - 72);
+  drawBarcode(ctx, out.width / 2, stubY + 48, 340, 34, '#7f1d1d');
+  ctx.font = '13.5px "Space Mono", monospace';
+  ctx.fillText(watermark || 'ADMIT ONE • KANDRA STUDIO', out.width / 2, stubY + 106, cw - 84);
   ctx.textAlign = 'left';
 }
 

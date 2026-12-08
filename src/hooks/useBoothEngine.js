@@ -31,7 +31,10 @@ import {
   CUSTOM_BLANK_STRIP_ID,
   DEFAULT_CUSTOM_FRAME_CONFIG,
   FRAME_SIZE_PRESETS,
-  FrameCameraFocus
+  FrameCameraFocus,
+  compositeSlotWithAirFrames,
+  normCornersToRect,
+  rectCornersToNorm
 } from '../modules/frameSlotEngine.js';
 import { RetroAudio } from '../modules/audio.js';
 import { RetroMusicPlayer, RETRO_TRACKS } from '../modules/musicPlayer.js';
@@ -255,7 +258,8 @@ export function useBoothEngine() {
     activeSlotIdx: 0,
     slotCount: 1,
     slotFilledFlags: [false],
-    filledSlotCount: 0
+    filledSlotCount: 0,
+    activeSlotAirCount: 0
   });
 
   const [playerState, setPlayerState] = useState({
@@ -315,6 +319,9 @@ export function useBoothEngine() {
     liveZoomMode: 'focus', // 'focus' | 'overview'
     activeSlotIdx: 0,
     liveSlotPhotos: [],
+    slotAirFrames: [],
+    slotBgCanvas: null,
+    pointerDownOrigin: null,
     liveFrameBase: null,
     liveFrameBaseKey: '',
     lastLiveTransform: null,
@@ -460,12 +467,34 @@ export function useBoothEngine() {
         s.frameCameraFocus.reset();
       }
 
+      if (forceResetPhotos || s.slotAirFrames.length !== slotLen || prevTemplate !== templateId) {
+        s.slotAirFrames = Array.from({ length: slotLen }, () => []);
+        s.activeFrame = null;
+        s.slotBgCanvas = null;
+      }
+
       s.liveFrameBase = base;
       s.liveFrameBaseKey = key;
       return base;
     },
     [getActiveLiveTemplateId, getEffectiveBoothMode]
   );
+
+  const getActiveSlotScreenRect = useCallback(() => {
+    const s = rt.current;
+    const base = s.liveFrameBase;
+    const tr = s.lastLiveTransform;
+    const sl = base?.slots?.[s.activeSlotIdx];
+    if (sl && tr) {
+      return {
+        x: tr.drawX + sl.x * tr.scale,
+        y: tr.drawY + sl.y * tr.scale,
+        w: Math.max(80, sl.w * tr.scale),
+        h: Math.max(80, sl.h * tr.scale)
+      };
+    }
+    return { x: 260, y: 70, w: 760, h: 500 };
+  }, []);
 
   const getActiveClampRect = useCallback(() => {
     if (getEffectiveBoothMode() === 'strip') {
@@ -528,74 +557,72 @@ export function useBoothEngine() {
       const fNow = currentFilter();
       const proTag = pro?.isProActive() ? ' • PRO' : '';
 
-      const liveFrameMode = !guest && (mode === 'frame' || mode === 'strip');
+      const liveFrameMode = !guest;
       const liveSlotsCount = Math.max(1, s.liveFrameBase?.slots?.length || (mode === 'strip' ? totalStrip : 1));
       const slotFilledFlags = Array.from({ length: liveSlotsCount }, (_, i) => Boolean(s.liveSlotPhotos[i]));
       const filledSlotCount = slotFilledFlags.filter(Boolean).length;
       const safeActiveSlot = Math.max(0, Math.min(liveSlotsCount - 1, s.activeSlotIdx || 0));
+      const activeAirList = Array.isArray(s.slotAirFrames[safeActiveSlot]) ? s.slotAirFrames[safeActiveSlot] : [];
+      const activeSlotAirCount = activeAirList.length;
 
       let badge = `${camera?.isDemoMode ? 'DEMO CAM' : 'WEBCAM LIVE'}${proTag}`;
-      let prompt = liveFrameMode
-        ? filledSlotCount >= liveSlotsCount
-          ? `Semua ${liveSlotsCount} foto terisi! Klik nomor slot untuk foto ulang, atau klik Selesai & Simpan [Enter].`
-          : `Fokus FOTO #${safeActiveSlot + 1}/${liveSlotsCount}${slotFilledFlags[safeActiveSlot] ? ' (terisi — klik Foto untuk ulang)' : ''} • Klik kotak/nomor slot lain untuk pindah • [Space] atau 🖐️ jepret.`
-        : `Mode Gestur Udara: bentuk wajik (◇) dengan 2 tangan / seret mouse (target ${configRef.current.maxFrames} bingkai).`;
+      let prompt =
+        activeSlotAirCount > 0
+          ? `Slot #${safeActiveSlot + 1} punya ${activeSlotAirCount} bingkai udara ◇ • Bentuk ◇ untuk tambah, [Z] hapus, atau [Space] / 🖐️ mulai foto!`
+          : filledSlotCount >= liveSlotsCount
+            ? `Semua ${liveSlotsCount} foto terisi! Klik slot untuk foto ulang / buat bingkai ◇, atau klik Selesai [Enter].`
+            : `Fokus FOTO #${safeActiveSlot + 1}/${liveSlotsCount} • Bentuk wajik ◇ / seret di slot buat bingkai udara, atau [Space] / 🖐️ langsung foto!`;
 
-      let frameCount = liveFrameMode ? filledSlotCount : s.frames.length;
-      let maxFrames = liveFrameMode ? liveSlotsCount : configRef.current.maxFrames;
+      let frameCount = filledSlotCount;
+      let maxFrames = liveSlotsCount;
       let isShooting =
-        s.phase === 'FRAME_COUNTDOWN' || s.phase === 'STRIP_COUNTDOWN' || s.phase === 'SLOT_COUNTDOWN';
-      let filterName = fNow.name;
+        s.phase === 'SLOT_COUNTDOWN' ||
+        s.phase === 'SLOT_BG_COUNTDOWN' ||
+        s.phase === 'SLOT_FRAME_COUNTDOWN' ||
+        s.phase === 'FRAME_COUNTDOWN' ||
+        s.phase === 'STRIP_COUNTDOWN';
+      let filterName = s.activeFrame ? getFilterById(s.activeFrame.filterId).name : fNow.name;
 
       if (guest) {
         const rh = s.remoteHud;
-        const isLiveRemote = mode === 'frame' || mode === 'strip';
         isShooting =
+          rh?.phase === 'SLOT_COUNTDOWN' ||
+          rh?.phase === 'SLOT_BG_COUNTDOWN' ||
+          rh?.phase === 'SLOT_FRAME_COUNTDOWN' ||
           rh?.phase === 'FRAME_COUNTDOWN' ||
-          rh?.phase === 'STRIP_COUNTDOWN' ||
-          rh?.phase === 'SLOT_COUNTDOWN';
+          rh?.phase === 'STRIP_COUNTDOWN';
         badge = rh?.badge || 'LDR GUEST • LIVE';
         frameCount = rh?.frameCount ?? 0;
         maxFrames = rh?.maxFrames ?? configRef.current.maxFrames;
         filterName = s.activeFrame ? getFilterById(s.activeFrame.filterId).name : rh?.filterName || fNow.name;
         prompt = s.activeFrame
-          ? 'Bingkai aktif! Geser 4 sudut jari • Jepit [F] ganti filter • Tahan [L] untuk kunci.'
-          : isLiveRemote
-            ? rh?.prompt || 'Terhubung ke Room LDR! Lihat slot aktif di layar • Tahan 🖐️ atau tekan [Space] untuk jepret.'
-            : rh?.prompt || 'Terhubung ke Room! Bentuk wajik (◇) atau seret mouse untuk bikin bingkai.';
+          ? 'Bingkai udara aktif! Geser 4 sudut jari • Jepit [F] ganti filter • Tahan [L] untuk kunci.'
+          : rh?.prompt || 'Terhubung ke Room LDR! Bentuk ◇ buat bingkai udara, atau tahan 🖐️ / [Space] untuk jepret.';
       } else if (s.phase === 'SLOT_COUNTDOWN') {
         badge = `FOTO #${safeActiveSlot + 1}/${liveSlotsCount}`;
         prompt = `Siap pose di FOTO #${safeActiveSlot + 1} (${Math.ceil(s.countdownTimerMs / 1000)}d) • Filter: ${fNow.name}`;
-      } else if (s.phase === 'STRIP_COUNTDOWN') {
-        badge = `STRIP ${s.stripPhotos.length + 1}/${totalStrip}`;
-        prompt = `Siap pose Strip #${s.stripPhotos.length + 1} (${Math.ceil(s.countdownTimerMs / 1000)}d) • Filter: ${fNow.name}`;
+      } else if (s.phase === 'SLOT_BG_COUNTDOWN') {
+        badge = `LATAR #${safeActiveSlot + 1}`;
+        prompt = `Pose LATAR BELAKANG Slot #${safeActiveSlot + 1} (${Math.ceil(s.countdownTimerMs / 1000)}d) sebelum masuk ke ${activeSlotAirCount} bingkai ◇!`;
+      } else if (s.phase === 'SLOT_FRAME_COUNTDOWN') {
+        const curAf = activeAirList[s.shootingFrameIdx];
+        const afName = curAf ? getFilterById(curAf.filterId).name : fNow.name;
+        badge = `BINGKAI #${s.shootingFrameIdx + 1}`;
+        prompt = `Pose di dalam BINGKAI UDARA #${s.shootingFrameIdx + 1} pada Slot #${safeActiveSlot + 1} (${afName})!`;
       } else if (s.activeFrame) {
-        prompt = 'Atur 4 sudut bingkai • Jepit jari / [F] ganti filter • Tahan 2 detik / [L] kunci • [Z] batal.';
-      } else if (s.phase === 'BG_COUNTDOWN') {
-        badge = 'BG COUNTDOWN';
-        prompt =
-          s.frames.length >= configRef.current.maxFrames
-            ? `Target ${configRef.current.maxFrames} bingkai siap! Pose latar belakang (${Math.ceil(s.countdownTimerMs / 1000)}d).`
-            : `Siap foto latar (${Math.ceil(s.countdownTimerMs / 1000)}d) atau tambah bingkai (${s.frames.length}/${configRef.current.maxFrames}).`;
-      } else if (s.phase === 'FRAME_COUNTDOWN') {
-        badge = `SHOOTING #${s.shootingFrameIdx + 1}`;
-        const curFrame = s.frames[s.shootingFrameIdx];
-        const fName = curFrame ? getFilterById(curFrame.filterId).name : fNow.name;
-        prompt = `Pose di dalam BINGKAI #${s.shootingFrameIdx + 1} (${fName})!`;
+        prompt = `Bingkai udara di Slot #${safeActiveSlot + 1}! Gerakkan 4 sudut • Jepit 🤏 / [F] ganti filter • Tahan 2d / [L] kunci • [Z] batal.`;
       } else if (s.phase === 'RESULT') {
         badge = 'SELESAI';
-        prompt = 'Foto selesai! Hias dengan 126 stiker, ganti bingkai/ukuran, cetak 4R, atau buat QR HP.';
+        prompt = 'Foto selesai! Hias dengan 126 stiker, ganti bingkai/ukuran/latar, cetak 4R, atau buat QR HP.';
       } else if (ldr?.isActive) {
         const maxP = getMaxLdrParticipants();
         const total = Math.min(ldr.getParticipantCount(), maxP);
         badge = `LDR ${total}/${maxP}${proTag}`;
-        prompt = liveFrameMode
-          ? `LDR Bingkai Live (${total}/${maxP}) • Fokus FOTO #${safeActiveSlot + 1}/${liveSlotsCount} • Klik slot mana saja untuk pindah.`
-          : `Mode LDR (${total}/${maxP}) aktif! Semua device bisa ikut bikin bingkai bareng.`;
+        prompt = `LDR Live (${total}/${maxP}) • Fokus FOTO #${safeActiveSlot + 1}/${liveSlotsCount} • Bentuk ◇ buat bingkai udara atau [Space] foto bareng!`;
       }
 
       const filledKey = slotFilledFlags.map((v) => (v ? '1' : '0')).join('');
-      const key = `${badge}|${prompt}|${filterName}|${frameCount}|${maxFrames}|${Boolean(s.activeFrame)}|${isShooting}|${mode}|${s.stripCols}|${s.stripRows}|${s.stripThemeId}|${configRef.current.printLayout}|${s.showStripGuide}|${s.inputMode}|${Boolean(camera?.isDemoMode)}|${Boolean(ldr?.isActive)}|${guest}|${liveFrameMode}|${s.liveZoomMode}|${safeActiveSlot}|${filledKey}`;
+      const key = `${badge}|${prompt}|${filterName}|${frameCount}|${maxFrames}|${Boolean(s.activeFrame)}|${activeSlotAirCount}|${isShooting}|${mode}|${s.stripCols}|${s.stripRows}|${s.stripThemeId}|${configRef.current.printLayout}|${s.showStripGuide}|${s.inputMode}|${Boolean(camera?.isDemoMode)}|${Boolean(ldr?.isActive)}|${guest}|${liveFrameMode}|${s.liveZoomMode}|${safeActiveSlot}|${filledKey}`;
       if (key !== s.lastHudKey) {
         s.lastHudKey = key;
         setHud((prev) => ({
@@ -607,6 +634,7 @@ export function useBoothEngine() {
           frameCount,
           maxFrames,
           hasActiveFrame: Boolean(s.activeFrame),
+          activeSlotAirCount,
           isShooting,
           boothMode: mode,
           stripCols: s.stripCols,
@@ -846,39 +874,15 @@ export function useBoothEngine() {
       const cfg = configRef.current;
       if (!liveSourceCanvas) return;
 
-      // MODE BINGKAI LIVE & FOTO STRIP LIVE: jepret tepat ke activeSlotIdx lalu auto-zoom ke slot kosong berikutnya
-      if (s.phase === 'SLOT_COUNTDOWN') {
-        const base = ensureLiveFrameBase();
-        const totalSlots = Math.max(1, base.slots.length);
-        const idx = Math.max(0, Math.min(totalSlots - 1, s.activeSlotIdx));
-        const slot = base.slots[idx] || { w: 960, h: 720 };
-        const filter = currentFilter();
-
-        const aspect = slot.w / Math.max(1, slot.h);
-        const shotW = aspect >= 1 ? 1080 : Math.round(1080 * aspect);
-        const shotH = aspect >= 1 ? Math.round(1080 / aspect) : 1080;
-        const shotCanvas = document.createElement('canvas');
-        shotCanvas.width = Math.max(320, shotW);
-        shotCanvas.height = Math.max(320, shotH);
-        const sCtx = shotCanvas.getContext('2d');
-        renderFilteredViewport(
-          sCtx,
-          liveSourceCanvas,
-          0,
-          0,
-          shotCanvas.width,
-          shotCanvas.height,
-          filter,
-          performance.now() / 1000
-        );
-
+      const finalizeCapturedSlotCanvas = (idx, shotCanvas, totalSlots) => {
         s.liveSlotPhotos[idx] = shotCanvas;
         if (s.boothMode === 'strip') {
           s.stripPhotos = [...s.liveSlotPhotos];
         }
-
-        s.flashAlpha = 0.88;
-        audio?.playShutter?.();
+        s.slotAirFrames[idx] = [];
+        s.slotBgCanvas = null;
+        s.shootingFrameIdx = -1;
+        s.activeFrame = null;
         s.phase = 'IDLE';
 
         let nextEmpty = -1;
@@ -893,17 +897,140 @@ export function useBoothEngine() {
         if (nextEmpty >= 0) {
           s.activeSlotIdx = nextEmpty;
           s.liveZoomMode = 'focus';
-          showToast(`Foto #${idx + 1} tersimpan! Fokus otomatis berpindah ke Foto #${nextEmpty + 1}.`);
+          showToast(`Foto #${idx + 1} tersimpan pas di bingkai! Fokus pindah ke Foto #${nextEmpty + 1}.`);
         } else {
           s.liveZoomMode = totalSlots > 1 ? 'overview' : 'focus';
           showToast(
             totalSlots > 1
               ? `Semua ${totalSlots} foto terisi! Klik slot mana saja untuk foto ulang, atau klik Selesai & Simpan.`
-              : 'Foto tersimpan di bingkai! Klik Foto Ulang atau klik Selesai & Simpan.'
+              : 'Foto tersimpan pas di bingkai! Klik Foto Ulang atau klik Selesai & Simpan.'
           );
         }
-
         syncHud({ shutter: true });
+      };
+
+      const makeSlotDim = (slot) => {
+        const aspect = (slot?.w || 960) / Math.max(1, slot?.h || 720);
+        const w = aspect >= 1 ? 1080 : Math.round(1080 * aspect);
+        const h = aspect >= 1 ? Math.round(1080 / aspect) : 1080;
+        return { w: Math.max(320, w), h: Math.max(320, h) };
+      };
+
+      // A. Jepret langsung 1 slot penuh (tanpa bingkai udara)
+      if (s.phase === 'SLOT_COUNTDOWN') {
+        const base = ensureLiveFrameBase();
+        const totalSlots = Math.max(1, base.slots.length);
+        const idx = Math.max(0, Math.min(totalSlots - 1, s.activeSlotIdx));
+        const { w: shotW, h: shotH } = makeSlotDim(base.slots[idx]);
+        const filter = currentFilter();
+
+        const shotCanvas = document.createElement('canvas');
+        shotCanvas.width = shotW;
+        shotCanvas.height = shotH;
+        renderFilteredViewport(
+          shotCanvas.getContext('2d'),
+          liveSourceCanvas,
+          0,
+          0,
+          shotW,
+          shotH,
+          filter,
+          performance.now() / 1000
+        );
+
+        s.flashAlpha = 0.88;
+        audio?.playShutter?.();
+        finalizeCapturedSlotCanvas(idx, shotCanvas, totalSlots);
+        return;
+      }
+
+      // B. Jepret latar belakang slot (saat ada 1+ bingkai udara ◇ di dalam slot aktif)
+      if (s.phase === 'SLOT_BG_COUNTDOWN') {
+        const base = ensureLiveFrameBase();
+        const totalSlots = Math.max(1, base.slots.length);
+        const idx = Math.max(0, Math.min(totalSlots - 1, s.activeSlotIdx));
+        const { w: shotW, h: shotH } = makeSlotDim(base.slots[idx]);
+        const filter = currentFilter();
+
+        const bgCanvas = document.createElement('canvas');
+        bgCanvas.width = shotW;
+        bgCanvas.height = shotH;
+        renderFilteredViewport(
+          bgCanvas.getContext('2d'),
+          liveSourceCanvas,
+          0,
+          0,
+          shotW,
+          shotH,
+          filter,
+          performance.now() / 1000
+        );
+
+        s.slotBgCanvas = bgCanvas;
+        s.flashAlpha = 0.85;
+        audio?.playShutter?.();
+
+        const airList = Array.isArray(s.slotAirFrames[idx]) ? s.slotAirFrames[idx] : [];
+        if (airList.length > 0) {
+          s.phase = 'SLOT_FRAME_COUNTDOWN';
+          s.shootingFrameIdx = 0;
+          s.countdownTimerMs = Math.max(1400, cfg.countdownSec * 1000);
+          s.lastCountdownTick = Math.ceil(s.countdownTimerMs / 1000) + 1;
+          syncHud({ shutter: true });
+        } else {
+          finalizeCapturedSlotCanvas(idx, bgCanvas, totalSlots);
+        }
+        return;
+      }
+
+      // C. Jepret setiap bingkai udara (trapesium ◇) di dalam slot aktif lalu komposit 1:1 pas di bingkai!
+      if (s.phase === 'SLOT_FRAME_COUNTDOWN') {
+        const base = ensureLiveFrameBase();
+        const totalSlots = Math.max(1, base.slots.length);
+        const idx = Math.max(0, Math.min(totalSlots - 1, s.activeSlotIdx));
+        const airList = Array.isArray(s.slotAirFrames[idx]) ? s.slotAirFrames[idx] : [];
+        const curAf = airList[s.shootingFrameIdx];
+
+        if (curAf) {
+          const ff = getFilterById(curAf.filterId);
+          const bgW = s.slotBgCanvas?.width || 1080;
+          const bgH = s.slotBgCanvas?.height || 1080;
+          const corners = normCornersToRect(curAf.normCorners, { x: 0, y: 0, w: bgW, h: bgH });
+          const xs = corners.map((p) => p.x);
+          const ys = corners.map((p) => p.y);
+          const bw = Math.max(180, Math.round(Math.max(...xs) - Math.min(...xs)));
+          const bh = Math.max(160, Math.round(Math.max(...ys) - Math.min(...ys)));
+
+          const snap = document.createElement('canvas');
+          snap.width = bw;
+          snap.height = bh;
+          renderFilteredViewport(
+            snap.getContext('2d'),
+            liveSourceCanvas,
+            0,
+            0,
+            bw,
+            bh,
+            ff,
+            performance.now() / 1000
+          );
+          curAf.snapshotCanvas = snap;
+        }
+
+        s.flashAlpha = 0.85;
+        audio?.playShutter?.();
+
+        if (s.shootingFrameIdx + 1 < airList.length) {
+          s.shootingFrameIdx += 1;
+          s.countdownTimerMs = Math.max(1400, cfg.countdownSec * 1000);
+          s.lastCountdownTick = Math.ceil(s.countdownTimerMs / 1000) + 1;
+          syncHud({ shutter: true });
+        } else {
+          const finalSlotCanvas = s.slotBgCanvas
+            ? compositeSlotWithAirFrames(s.slotBgCanvas, airList)
+            : liveSourceCanvas;
+          finalizeCapturedSlotCanvas(idx, finalSlotCanvas, totalSlots);
+        }
         return;
       }
 
@@ -1081,65 +1208,73 @@ export function useBoothEngine() {
 
     const gesture = new GestureController({
       onSpawnFrame: (meta) => {
-        if (getEffectiveBoothMode() !== 'freeform') return;
         const s = rt.current;
-        if (s.activeFrame) return;
-        const maxF = getEffectiveMaxFrames();
-        const curCount = isLdrGuest() ? Number(s.remoteHud?.customFrameCount || 0) : s.frames.length;
-        if (curCount >= maxF) return;
+        if (s.activeFrame || s.phase !== 'IDLE') return;
+        const idx = s.activeSlotIdx;
+        if (!Array.isArray(s.slotAirFrames[idx])) s.slotAirFrames[idx] = [];
+        if (s.slotAirFrames[idx].length >= 6) return;
 
-        const filter = currentFilter();
-        const corners = makeRectCorners(meta.x, meta.y, meta.width || 240, meta.height || 180);
+        const slotRect = getActiveSlotScreenRect();
+        const rawCorners = Array.isArray(meta.corners)
+          ? meta.corners
+          : makeRectCorners(meta.x, meta.y, meta.width || 180, meta.height || 140);
+        const normCorners = rectCornersToNorm(rawCorners, slotRect);
+
+        s.liveZoomMode = 'focus';
         s.activeFrame = {
-          ...meta,
-          corners,
-          filterId: filter.id,
+          normCorners,
+          corners: rawCorners,
+          filterId: currentFilter().id,
           ownerId: CLIENT_ID,
           ownerLabel: 'KAMU'
         };
         if (isLdrGuest()) {
-          sendGuestFrameEvent('GUEST_FRAME_SPAWN', { frame: serializeFrame(s.activeFrame, 0) });
+          sendGuestFrameEvent('GUEST_FRAME_SPAWN', {
+            frame: { normCorners, filterId: s.activeFrame.filterId }
+          });
         }
         audio.playClick();
+        showToast(`◇ Bingkai udara aktif di Slot #${idx + 1}! Tahan 2d atau klik Kunci [L].`);
         syncHud();
       },
       onUpdateActiveFrame: (meta) => {
-        if (getEffectiveBoothMode() !== 'freeform') return;
         const s = rt.current;
         if (!s.activeFrame) return;
+        const slotRect = getActiveSlotScreenRect();
         const corners = Array.isArray(meta.corners)
           ? meta.corners
-          : makeRectCorners(meta.x, meta.y, meta.width || 240, meta.height || 180);
+          : makeRectCorners(meta.x, meta.y, meta.width || 180, meta.height || 140);
         s.activeFrame.corners = corners;
-        Object.assign(s.activeFrame, normalizeCornerRect(corners));
+        s.activeFrame.normCorners = rectCornersToNorm(corners, slotRect);
         if (isLdrGuest()) {
           const now = performance.now();
           if (now - s.lastGuestSyncAt >= 35) {
             s.lastGuestSyncAt = now;
-            sendGuestFrameEvent('GUEST_FRAME_UPDATE', { frame: serializeFrame(s.activeFrame, 0) });
+            sendGuestFrameEvent('GUEST_FRAME_UPDATE', {
+              frame: { normCorners: s.activeFrame.normCorners, filterId: s.activeFrame.filterId }
+            });
           }
         }
       },
       onPinchFilter: () => {
-        const avail = FILTERS.filter((f) => pro.isProActive() || !f.isPro);
-        const curIdx = avail.findIndex((f) => f.id === currentFilter().id);
-        const nextF = avail[(curIdx + 1) % avail.length] || FILTERS[0];
-        const globalIdx = FILTERS.findIndex((f) => f.id === nextF.id);
-        rt.current.filterIndex = Math.max(0, globalIdx);
+        // Semua 18 filter 100% GRATIS!
+        const nextIdx = (rt.current.filterIndex + 1) % FILTERS.length;
+        const nextF = FILTERS[nextIdx] || FILTERS[0];
+        rt.current.filterIndex = nextIdx;
         if (rt.current.activeFrame) {
           rt.current.activeFrame.filterId = nextF.id;
           if (isLdrGuest()) {
-            sendGuestFrameEvent('GUEST_FRAME_UPDATE', { frame: serializeFrame(rt.current.activeFrame, 0) });
+            sendGuestFrameEvent('GUEST_FRAME_UPDATE', {
+              frame: { normCorners: rt.current.activeFrame.normCorners, filterId: nextF.id }
+            });
           }
-        } else if (isLdrGuest() && getEffectiveBoothMode() === 'strip') {
+        } else if (isLdrGuest()) {
           sendGuestFrameEvent('GUEST_STRIP_FILTER', { filterId: nextF.id });
         }
         audio.playPinch();
         syncHud();
       },
       onStripPalmShutter: () => {
-        const mode = getEffectiveBoothMode();
-        if (mode !== 'strip' && mode !== 'frame') return;
         const s = rt.current;
         if (isLdrGuest()) {
           if ((s.remoteHud?.phase || 'IDLE') !== 'IDLE') return;
@@ -1150,42 +1285,45 @@ export function useBoothEngine() {
         }
         if (s.phase !== 'IDLE') return;
         ensureLiveFrameBase();
+        const idx = s.activeSlotIdx;
+        const airList = Array.isArray(s.slotAirFrames[idx]) ? s.slotAirFrames[idx] : [];
         s.liveZoomMode = 'focus';
-        s.phase = 'SLOT_COUNTDOWN';
+        s.phase = airList.length > 0 ? 'SLOT_BG_COUNTDOWN' : 'SLOT_COUNTDOWN';
         s.countdownTimerMs = Math.min(Math.max(configRef.current.countdownSec * 1000, 2400), 3200);
         s.lastCountdownTick = Math.ceil(s.countdownTimerMs / 1000) + 1;
         audio.playLockComplete();
         startRecapRecording();
-        showToast(`🖐️ Siap pose untuk FOTO #${s.activeSlotIdx + 1}!`);
+        showToast(
+          airList.length > 0
+            ? `🖐️ Mulai foto Slot #${idx + 1} (Latar + ${airList.length} bingkai ◇)!`
+            : `🖐️ Siap pose untuk FOTO #${idx + 1}!`
+        );
         syncHud();
       },
       onLockFrame: () => {
-        if (getEffectiveBoothMode() !== 'freeform') return;
         const s = rt.current;
         if (!s.activeFrame) return;
-        const maxF = getEffectiveMaxFrames();
+        const idx = s.activeSlotIdx;
         if (isLdrGuest()) {
-          const payload = serializeFrame(s.activeFrame, 0);
+          const payload = { normCorners: s.activeFrame.normCorners, filterId: s.activeFrame.filterId };
           s.activeFrame = null;
           sendGuestFrameEvent('GUEST_FRAME_LOCK', { frame: payload });
           audio.playLockComplete();
           syncHud();
           return;
         }
-        if (s.frames.length < maxF) {
-          s.frames.push({ ...s.activeFrame, snapshotCanvas: null });
+        if (!Array.isArray(s.slotAirFrames[idx])) s.slotAirFrames[idx] = [];
+        if (s.slotAirFrames[idx].length < 6) {
+          s.slotAirFrames[idx].push({
+            normCorners: s.activeFrame.normCorners.map((c) => ({ ...c })),
+            filterId: s.activeFrame.filterId,
+            snapshotCanvas: null
+          });
           s.activeFrame = null;
           audio.playLockComplete();
-          if (s.boothMode === 'freeform') {
-            if (s.phase === 'IDLE') {
-              s.phase = 'BG_COUNTDOWN';
-              s.countdownTimerMs = configRef.current.countdownSec * 1000;
-              s.lastCountdownTick = configRef.current.countdownSec + 1;
-              startRecapRecording();
-            } else if (s.frames.length >= maxF) {
-              s.countdownTimerMs = Math.min(s.countdownTimerMs, 2600);
-            }
-          }
+          showToast(
+            `✓ Bingkai udara #${s.slotAirFrames[idx].length} terkunci di Slot #${idx + 1}! Tekan [Space] / 🖐️ untuk foto.`
+          );
           syncHud();
         }
       }
@@ -1285,13 +1423,11 @@ export function useBoothEngine() {
             broadcastSlotsFromHost();
             syncHud();
           } else if (
-            s.boothMode !== 'strip' &&
             (msg.type === 'GUEST_FRAME_SPAWN' || msg.type === 'GUEST_FRAME_UPDATE') &&
             msg.senderId &&
             msg.frame
           ) {
-            if (s.phase === 'FRAME_COUNTDOWN' || s.phase === 'STRIP_COUNTDOWN' || s.phase === 'RESULT') return;
-            if (s.frames.length >= getEffectiveMaxFrames()) return;
+            if (s.phase !== 'IDLE') return;
             const slot = ensureGuestSlot(msg.senderId);
             s.remoteActiveFrames[msg.senderId] = {
               ...msg.frame,
@@ -1300,30 +1436,26 @@ export function useBoothEngine() {
               updatedAt: performance.now()
             };
             if (msg.type === 'GUEST_FRAME_SPAWN') audio.playClick();
-          } else if (s.boothMode !== 'strip' && msg.type === 'GUEST_FRAME_LOCK' && msg.senderId && msg.frame) {
+          } else if (msg.type === 'GUEST_FRAME_LOCK' && msg.senderId && msg.frame) {
             delete s.remoteActiveFrames[msg.senderId];
-            if (s.frames.length < getEffectiveMaxFrames()) {
-              s.frames.push({
-                ...msg.frame,
-                ownerId: msg.senderId,
-                ownerLabel: `TEMAN ${ensureGuestSlot(msg.senderId)}`,
+            const idx = s.activeSlotIdx;
+            if (!Array.isArray(s.slotAirFrames[idx])) s.slotAirFrames[idx] = [];
+            if (s.slotAirFrames[idx].length < 6 && Array.isArray(msg.frame.normCorners)) {
+              s.slotAirFrames[idx].push({
+                normCorners: msg.frame.normCorners.map((c) => ({ ...c })),
+                filterId: msg.frame.filterId || currentFilter().id,
                 snapshotCanvas: null
               });
               audio.playLockComplete();
-              if (s.boothMode === 'freeform' && s.phase === 'IDLE') {
-                s.phase = 'BG_COUNTDOWN';
-                s.countdownTimerMs = configRef.current.countdownSec * 1000;
-                s.lastCountdownTick = configRef.current.countdownSec + 1;
-                startRecapRecording();
-              }
               syncHud();
             }
           } else if (msg.type === 'GUEST_FRAME_CANCEL' && msg.senderId) {
             delete s.remoteActiveFrames[msg.senderId];
             syncHud();
           } else if (msg.type === 'GUEST_FRAME_UNDO') {
-            if (s.frames.length > 0) {
-              s.frames.pop();
+            const idx = s.activeSlotIdx;
+            if (Array.isArray(s.slotAirFrames[idx]) && s.slotAirFrames[idx].length > 0) {
+              s.slotAirFrames[idx].pop();
               syncHud();
             }
           } else if (msg.type === 'GUEST_STRIP_FILTER' && msg.filterId) {
@@ -1439,87 +1571,10 @@ export function useBoothEngine() {
         const activePhase = guestMode ? s.remoteHud?.phase || 'IDLE' : s.phase;
         const curCount = guestMode ? Number(s.remoteHud?.customFrameCount || 0) : s.frames.length;
         const maxF = getEffectiveMaxFrames();
-        const isLiveFrame = effectiveMode === 'frame' || effectiveMode === 'strip';
-        const canUseGestures = isLiveFrame
-          ? activePhase === 'IDLE'
-          : curCount < maxF || Boolean(s.activeFrame);
-
-        if (canUseGestures && s.inputMode === 'gesture' && !camera.isDemoMode) {
-          gesture.processVideoFrame(webcamVideoRef.current);
-        }
-
-        const allowGestures =
-          canUseGestures &&
-          s.inputMode === 'gesture' &&
-          !camera.isDemoMode &&
-          !s.isMouseDragging &&
-          s.dragCornerIdx < 0 &&
-          !s.isMovingFrame &&
-          (activePhase === 'IDLE' || (effectiveMode === 'freeform' && activePhase === 'BG_COUNTDOWN'));
-
-        const localTotal = ldr.role === 'guest' ? Math.max(2, s.remoteTotalParticipants) : ldr.getParticipantCount();
-        const slotIdx = ldr.role === 'guest' ? s.myGuestSlot : 0;
-        const clampRect = getActiveClampRect();
-        const tileRect = ldr.isActive
-          ? getParticipantTileRect(slotIdx, localTotal, ldr.layout, STAGE_W, STAGE_H)
-          : clampRect;
-
-        let sourceAspect = 16 / 9;
-        if (!camera.isDemoMode && webcamVideoRef.current?.videoWidth) {
-          sourceAspect = webcamVideoRef.current.videoWidth / webcamVideoRef.current.videoHeight;
-        }
-
-        const { mappedHands, holdProgress, spawnProgress, diamondCenter, palmProgress, palmCenter } = gesture.update({
-          dtMs,
-          stageW: STAGE_W,
-          stageH: STAGE_H,
-          mirrorCamera: configRef.current.mirrorCamera,
-          activeFrame: isLiveFrame ? null : s.activeFrame,
-          lockHoldMs: configRef.current.lockHoldMs,
-          palmHoldMs: 1350,
-          boothMode: isLiveFrame ? 'strip' : 'freeform',
-          allowGestures,
-          tileRect,
-          clampRect,
-          sourceAspect
-        });
-
-        if (!guestMode) {
-          for (const sid of Object.keys(s.remoteActiveFrames)) {
-            if (now - (s.remoteActiveFrames[sid]?.updatedAt || 0) > 12000) {
-              delete s.remoteActiveFrames[sid];
-            }
-          }
-        }
-
-        let countdownValue = 0;
-        const isCountdownPhase =
-          s.phase === 'BG_COUNTDOWN' ||
-          s.phase === 'FRAME_COUNTDOWN' ||
-          s.phase === 'STRIP_COUNTDOWN' ||
-          s.phase === 'SLOT_COUNTDOWN';
-        const anyActive = Boolean(s.activeFrame) || Object.keys(s.remoteActiveFrames).length > 0;
-
-        if (!guestMode && isCountdownPhase && (!anyActive || s.phase === 'STRIP_COUNTDOWN' || s.phase === 'SLOT_COUNTDOWN')) {
-          s.countdownTimerMs -= dtMs;
-          countdownValue = Math.max(0, Math.ceil(s.countdownTimerMs / 1000));
-          if (countdownValue > 0 && countdownValue < s.lastCountdownTick) {
-            s.lastCountdownTick = countdownValue;
-            audio.playCountdown(countdownValue);
-            syncHud({ countdownTick: countdownValue });
-          }
-          if (s.countdownTimerMs <= 0) {
-            captureSnapshot(liveSourceCanvas);
-          }
-        }
-
-        if (s.flashAlpha > 0) {
-          s.flashAlpha = Math.max(0, s.flashAlpha - dtMs * 0.0038);
-        }
-
+        // 1. Bangun bingkai live & hitung transformasi auto-zoom SEBELUM gestur agar koordinat tangan 1:1 tepat di dalam slot aktif!
         let liveBase = null;
         let liveTransform = null;
-        if (!guestMode && isLiveFrame) {
+        if (!guestMode) {
           liveBase = ensureLiveFrameBase();
           liveTransform = s.frameCameraFocus.step({
             dtMs,
@@ -1536,17 +1591,104 @@ export function useBoothEngine() {
           s.lastLiveTransform = null;
         }
 
+        const slotScreenRect = getActiveSlotScreenRect();
+        const curSlotAir = Array.isArray(s.slotAirFrames[s.activeSlotIdx])
+          ? s.slotAirFrames[s.activeSlotIdx]
+          : [];
+        const canUseGestures = activePhase === 'IDLE';
+
+        if (canUseGestures && s.inputMode === 'gesture' && !camera.isDemoMode) {
+          gesture.processVideoFrame(webcamVideoRef.current);
+        }
+
+        const allowGestures =
+          canUseGestures &&
+          s.inputMode === 'gesture' &&
+          !camera.isDemoMode &&
+          !s.isMouseDragging &&
+          s.dragCornerIdx < 0 &&
+          !s.isMovingFrame;
+
+        const localTotal = ldr.role === 'guest' ? Math.max(2, s.remoteTotalParticipants) : ldr.getParticipantCount();
+        const myLdrSlot = ldr.role === 'guest' ? s.myGuestSlot : 0;
+        const clampRect = guestMode ? { x: 18, y: 18, w: STAGE_W - 36, h: STAGE_H - 36 } : slotScreenRect;
+        let tileRect = clampRect;
+        if (ldr.isActive) {
+          const sub = getParticipantTileRect(myLdrSlot, Math.max(2, localTotal), effectiveLdrLayout, clampRect.w, clampRect.h);
+          tileRect = { x: clampRect.x + sub.x, y: clampRect.y + sub.y, w: sub.w, h: sub.h };
+        }
+
+        let sourceAspect = 16 / 9;
+        if (!camera.isDemoMode && webcamVideoRef.current?.videoWidth) {
+          sourceAspect = webcamVideoRef.current.videoWidth / webcamVideoRef.current.videoHeight;
+        }
+
+        const activeScreenCorners =
+          s.activeFrame && Array.isArray(s.activeFrame.normCorners)
+            ? normCornersToRect(s.activeFrame.normCorners, slotScreenRect)
+            : null;
+
+        const { mappedHands, holdProgress, spawnProgress, diamondCenter, palmProgress, palmCenter } = gesture.update({
+          dtMs,
+          stageW: STAGE_W,
+          stageH: STAGE_H,
+          mirrorCamera: configRef.current.mirrorCamera,
+          activeFrame: s.activeFrame,
+          activeFrameCorners: activeScreenCorners,
+          lockHoldMs: configRef.current.lockHoldMs,
+          palmHoldMs: 1250,
+          canSpawnAirFrame: curSlotAir.length < 6,
+          enablePalmShutter: true,
+          allowGestures,
+          tileRect,
+          clampRect,
+          sourceAspect
+        });
+
+        if (!guestMode) {
+          for (const sid of Object.keys(s.remoteActiveFrames)) {
+            if (now - (s.remoteActiveFrames[sid]?.updatedAt || 0) > 12000) {
+              delete s.remoteActiveFrames[sid];
+            }
+          }
+        }
+
+        let countdownValue = 0;
+        const isCountdownPhase =
+          s.phase === 'SLOT_COUNTDOWN' ||
+          s.phase === 'SLOT_BG_COUNTDOWN' ||
+          s.phase === 'SLOT_FRAME_COUNTDOWN';
+
+        if (!guestMode && isCountdownPhase) {
+          s.countdownTimerMs -= dtMs;
+          countdownValue = Math.max(0, Math.ceil(s.countdownTimerMs / 1000));
+          if (countdownValue > 0 && countdownValue < s.lastCountdownTick) {
+            s.lastCountdownTick = countdownValue;
+            audio.playCountdown(countdownValue);
+            syncHud({ countdownTick: countdownValue });
+          }
+          if (s.countdownTimerMs <= 0) {
+            captureSnapshot(liveSourceCanvas);
+          }
+        }
+
+        if (s.flashAlpha > 0) {
+          s.flashAlpha = Math.max(0, s.flashAlpha - dtMs * 0.0038);
+        }
+
         const ctx = stageCanvasRef.current.getContext('2d');
         renderStage(ctx, {
           width: STAGE_W,
           height: STAGE_H,
           boothMode: guestMode ? 'freeform' : s.boothMode,
           isGuestMirrorOnly: guestMode,
-          liveFrameMode: !guestMode && isLiveFrame,
+          liveFrameMode: !guestMode,
           liveFrameCanvas: liveBase?.canvas || null,
           liveFrameSlots: liveBase?.slots || [],
           liveFrameTransform: liveTransform,
           liveSlotPhotos: s.liveSlotPhotos,
+          slotAirFrames: s.slotAirFrames,
+          slotBgCanvas: s.slotBgCanvas,
           activeSlotIdx: s.activeSlotIdx,
           liveZoomMode: s.liveZoomMode,
           liveSourceCanvas,
@@ -1565,10 +1707,10 @@ export function useBoothEngine() {
           countdownValue: guestMode ? 0 : countdownValue,
           flashAlpha: guestMode ? 0 : s.flashAlpha,
           holdProgress: guestMode ? 0 : holdProgress,
-          spawnProgress: allowGestures && !isLiveFrame ? spawnProgress : 0,
-          diamondCenter: allowGestures && !isLiveFrame ? diamondCenter : null,
-          palmProgress: allowGestures && isLiveFrame ? palmProgress : 0,
-          palmCenter: allowGestures && isLiveFrame ? palmCenter : null,
+          spawnProgress: allowGestures ? spawnProgress : 0,
+          diamondCenter: allowGestures ? diamondCenter : null,
+          palmProgress: allowGestures ? palmProgress : 0,
+          palmCenter: allowGestures ? palmCenter : null,
           showStripGuide: s.showStripGuide,
           mappedHands: allowGestures ? mappedHands : [],
           isRecordingRecap: guestMode ? false : s.isRecordingRecap,
@@ -1635,6 +1777,7 @@ export function useBoothEngine() {
     ensureGuestSlot,
     ensureLiveFrameBase,
     getActiveClampRect,
+    getActiveSlotScreenRect,
     getEffectiveBoothMode,
     getEffectiveMaxFrames,
     isLdrGuest,
@@ -1756,7 +1899,7 @@ export function useBoothEngine() {
     },
     setBoothMode: (nextMode) => {
       if (isLdrGuest()) return;
-      const valid = nextMode === 'strip' || nextMode === 'freeform' ? nextMode : 'frame';
+      const valid = nextMode === 'strip' ? 'strip' : 'frame';
       rt.current.boothMode = valid;
       rt.current.phase = 'IDLE';
       rt.current.frames = [];
@@ -1845,12 +1988,14 @@ export function useBoothEngine() {
     },
     selectActiveSlot: (idx) => {
       const s = rt.current;
-      if (s.phase === 'SLOT_COUNTDOWN') return;
+      if (s.phase !== 'IDLE') return;
       const base = ensureLiveFrameBase();
       const total = Math.max(1, base.slots.length);
       const nextIdx = Math.max(0, Math.min(total - 1, Number(idx) || 0));
+      s.activeFrame = null;
       s.activeSlotIdx = nextIdx;
       s.liveZoomMode = 'focus';
+      sysRef.current.gesture?.resetHold?.();
       sysRef.current.audio?.playClick();
       syncHud();
     },
@@ -1968,17 +2113,16 @@ export function useBoothEngine() {
     },
     selectFilterById: (id) => {
       const f = getFilterById(id);
-      if (f.isPro && !sysRef.current.pro?.requirePro(`Filter "${f.name}" khusus pengguna Kandra Pro.`)) {
-        return false;
-      }
       const idx = FILTERS.findIndex((item) => item.id === f.id);
       rt.current.filterIndex = Math.max(0, idx);
       if (rt.current.activeFrame) {
         rt.current.activeFrame.filterId = f.id;
         if (isLdrGuest()) {
-          sendGuestFrameEvent('GUEST_FRAME_UPDATE', { frame: serializeFrame(rt.current.activeFrame, 0) });
+          sendGuestFrameEvent('GUEST_FRAME_UPDATE', {
+            frame: { normCorners: rt.current.activeFrame.normCorners, filterId: f.id }
+          });
         }
-      } else if (isLdrGuest() && getEffectiveBoothMode() === 'strip') {
+      } else if (isLdrGuest()) {
         sendGuestFrameEvent('GUEST_STRIP_FILTER', { filterId: f.id });
       }
       sysRef.current.audio?.playPinch();
@@ -1986,33 +2130,33 @@ export function useBoothEngine() {
       return true;
     },
     cycleFilter: () => {
-      const avail = FILTERS.filter((f) => sysRef.current.pro?.isProActive() || !f.isPro);
-      const cur = avail.findIndex((f) => f.id === currentFilter().id);
-      const nextF = avail[(cur + 1) % avail.length] || FILTERS[0];
-      return actions.selectFilterById(nextF.id);
+      const nextIdx = (rt.current.filterIndex + 1) % FILTERS.length;
+      return actions.selectFilterById(FILTERS[nextIdx].id);
     },
     lockActiveFrame: () => {
       const s = rt.current;
       if (!s.activeFrame) return;
       if (isLdrGuest()) {
-        const payload = serializeFrame(s.activeFrame, 0);
+        const payload = { normCorners: s.activeFrame.normCorners, filterId: s.activeFrame.filterId };
         s.activeFrame = null;
+        sysRef.current.gesture?.notifyFrameLocked?.();
         sendGuestFrameEvent('GUEST_FRAME_LOCK', { frame: payload });
         sysRef.current.audio?.playLockComplete();
         syncHud();
         return;
       }
-      const maxF = getEffectiveMaxFrames();
-      if (s.frames.length < maxF) {
-        s.frames.push({ ...s.activeFrame, snapshotCanvas: null });
+      const idx = s.activeSlotIdx;
+      if (!Array.isArray(s.slotAirFrames[idx])) s.slotAirFrames[idx] = [];
+      if (s.slotAirFrames[idx].length < 6) {
+        s.slotAirFrames[idx].push({
+          normCorners: s.activeFrame.normCorners.map((c) => ({ ...c })),
+          filterId: s.activeFrame.filterId,
+          snapshotCanvas: null
+        });
         s.activeFrame = null;
+        sysRef.current.gesture?.notifyFrameLocked?.();
         sysRef.current.audio?.playLockComplete();
-        if (s.boothMode === 'freeform' && s.phase === 'IDLE') {
-          s.phase = 'BG_COUNTDOWN';
-          s.countdownTimerMs = configRef.current.countdownSec * 1000;
-          s.lastCountdownTick = configRef.current.countdownSec + 1;
-          startRecapRecording();
-        }
+        showToast(`✓ Bingkai udara #${s.slotAirFrames[idx].length} dikunci di Slot #${idx + 1}!`);
         syncHud();
       }
     },
@@ -2028,10 +2172,12 @@ export function useBoothEngine() {
         syncHud();
         return;
       }
+      const idx = s.activeSlotIdx;
       if (s.activeFrame) {
         s.activeFrame = null;
-      } else if (s.frames.length > 0) {
-        s.frames.pop();
+        sysRef.current.gesture?.resetHold?.();
+      } else if (Array.isArray(s.slotAirFrames[idx]) && s.slotAirFrames[idx].length > 0) {
+        s.slotAirFrames[idx].pop();
       }
       sysRef.current.audio?.playClick();
       syncHud();
@@ -2209,6 +2355,8 @@ export function useBoothEngine() {
       s.activeFrame = null;
       s.stripPhotos = [];
       s.liveSlotPhotos = [];
+      s.slotAirFrames = [];
+      s.slotBgCanvas = null;
       s.activeSlotIdx = 0;
       s.liveZoomMode = 'focus';
       s.backgroundCanvas = null;
@@ -2231,34 +2379,38 @@ export function useBoothEngine() {
         return;
       }
       if (
-        s.phase === 'BG_COUNTDOWN' ||
-        s.phase === 'FRAME_COUNTDOWN' ||
-        s.phase === 'STRIP_COUNTDOWN' ||
-        s.phase === 'SLOT_COUNTDOWN'
+        s.phase === 'SLOT_COUNTDOWN' ||
+        s.phase === 'SLOT_BG_COUNTDOWN' ||
+        s.phase === 'SLOT_FRAME_COUNTDOWN'
       ) {
         s.countdownTimerMs = 120;
         return;
       }
-      if (s.boothMode === 'frame' || s.boothMode === 'strip') {
-        ensureLiveFrameBase();
-        s.liveZoomMode = 'focus';
-        s.phase = 'SLOT_COUNTDOWN';
-        s.countdownTimerMs = Math.max(1200, configRef.current.countdownSec * 1000);
-        s.lastCountdownTick = Math.ceil(s.countdownTimerMs / 1000) + 1;
-        startRecapRecording();
-        syncHud();
-        return;
-      }
-      if (s.frames.length === 0 && !s.activeFrame) {
-        showToast('Buat minimal 1 bingkai terlebih dahulu (seret di kamera atau bentuk ◇).');
-        return;
-      }
-      if (s.activeFrame && s.frames.length < getEffectiveMaxFrames()) {
-        s.frames.push({ ...s.activeFrame, snapshotCanvas: null });
+      ensureLiveFrameBase();
+      const idx = s.activeSlotIdx;
+      if (!Array.isArray(s.slotAirFrames[idx])) s.slotAirFrames[idx] = [];
+
+      // Kunci otomatis bingkai udara yang masih terbuka sebelum mulai hitung mundur
+      if (s.activeFrame && s.slotAirFrames[idx].length < 6) {
+        s.slotAirFrames[idx].push({
+          normCorners: s.activeFrame.normCorners.map((c) => ({ ...c })),
+          filterId: s.activeFrame.filterId,
+          snapshotCanvas: null
+        });
         s.activeFrame = null;
+        sysRef.current.gesture?.notifyFrameLocked?.();
       }
-      s.phase = 'BG_COUNTDOWN';
-      s.countdownTimerMs = Math.min(configRef.current.countdownSec * 1000, 1800);
+
+      const airList = s.slotAirFrames[idx];
+      s.liveZoomMode = 'focus';
+      s.slotBgCanvas = null;
+      s.shootingFrameIdx = -1;
+      airList.forEach((af) => {
+        af.snapshotCanvas = null;
+      });
+
+      s.phase = airList.length > 0 ? 'SLOT_BG_COUNTDOWN' : 'SLOT_COUNTDOWN';
+      s.countdownTimerMs = Math.max(1200, configRef.current.countdownSec * 1000);
       s.lastCountdownTick = Math.ceil(s.countdownTimerMs / 1000) + 1;
       startRecapRecording();
       syncHud();
@@ -2472,14 +2624,7 @@ export function useBoothEngine() {
       if (!canvas) return;
       const s = rt.current;
       const activePhase = isLdrGuest() ? s.remoteHud?.phase || 'IDLE' : s.phase;
-      if (
-        activePhase === 'FRAME_COUNTDOWN' ||
-        activePhase === 'STRIP_COUNTDOWN' ||
-        activePhase === 'SLOT_COUNTDOWN' ||
-        activePhase === 'RESULT'
-      ) {
-        return;
-      }
+      if (activePhase !== 'IDLE') return;
 
       const rect = canvas.getBoundingClientRect();
       const stageRatio = STAGE_W / STAGE_H;
@@ -2500,44 +2645,43 @@ export function useBoothEngine() {
         y: ((ev.clientY - rect.top - oy) * STAGE_H) / drawH
       };
 
-      // Mode Bingkai Live / Strip Live: klik langsung kotak slot mana saja di bingkai untuk pindah & auto-zoom!
-      if (!isLdrGuest() && (getEffectiveBoothMode() === 'frame' || getEffectiveBoothMode() === 'strip')) {
-        if (s.lastLiveTransform) {
-          const hitIdx = s.lastLiveTransform.hitTestSlot(rawPt.x, rawPt.y);
-          if (hitIdx >= 0) {
-            s.activeSlotIdx = hitIdx;
-            s.liveZoomMode = 'focus';
-            sysRef.current.audio?.playClick();
-            syncHud();
-          }
+      if (!isLdrGuest() && s.lastLiveTransform) {
+        const hitIdx = s.lastLiveTransform.hitTestSlot(rawPt.x, rawPt.y);
+        if (hitIdx < 0) return;
+
+        // Klik slot lain -> langsung pindah & auto-zoom ke slot tersebut
+        if (hitIdx !== s.activeSlotIdx) {
+          s.activeFrame = null;
+          s.activeSlotIdx = hitIdx;
+          s.liveZoomMode = 'focus';
+          sysRef.current.gesture?.resetHold?.();
+          sysRef.current.audio?.playClick();
+          syncHud();
+          return;
         }
-        return;
+
+        // Jika sedang overview, klik slot aktif -> zoom fokus dulu
+        if (s.liveZoomMode === 'overview' && !s.activeFrame) {
+          s.liveZoomMode = 'focus';
+          sysRef.current.audio?.playClick();
+          syncHud();
+          return;
+        }
       }
 
-      const curCount = isLdrGuest() ? Number(s.remoteHud?.customFrameCount || 0) : s.frames.length;
-      const maxF = getEffectiveMaxFrames();
-      if (curCount >= maxF && !s.activeFrame) return;
-      if (
-        getEffectiveBoothMode() === 'strip' &&
-        (rawPt.x < STRIP_CAM_RECT.x ||
-          rawPt.x > STRIP_CAM_RECT.x + STRIP_CAM_RECT.w ||
-          rawPt.y < STRIP_CAM_RECT.y ||
-          rawPt.y > STRIP_CAM_RECT.y + STRIP_CAM_RECT.h)
-      ) {
-        return;
-      }
-
-      const clamp = getActiveClampRect();
+      const slotRect = getActiveSlotScreenRect();
       const pt = {
-        x: Math.max(clamp.x, Math.min(clamp.x + clamp.w, rawPt.x)),
-        y: Math.max(clamp.y, Math.min(clamp.y + clamp.h, rawPt.y))
+        x: Math.max(slotRect.x + 6, Math.min(slotRect.x + slotRect.w - 6, rawPt.x)),
+        y: Math.max(slotRect.y + 6, Math.min(slotRect.y + slotRect.h - 6, rawPt.y))
       };
 
-      if (s.activeFrame) {
-        const corners = getFrameCorners(s.activeFrame);
+      // Edit bingkai udara aktif (geser 4 sudut atau pindah posisi)
+      if (s.activeFrame && Array.isArray(s.activeFrame.normCorners)) {
+        const corners = normCornersToRect(s.activeFrame.normCorners, slotRect);
         for (let i = 0; i < 4; i += 1) {
-          if (Math.hypot(pt.x - corners[i].x, pt.y - corners[i].y) <= 28) {
+          if (Math.hypot(pt.x - corners[i].x, pt.y - corners[i].y) <= 26) {
             s.dragCornerIdx = i;
+            s.activeFrame.corners = corners;
             return;
           }
         }
@@ -2549,23 +2693,33 @@ export function useBoothEngine() {
         }
       }
 
-      if (curCount >= maxF) return;
+      // Mulai tarik kotak bingkai udara baru dengan mouse/sentuh tepat di dalam slot aktif!
+      const idx = s.activeSlotIdx;
+      const curAirCount = Array.isArray(s.slotAirFrames[idx]) ? s.slotAirFrames[idx].length : 0;
+      if (curAirCount >= 6) return;
+
       s.isMouseDragging = true;
       s.dragStart = pt;
-      const filter = currentFilter();
+      s.pointerDownOrigin = pt;
+      const initW = Math.min(140, slotRect.w * 0.45);
+      const initH = Math.min(110, slotRect.h * 0.45);
+      const initCorners = [
+        { x: Math.max(slotRect.x + 4, pt.x - initW * 0.5), y: Math.max(slotRect.y + 4, pt.y - initH * 0.5) },
+        { x: Math.min(slotRect.x + slotRect.w - 4, pt.x + initW * 0.5), y: Math.max(slotRect.y + 4, pt.y - initH * 0.5) },
+        { x: Math.min(slotRect.x + slotRect.w - 4, pt.x + initW * 0.5), y: Math.min(slotRect.y + slotRect.h - 4, pt.y + initH * 0.5) },
+        { x: Math.max(slotRect.x + 4, pt.x - initW * 0.5), y: Math.min(slotRect.y + slotRect.h - 4, pt.y + initH * 0.5) }
+      ];
       s.activeFrame = {
-        x: pt.x,
-        y: pt.y,
-        width: 180,
-        height: 130,
-        angle: 0,
-        corners: makeRectCorners(pt.x, pt.y, 180, 130),
-        filterId: filter.id,
+        corners: initCorners,
+        normCorners: rectCornersToNorm(initCorners, slotRect),
+        filterId: currentFilter().id,
         ownerId: CLIENT_ID,
         ownerLabel: 'KAMU'
       };
       if (isLdrGuest()) {
-        sendGuestFrameEvent('GUEST_FRAME_SPAWN', { frame: serializeFrame(s.activeFrame, 0) });
+        sendGuestFrameEvent('GUEST_FRAME_SPAWN', {
+          frame: { normCorners: s.activeFrame.normCorners, filterId: s.activeFrame.filterId }
+        });
       }
       sysRef.current.audio?.playClick();
       syncHud();
@@ -2574,6 +2728,8 @@ export function useBoothEngine() {
       const s = rt.current;
       const canvas = stageCanvasRef.current;
       if (!s.activeFrame || !canvas) return;
+      if (s.dragCornerIdx < 0 && !s.isMovingFrame && !s.isMouseDragging) return;
+
       const rect = canvas.getBoundingClientRect();
       const stageRatio = STAGE_W / STAGE_H;
       const rectRatio = rect.width / rect.height;
@@ -2592,45 +2748,58 @@ export function useBoothEngine() {
         x: ((ev.clientX - rect.left - ox) * STAGE_W) / drawW,
         y: ((ev.clientY - rect.top - oy) * STAGE_H) / drawH
       };
-      const clamp = getActiveClampRect();
+
+      const slotRect = getActiveSlotScreenRect();
       const pt = {
-        x: Math.max(clamp.x, Math.min(clamp.x + clamp.w, rawPt.x)),
-        y: Math.max(clamp.y, Math.min(clamp.y + clamp.h, rawPt.y))
+        x: Math.max(slotRect.x + 4, Math.min(slotRect.x + slotRect.w - 4, rawPt.x)),
+        y: Math.max(slotRect.y + 4, Math.min(slotRect.y + slotRect.h - 4, rawPt.y))
       };
 
+      let corners = normCornersToRect(s.activeFrame.normCorners, slotRect);
       let changed = false;
+
       if (s.dragCornerIdx >= 0) {
-        s.activeFrame.corners[s.dragCornerIdx] = pt;
-        Object.assign(s.activeFrame, normalizeCornerRect(s.activeFrame.corners));
+        corners[s.dragCornerIdx] = pt;
         changed = true;
       } else if (s.isMovingFrame && s.dragOriginCorners) {
         const dx = pt.x - s.dragStart.x;
         const dy = pt.y - s.dragStart.y;
-        s.activeFrame.corners = s.dragOriginCorners.map((c) => ({
-          x: Math.max(clamp.x, Math.min(clamp.x + clamp.w, c.x + dx)),
-          y: Math.max(clamp.y, Math.min(clamp.y + clamp.h, c.y + dy))
+        corners = s.dragOriginCorners.map((c) => ({
+          x: Math.max(slotRect.x + 4, Math.min(slotRect.x + slotRect.w - 4, c.x + dx)),
+          y: Math.max(slotRect.y + 4, Math.min(slotRect.y + slotRect.h - 4, c.y + dy))
         }));
-        Object.assign(s.activeFrame, normalizeCornerRect(s.activeFrame.corners));
         changed = true;
       } else if (s.isMouseDragging) {
         const x0 = Math.min(s.dragStart.x, pt.x);
         const x1 = Math.max(s.dragStart.x, pt.x);
         const y0 = Math.min(s.dragStart.y, pt.y);
         const y1 = Math.max(s.dragStart.y, pt.y);
-        const w = Math.max(150, Math.min(clamp.w, x1 - x0));
-        const h = Math.max(130, Math.min(clamp.h, y1 - y0));
+        const w = Math.max(96, Math.min(slotRect.w - 8, x1 - x0));
+        const h = Math.max(84, Math.min(slotRect.h - 8, y1 - y0));
         const cx = (s.dragStart.x + pt.x) * 0.5;
         const cy = (s.dragStart.y + pt.y) * 0.5;
-        s.activeFrame.corners = makeRectCorners(cx, cy, w, h);
-        Object.assign(s.activeFrame, normalizeCornerRect(s.activeFrame.corners));
+        const hw = w * 0.5;
+        const hh = h * 0.5;
+        corners = [
+          { x: Math.max(slotRect.x + 4, cx - hw), y: Math.max(slotRect.y + 4, cy - hh) },
+          { x: Math.min(slotRect.x + slotRect.w - 4, cx + hw), y: Math.max(slotRect.y + 4, cy - hh) },
+          { x: Math.min(slotRect.x + slotRect.w - 4, cx + hw), y: Math.min(slotRect.y + slotRect.h - 4, cy + hh) },
+          { x: Math.max(slotRect.x + 4, cx - hw), y: Math.min(slotRect.y + slotRect.h - 4, cy + hh) }
+        ];
         changed = true;
       }
 
-      if (changed && isLdrGuest()) {
-        const now = performance.now();
-        if (now - s.lastGuestSyncAt >= 35) {
-          s.lastGuestSyncAt = now;
-          sendGuestFrameEvent('GUEST_FRAME_UPDATE', { frame: serializeFrame(s.activeFrame, 0) });
+      if (changed) {
+        s.activeFrame.corners = corners;
+        s.activeFrame.normCorners = rectCornersToNorm(corners, slotRect);
+        if (isLdrGuest()) {
+          const now = performance.now();
+          if (now - s.lastGuestSyncAt >= 35) {
+            s.lastGuestSyncAt = now;
+            sendGuestFrameEvent('GUEST_FRAME_UPDATE', {
+              frame: { normCorners: s.activeFrame.normCorners, filterId: s.activeFrame.filterId }
+            });
+          }
         }
       }
     },
@@ -2640,38 +2809,64 @@ export function useBoothEngine() {
       s.dragCornerIdx = -1;
       s.isMovingFrame = false;
       s.dragOriginCorners = null;
+
       if (s.isMouseDragging) {
         s.isMouseDragging = false;
-        if (s.activeFrame && s.activeFrame.width < 155 && s.activeFrame.height < 135) {
-          s.activeFrame.corners = makeRectCorners(s.activeFrame.x, s.activeFrame.y, 280, 200);
-          Object.assign(s.activeFrame, normalizeCornerRect(s.activeFrame.corners));
+        const slotRect = getActiveSlotScreenRect();
+        if (s.activeFrame && Array.isArray(s.activeFrame.normCorners)) {
+          const corners = normCornersToRect(s.activeFrame.normCorners, slotRect);
+          const spanW = Math.max(...corners.map((p) => p.x)) - Math.min(...corners.map((p) => p.x));
+          const spanH = Math.max(...corners.map((p) => p.y)) - Math.min(...corners.map((p) => p.y));
+          // Pastikan kotak cukup proporsional jika hanya klik cepat
+          if (spanW < 100 && spanH < 90 && s.pointerDownOrigin) {
+            const w = Math.min(220, slotRect.w * 0.56);
+            const h = Math.min(165, slotRect.h * 0.46);
+            const cx = Math.max(slotRect.x + w * 0.5 + 4, Math.min(slotRect.x + slotRect.w - w * 0.5 - 4, s.pointerDownOrigin.x));
+            const cy = Math.max(slotRect.y + h * 0.5 + 4, Math.min(slotRect.y + slotRect.h - h * 0.5 - 4, s.pointerDownOrigin.y));
+            const box = [
+              { x: cx - w * 0.5, y: cy - h * 0.5 },
+              { x: cx + w * 0.5, y: cy - h * 0.5 },
+              { x: cx + w * 0.5, y: cy + h * 0.5 },
+              { x: cx - w * 0.5, y: cy + h * 0.5 }
+            ];
+            s.activeFrame.corners = box;
+            s.activeFrame.normCorners = rectCornersToNorm(box, slotRect);
+          }
         }
       }
+      s.pointerDownOrigin = null;
+
       if (wasEditing && isLdrGuest() && s.activeFrame) {
-        sendGuestFrameEvent('GUEST_FRAME_UPDATE', { frame: serializeFrame(s.activeFrame, 0) });
+        sendGuestFrameEvent('GUEST_FRAME_UPDATE', {
+          frame: { normCorners: s.activeFrame.normCorners, filterId: s.activeFrame.filterId }
+        });
       }
     },
     onStageWheel: (ev) => {
       const s = rt.current;
-      if (!s.activeFrame) return;
+      if (!s.activeFrame || !Array.isArray(s.activeFrame.normCorners)) return;
       ev.preventDefault();
-      const clamp = getActiveClampRect();
+      const slotRect = getActiveSlotScreenRect();
+      const corners = normCornersToRect(s.activeFrame.normCorners, slotRect);
       const delta = ev.deltaY > 0 ? 0.06 : -0.06;
       const cos = Math.cos(delta);
       const sin = Math.sin(delta);
-      const cx = s.activeFrame.x;
-      const cy = s.activeFrame.y;
-      s.activeFrame.corners = s.activeFrame.corners.map((p) => {
+      const cx = (corners[0].x + corners[1].x + corners[2].x + corners[3].x) * 0.25;
+      const cy = (corners[0].y + corners[1].y + corners[2].y + corners[3].y) * 0.25;
+      const rotated = corners.map((p) => {
         const dx = p.x - cx;
         const dy = p.y - cy;
         return {
-          x: Math.max(clamp.x, Math.min(clamp.x + clamp.w, cx + dx * cos - dy * sin)),
-          y: Math.max(clamp.y, Math.min(clamp.y + clamp.h, cy + dx * sin + dy * cos))
+          x: Math.max(slotRect.x + 4, Math.min(slotRect.x + slotRect.w - 4, cx + dx * cos - dy * sin)),
+          y: Math.max(slotRect.y + 4, Math.min(slotRect.y + slotRect.h - 4, cy + dx * sin + dy * cos))
         };
       });
-      Object.assign(s.activeFrame, normalizeCornerRect(s.activeFrame.corners));
+      s.activeFrame.corners = rotated;
+      s.activeFrame.normCorners = rectCornersToNorm(rotated, slotRect);
       if (isLdrGuest()) {
-        sendGuestFrameEvent('GUEST_FRAME_UPDATE', { frame: serializeFrame(s.activeFrame, 0) });
+        sendGuestFrameEvent('GUEST_FRAME_UPDATE', {
+          frame: { normCorners: s.activeFrame.normCorners, filterId: s.activeFrame.filterId }
+        });
       }
     }
   };

@@ -175,35 +175,48 @@ export function SupportModal({ open, saweriaQrUrl, onClose, onOpenPro }) {
           </button>
         </div>
 
-        <div className="modal-body flex flex-col gap-3">
-          <div className="saweria-card">
+        <div className="modal-body flex flex-col gap-3 overflow-x-hidden">
+          <div className="saweria-card flex-col sm:flex-row items-center sm:items-start">
             {saweriaQrUrl && (
               <img src={saweriaQrUrl} alt="QR Code Trakteer Kandra Studio" className="saweria-qr" />
             )}
-            <div className="flex flex-col gap-2">
-              <h3 className="text-sm font-bold text-[#0a246a]">Suka Karya {BRAND_INFO.creatorHandle}?</h3>
-              <p className="text-xs leading-relaxed text-slate-700">
-                Follow Instagram{' '}
+            <div className="flex min-w-0 flex-1 flex-col gap-2 text-center sm:text-left">
+              <h3 className="text-sm font-bold text-[#0a246a]">Dukung Kandra Studio XP!</h3>
+              <p className="text-xs leading-relaxed text-slate-700 break-words">
+                Follow{' '}
                 <a
-                  href={BRAND_INFO.creatorInstagramUrl}
+                  href={BRAND_INFO.instagramUrl}
                   target="_blank"
                   rel="noopener noreferrer"
                   className="font-bold text-[#1d4ed8] underline"
                 >
-                  {BRAND_INFO.creatorHandle}
+                  IG {BRAND_INFO.instagramHandle}
                 </a>{' '}
-                atau scan QR Trakteer untuk traktir kopi &amp; bantu server peer-to-peer tetap gratis!
+                &amp;{' '}
+                <a
+                  href={BRAND_INFO.tiktokUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="font-bold text-[#1d4ed8] underline"
+                >
+                  TikTok {BRAND_INFO.tiktokHandle}
+                </a>{' '}
+                atau scan QR Trakteer untuk traktir &amp; bantu Kandra Studio tetap gratis!
               </p>
               <a
                 href={TRAKTEER_URL}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="win-btn btn-support min-h-[40px]"
+                className="win-btn btn-support min-h-[38px] w-full text-xs"
               >
                 Buka Halaman Trakteer
               </a>
-              <button type="button" onClick={onOpenPro} className="win-btn btn-primary min-h-[38px]">
-                Atau Aktifkan Kandra Pro (24 Jam)
+              <button
+                type="button"
+                onClick={onOpenPro}
+                className="win-btn btn-primary min-h-[38px] w-full text-xs"
+              >
+                Aktifkan Kandra Pro (24 Jam)
               </button>
             </div>
           </div>
@@ -260,8 +273,8 @@ export function FilterPickerModal({ open, activeFilterIndex, isPro, onSelectFilt
               </span>
             </div>
           </PixelTransition>
-          <span className="font-mono text-[10.5px] text-slate-600">
-            6 Gratis • 12 Filter Pro ★
+          <span className="rounded bg-[#15803d] px-2 py-0.5 font-mono text-[10px] font-bold text-white">
+            SEMUA {FILTERS.length} FILTER GRATIS!
           </span>
         </div>
 

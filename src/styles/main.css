@@ -1429,7 +1429,7 @@
 .modal-result { max-width: 1040px; }
 .modal-setup { max-width: 680px; }
 .modal-ldr { max-width: 740px; }
-.modal-support { max-width: 460px; }
+.modal-support { max-width: 540px; }
 .modal-gallery { max-width: 880px; }
 
 .modal-body { padding: 16px; overflow-y: auto; }
@@ -1485,6 +1485,18 @@
   background: #ffffff;
   padding: 3px;
   border: 1px solid #bbb;
+}
+
+.saweria-qr {
+  width: 148px;
+  height: 148px;
+  max-width: 100%;
+  flex-shrink: 0;
+  object-fit: contain;
+  background: #ffffff;
+  padding: 6px;
+  border: 1px solid #cbd5e1;
+  border-radius: 4px;
 }
 
 .saweria-copy { display: flex; flex-direction: column; gap: 4px; }

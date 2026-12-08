@@ -713,7 +713,7 @@ export class ProManager {
                 <li><strong>LDR Squad 3–6 Orang + Grid 2×2 &amp; 3×2</strong> (LDR berdua tetap GRATIS!)</li>
                 <li><strong>Hapus / kustom Watermark</strong> &amp; teks judul pada hasil foto HD</li>
                 <li><strong>126+ Stiker &amp; Ornamen lengkap</strong> (pita, bunga, Y2K, couple, foto mini pasangan)</li>
-                <li><strong>18 Filter Retro, 8 Template Bingkai &amp; 16 Pola Latar</strong> tanpa batas</li>
+                <li><strong>Bingkai Kosongan Kustom</strong> (atur ukuran, warna, slot &amp; emote bebas — 18 Filter &amp; 24 Bingkai Preset GRATIS!)</li>
               </ul>
             </div>
 

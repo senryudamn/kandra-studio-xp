@@ -98,27 +98,26 @@ export function BoothWindow({
           }
         ]
       : []),
-    ...(isFreeform && hud.hasActiveFrame
+    ...(hud.hasActiveFrame
       ? [
           {
             id: 'lock',
             icon: 'ico-lock',
-            label: 'Kunci [L]',
+            label: 'Kunci ◇ [L]',
             variant: 'primary',
             onClick: actions.lockActiveFrame,
             disabled: hud.isShooting
           }
         ]
       : []),
-    ...(isFreeform
+    ...(hud.hasActiveFrame || (hud.activeSlotAirCount || 0) > 0
       ? [
           {
             id: 'undo',
             icon: 'ico-undo',
-            label: 'Undo [Z]',
+            label: 'Batal ◇ [Z]',
             onClick: actions.undoLastFrame,
-            disabled:
-              hud.isShooting || (!hud.hasActiveFrame && hud.frameCount === 0 && !hud.isLdrGuest)
+            disabled: hud.isShooting
           }
         ]
       : []),
@@ -278,12 +277,12 @@ export function BoothWindow({
               <select
                 id="hudBoothModeSelect"
                 className="hud-select"
-                value={hud.boothMode}
+                value={hud.boothMode === 'strip' ? 'strip' : 'frame'}
                 onChange={(e) => actions.setBoothMode(e.target.value)}
+                title="Gestur Udara (◇) & Mouse aktif langsung di kedua mode ini!"
               >
-                <option value="frame">Mode: Bingkai Live</option>
-                <option value="strip">Mode: Foto Strip Live</option>
-                <option value="freeform">Mode: Gestur Udara (◇)</option>
+                <option value="frame">Mode: Bingkai Live (+◇)</option>
+                <option value="strip">Mode: Foto Strip Live (+◇)</option>
               </select>
 
               {isFreeform && (

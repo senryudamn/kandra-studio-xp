@@ -1,4 +1,11 @@
-import { drawCover, getFilterById, renderFilteredViewport } from './filters.js';
+import {
+  bilerpQuad,
+  drawCover,
+  drawQuadRetroFrameChrome,
+  getFilterById,
+  renderFilteredViewport,
+  traceQuadPath
+} from './filters.js';
 
 // =========================================================
 // 1. KONSTANTA & PRESET UKURAN BINGKAI (GRATIS UNTUK SEMUA)
@@ -472,8 +479,234 @@ export function resizeCanvasToTargetSize(
 }
 
 // =========================================================
-// 7. RENDER LIVE INTERACTIVE FRAME STAGE DI KANVAS KAMERA
+// 7. HELPER KOMPOSITING & RENDER LIVE INTERACTIVE FRAME STAGE + GESTUR UDARA (◇)
 // =========================================================
+export function normCornersToRect(normCorners, rect) {
+  if (!Array.isArray(normCorners) || normCorners.length !== 4) {
+    return [
+      { x: rect.x + rect.w * 0.2, y: rect.y + rect.h * 0.2 },
+      { x: rect.x + rect.w * 0.8, y: rect.y + rect.h * 0.2 },
+      { x: rect.x + rect.w * 0.8, y: rect.y + rect.h * 0.8 },
+      { x: rect.x + rect.w * 0.2, y: rect.y + rect.h * 0.8 }
+    ];
+  }
+  return normCorners.map((c) => ({
+    x: rect.x + c.u * rect.w,
+    y: rect.y + c.v * rect.h
+  }));
+}
+
+export function rectCornersToNorm(corners, rect) {
+  const rw = Math.max(1, rect.w);
+  const rh = Math.max(1, rect.h);
+  return corners.map((p) => ({
+    u: Math.max(0.01, Math.min(0.99, (p.x - rect.x) / rw)),
+    v: Math.max(0.01, Math.min(0.99, (p.y - rect.y) / rh))
+  }));
+}
+
+// Gabungkan latar slot + seluruh bingkai udara (trapesium) tepat 1:1 di dalam kanvas slot!
+export function compositeSlotWithAirFrames(slotBgCanvas, airFrames = []) {
+  const out = document.createElement('canvas');
+  out.width = slotBgCanvas.width;
+  out.height = slotBgCanvas.height;
+  const ctx = out.getContext('2d');
+  ctx.drawImage(slotBgCanvas, 0, 0, out.width, out.height);
+
+  const slotRect = { x: 0, y: 0, w: out.width, h: out.height };
+  airFrames.forEach((af, idx) => {
+    const ff = getFilterById(af.filterId);
+    const corners = normCornersToRect(af.normCorners, slotRect);
+    const { innerCorners, bounds } = drawQuadRetroFrameChrome(ctx, corners, ff, {
+      indexLabel: `#${idx + 1}`
+    });
+    if (af.snapshotCanvas) {
+      ctx.save();
+      traceQuadPath(ctx, innerCorners);
+      ctx.clip();
+      drawCover(ctx, af.snapshotCanvas, bounds.x, bounds.y, bounds.w, bounds.h);
+      ctx.restore();
+    }
+    ctx.save();
+    traceQuadPath(ctx, innerCorners);
+    ctx.strokeStyle = 'rgba(15, 23, 42, 0.45)';
+    ctx.lineWidth = 1.6;
+    ctx.stroke();
+    ctx.restore();
+  });
+
+  return out;
+}
+
+function drawSlotAirFrameOverlay(ctx, corners, filter, liveSourceCanvas, opts = {}) {
+  const {
+    isActive = false,
+    isShooting = false,
+    holdProgress = 0,
+    indexLabel = 'NEW',
+    snapshotCanvas = null,
+    waitingMode = false,
+    timeSec = 0
+  } = opts;
+
+  const { innerCorners, bounds } = drawQuadRetroFrameChrome(ctx, corners, filter, {
+    isActive,
+    isShooting,
+    lockProgress: holdProgress,
+    indexLabel
+  });
+
+  ctx.save();
+  traceQuadPath(ctx, innerCorners);
+  ctx.clip();
+  if (snapshotCanvas) {
+    drawCover(ctx, snapshotCanvas, bounds.x, bounds.y, bounds.w, bounds.h);
+  } else if (waitingMode && !isShooting) {
+    ctx.fillStyle = 'rgba(245, 240, 224, 0.78)';
+    ctx.fillRect(bounds.x, bounds.y, bounds.w, bounds.h);
+    ctx.fillStyle = '#1c2430';
+    ctx.font = 'bold 12px "Space Mono", monospace';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(`BINGKAI ${indexLabel} • SIAP`, bounds.cx, bounds.cy);
+  } else if (liveSourceCanvas) {
+    renderFilteredViewport(ctx, liveSourceCanvas, bounds.x, bounds.y, bounds.w, bounds.h, filter, timeSec);
+  }
+  ctx.restore();
+
+  ctx.save();
+  traceQuadPath(ctx, innerCorners);
+  ctx.strokeStyle = isShooting
+    ? '#a7f432'
+    : isActive
+      ? 'rgba(56, 189, 248, 0.85)'
+      : 'rgba(15, 23, 42, 0.5)';
+  ctx.lineWidth = isActive || isShooting ? 2 : 1.3;
+  ctx.stroke();
+
+  if (isActive) {
+    corners.forEach((pt) => {
+      ctx.fillStyle = '#0f172a';
+      ctx.fillRect(pt.x - 6, pt.y - 6, 12, 12);
+      ctx.fillStyle = '#a7f432';
+      ctx.fillRect(pt.x - 4, pt.y - 4, 8, 8);
+    });
+
+    if (holdProgress > 0.08) {
+      const badgePt = bilerpQuad(innerCorners, 0.5, 0.86);
+      ctx.fillStyle = 'rgba(10, 14, 22, 0.85)';
+      ctx.fillRect(badgePt.x - 78, badgePt.y - 12, 156, 24);
+      ctx.strokeStyle = '#a7f432';
+      ctx.lineWidth = 1.2;
+      ctx.strokeRect(badgePt.x - 78, badgePt.y - 12, 156, 24);
+      ctx.fillStyle = '#a7f432';
+      ctx.font = 'bold 11.5px "Space Mono", monospace';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(`TAHAN ${Math.round(holdProgress * 100)}%`, badgePt.x, badgePt.y);
+      ctx.textAlign = 'left';
+    }
+  }
+  ctx.restore();
+}
+
+function drawInteractiveHandHud(
+  ctx,
+  mappedHands,
+  W,
+  H,
+  hasActive,
+  spawnProgress,
+  diamondCenter,
+  palmProgress,
+  palmCenter
+) {
+  if (!mappedHands || mappedHands.length === 0) return;
+  ctx.save();
+  const keyTips = [4, 8, 12, 16, 20];
+  mappedHands.forEach((hand) => {
+    const thumb = hand[4];
+    const index = hand[8];
+    ctx.strokeStyle = hasActive ? 'rgba(167, 244, 50, 0.82)' : 'rgba(255, 255, 255, 0.45)';
+    ctx.lineWidth = 1.6;
+    ctx.setLineDash([4, 4]);
+    ctx.beginPath();
+    ctx.moveTo(thumb.x * W, thumb.y * H);
+    ctx.lineTo(index.x * W, index.y * H);
+    ctx.stroke();
+    ctx.setLineDash([]);
+
+    keyTips.forEach((tipIdx) => {
+      const pt = hand[tipIdx];
+      const px = pt.x * W;
+      const py = pt.y * H;
+      const isCorner = tipIdx === 4 || tipIdx === 8;
+      ctx.strokeStyle = isCorner ? '#a7f432' : 'rgba(255, 255, 255, 0.5)';
+      ctx.lineWidth = isCorner ? 2.2 : 1.2;
+      const r = isCorner ? 7 : 4.5;
+      ctx.strokeRect(px - r, py - r, r * 2, r * 2);
+      if (isCorner) {
+        ctx.fillStyle = '#a7f432';
+        ctx.fillRect(px - 2, py - 2, 4, 4);
+      }
+    });
+  });
+
+  if (!hasActive && spawnProgress > 0.08 && diamondCenter) {
+    ctx.strokeStyle = 'rgba(15, 23, 42, 0.85)';
+    ctx.lineWidth = 6;
+    ctx.beginPath();
+    ctx.arc(diamondCenter.x, diamondCenter.y, 26, 0, Math.PI * 2);
+    ctx.stroke();
+
+    ctx.strokeStyle = '#a7f432';
+    ctx.lineWidth = 4;
+    ctx.beginPath();
+    ctx.arc(
+      diamondCenter.x,
+      diamondCenter.y,
+      26,
+      -Math.PI / 2,
+      -Math.PI / 2 + Math.PI * 2 * Math.min(1, spawnProgress)
+    );
+    ctx.stroke();
+
+    ctx.fillStyle = '#a7f432';
+    ctx.font = 'bold 11px "Space Mono", monospace';
+    ctx.textAlign = 'center';
+    ctx.fillText('◇ BINGKAI UDARA', diamondCenter.x, diamondCenter.y - 34);
+    ctx.textAlign = 'left';
+  }
+
+  if (!hasActive && palmProgress > 0.08 && palmCenter) {
+    ctx.strokeStyle = 'rgba(15, 23, 42, 0.85)';
+    ctx.lineWidth = 6;
+    ctx.beginPath();
+    ctx.arc(palmCenter.x, palmCenter.y, 30, 0, Math.PI * 2);
+    ctx.stroke();
+
+    ctx.strokeStyle = '#38bdf8';
+    ctx.lineWidth = 4.5;
+    ctx.beginPath();
+    ctx.arc(
+      palmCenter.x,
+      palmCenter.y,
+      30,
+      -Math.PI / 2,
+      -Math.PI / 2 + Math.PI * 2 * Math.min(1, palmProgress)
+    );
+    ctx.stroke();
+
+    ctx.fillStyle = '#38bdf8';
+    ctx.font = 'bold 11.5px "Space Mono", monospace';
+    ctx.textAlign = 'center';
+    ctx.fillText(`🖐️ FOTO ${Math.round(palmProgress * 100)}%`, palmCenter.x, palmCenter.y - 38);
+    ctx.textAlign = 'left';
+  }
+
+  ctx.restore();
+}
+
 export function renderInteractiveFrameOverlay(
   ctx,
   {
@@ -485,11 +718,22 @@ export function renderInteractiveFrameOverlay(
     liveSourceCanvas,
     customBgImage = null,
     slotPhotos = [],
+    slotAirFrames = [],
+    activeFrame = null,
+    remoteActiveFrames = [],
+    slotBgCanvas = null,
+    shootingFrameIdx = -1,
     activeSlotIdx = 0,
     activeFilterId = 'xp-classic',
     phase = 'IDLE',
     countdownValue = 0,
     zoomMode = 'focus',
+    holdProgress = 0,
+    spawnProgress = 0,
+    diamondCenter = null,
+    palmProgress = 0,
+    palmCenter = null,
+    mappedHands = [],
     flashAlpha = 0,
     isRecordingRecap = false,
     timeSec = 0
@@ -498,7 +742,7 @@ export function renderInteractiveFrameOverlay(
   const filter = getFilterById(activeFilterId);
   const { drawX, drawY, drawW, drawH, scale } = transform;
 
-  // Latar studio: tampilkan foto latar upload pengguna (dimmed halus) atau gradasi gelap
+  // Latar studio gelap atau foto latar upload pengguna
   if (customBgImage) {
     drawCover(ctx, customBgImage, 0, 0, W, H);
     ctx.fillStyle = 'rgba(9, 13, 22, 0.48)';
@@ -518,25 +762,34 @@ export function renderInteractiveFrameOverlay(
   ctx.drawImage(frameCanvas, drawX, drawY, drawW, drawH);
   ctx.restore();
 
-  // Gambar setiap slot di atas bingkai
+  const isAnyCountdown =
+    phase === 'SLOT_COUNTDOWN' || phase === 'SLOT_BG_COUNTDOWN' || phase === 'SLOT_FRAME_COUNTDOWN';
+
+  // Gambar setiap slot di atas bingkai (termasuk bingkai udara ◇ di dalam slot aktif!)
   slots.forEach((sl, idx) => {
     const sx = drawX + sl.x * scale;
     const sy = drawY + sl.y * scale;
     const sw = sl.w * scale;
     const sh = sl.h * scale;
+    const slotRect = { x: sx, y: sy, w: sw, h: sh };
     const isActive = idx === activeSlotIdx;
     const captured = slotPhotos[idx] || null;
-    // Saat mode Overview dan slot sudah terisi (bukan hitung mundur), tampilkan foto hasil agar utuh!
+    const airList = Array.isArray(slotAirFrames[idx]) ? slotAirFrames[idx] : [];
+    const hasAirFramesHere = airList.length > 0 || (isActive && Boolean(activeFrame));
+
     const showLiveCam =
       isActive &&
       Boolean(liveSourceCanvas) &&
-      (phase === 'SLOT_COUNTDOWN' || !captured || zoomMode === 'focus');
+      (isAnyCountdown || hasAirFramesHere || !captured || zoomMode === 'focus');
 
     ctx.save();
     traceSlotClipPath(ctx, sl, sx, sy, sw, sh, scale);
     ctx.clip();
 
-    if (showLiveCam) {
+    // 1. Lapisan dasar slot
+    if (isActive && phase === 'SLOT_FRAME_COUNTDOWN' && slotBgCanvas) {
+      drawCover(ctx, slotBgCanvas, sx, sy, sw, sh);
+    } else if (showLiveCam) {
       if (sl.slotFilter) ctx.filter = sl.slotFilter;
       renderFilteredViewport(ctx, liveSourceCanvas, sx, sy, sw, sh, filter, timeSec);
       ctx.filter = 'none';
@@ -560,6 +813,50 @@ export function renderInteractiveFrameOverlay(
       ctx.fillStyle = '#94a3b8';
       ctx.fillText('Klik / Upload Foto', sx + sw * 0.5, sy + sh * 0.5 + 14);
     }
+
+    // 2. Bingkai udara terkunci (trapesium ◇) di dalam slot ini!
+    if (airList.length > 0 && (isActive || !captured)) {
+      airList.forEach((af, k) => {
+        const ff = getFilterById(af.filterId);
+        const corners = normCornersToRect(af.normCorners, slotRect);
+        const isCurrentlyShooting = isActive && phase === 'SLOT_FRAME_COUNTDOWN' && k === shootingFrameIdx;
+        drawSlotAirFrameOverlay(ctx, corners, ff, liveSourceCanvas, {
+          isActive: false,
+          isShooting: isCurrentlyShooting,
+          indexLabel: `#${k + 1}`,
+          snapshotCanvas: af.snapshotCanvas || null,
+          waitingMode: isActive && phase === 'SLOT_FRAME_COUNTDOWN',
+          timeSec
+        });
+      });
+    }
+
+    // 3. Bingkai udara aktif teman LDR & milikmu sendiri di dalam slot aktif
+    if (isActive && liveSourceCanvas) {
+      remoteActiveFrames.forEach((rf) => {
+        if (!Array.isArray(rf.normCorners)) return;
+        const ff = getFilterById(rf.filterId);
+        const corners = normCornersToRect(rf.normCorners, slotRect);
+        drawSlotAirFrameOverlay(ctx, corners, ff, liveSourceCanvas, {
+          isActive: true,
+          holdProgress: rf.holdProgress || 0,
+          indexLabel: rf.ownerLabel || 'TEMAN',
+          timeSec
+        });
+      });
+
+      if (activeFrame && Array.isArray(activeFrame.normCorners)) {
+        const ff = getFilterById(activeFrame.filterId);
+        const corners = normCornersToRect(activeFrame.normCorners, slotRect);
+        drawSlotAirFrameOverlay(ctx, corners, ff, liveSourceCanvas, {
+          isActive: true,
+          holdProgress,
+          indexLabel: 'NEW',
+          timeSec
+        });
+      }
+    }
+
     ctx.restore();
 
     // Sorotan tepi slot
@@ -573,11 +870,12 @@ export function renderInteractiveFrameOverlay(
     ctx.lineWidth = isActive ? 4 : 2;
     ctx.stroke();
 
+    const airBadge = airList.length > 0 ? ` +${airList.length}◇` : '';
     const pillText = isActive
-      ? `● FOTO #${idx + 1}${captured ? ' (ULANG)' : ' (AKTIF)'}`
+      ? `● FOTO #${idx + 1}${airBadge}${captured && !hasAirFramesHere ? ' (ULANG)' : ''}`
       : captured
         ? `✓ #${idx + 1}`
-        : `#${idx + 1}`;
+        : `#${idx + 1}${airBadge}`;
     ctx.font = 'bold 11px "Space Mono", monospace';
     const pw = ctx.measureText(pillText).width + 16;
     ctx.fillStyle = isActive ? '#a7f432' : captured ? 'rgba(14, 116, 144, 0.9)' : 'rgba(15, 23, 42, 0.84)';
@@ -587,22 +885,57 @@ export function renderInteractiveFrameOverlay(
     ctx.textBaseline = 'middle';
     ctx.fillText(pillText, sx + 16, sy + 19);
 
+    // Hitung mundur di tengah slot aktif
     if (isActive && countdownValue > 0) {
-      ctx.fillStyle = 'rgba(10, 14, 22, 0.80)';
+      const subLabel =
+        phase === 'SLOT_BG_COUNTDOWN'
+          ? `POSE LATAR SLOT #${idx + 1}`
+          : phase === 'SLOT_FRAME_COUNTDOWN'
+            ? `POSE BINGKAI #${shootingFrameIdx + 1} (SLOT #${idx + 1})`
+            : `POSE FOTO #${idx + 1}`;
+      ctx.font = 'bold 13px "Space Mono", monospace';
+      const lw = ctx.measureText(subLabel).width + 24;
+      const cx = sx + sw * 0.5;
+      const cy = sy + sh * 0.5;
+
+      ctx.fillStyle = 'rgba(10, 14, 22, 0.86)';
+      ctx.fillRect(cx - lw * 0.5, cy - 82, lw, 26);
+      ctx.strokeStyle = '#a7f432';
+      ctx.lineWidth = 1.6;
+      ctx.strokeRect(cx - lw * 0.5, cy - 82, lw, 26);
+      ctx.fillStyle = '#a7f432';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(subLabel, cx, cy - 69);
+
+      ctx.fillStyle = 'rgba(10, 14, 22, 0.82)';
       ctx.beginPath();
-      ctx.arc(sx + sw * 0.5, sy + sh * 0.5, 44, 0, Math.PI * 2);
+      ctx.arc(cx, cy, 42, 0, Math.PI * 2);
       ctx.fill();
       ctx.strokeStyle = '#a7f432';
       ctx.lineWidth = 3.5;
       ctx.stroke();
       ctx.fillStyle = '#ffffff';
-      ctx.font = 'bold 46px "Space Mono", monospace';
-      ctx.textAlign = 'center';
-      ctx.textBaseline = 'middle';
-      ctx.fillText(String(countdownValue), sx + sw * 0.5, sy + sh * 0.5 + 2);
+      ctx.font = 'bold 44px "Space Mono", monospace';
+      ctx.fillText(String(countdownValue), cx, cy + 2);
     }
     ctx.restore();
   });
+
+  // Pelacak jari & cincin progres ◇ / 🖐️ di atas kanvas
+  if (mappedHands && mappedHands.length > 0 && phase !== 'SLOT_FRAME_COUNTDOWN') {
+    drawInteractiveHandHud(
+      ctx,
+      mappedHands,
+      W,
+      H,
+      Boolean(activeFrame),
+      spawnProgress,
+      diamondCenter,
+      palmProgress,
+      palmCenter
+    );
+  }
 
   if (isRecordingRecap) {
     const blink = Math.floor(timeSec * 2.5) % 2 === 0;

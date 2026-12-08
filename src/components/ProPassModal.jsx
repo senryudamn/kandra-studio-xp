@@ -74,9 +74,9 @@ export function ProPassModal({
             <>
               <div className="grid grid-cols-2 gap-1.5 rounded-[4px] border border-[#95bdee] bg-white p-2.5 text-[11px] font-semibold text-slate-800">
                 <div>✓ LDR Squad 3–6 Kamera (Grid 2×2 &amp; 3×2)</div>
-                <div>✓ Total 18 Filter &amp; 126 Stiker Vektor</div>
+                <div>✓ 126 Stiker Vektor + Upload Stiker Foto</div>
                 <div>✓ <strong>Bingkai Kosongan Kustom</strong> (warna, ukuran &amp; emote bebas)</div>
-                <div>✓ Upload Stiker Foto &amp; Bebas Watermark (24 Bingkai Preset GRATIS!)</div>
+                <div>✓ Bebas Watermark (18 Filter &amp; 24 Bingkai GRATIS!)</div>
               </div>
 
               <div className="rounded-[4px] border border-[#003c9d] bg-white p-3 text-center">
