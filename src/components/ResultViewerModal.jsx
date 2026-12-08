@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react';
+import { useState } from 'react';
 import {
   PRINT_TEMPLATES,
   STRIP_TEMPLATES,
@@ -32,7 +32,6 @@ export function ResultViewerModal({
   onRetake
 }) {
   const [copyNote, setCopyNote] = useState('');
-  const bgInputRef = useRef(null);
 
   if (!open) return null;
 
@@ -168,42 +167,8 @@ export function ResultViewerModal({
               </div>
             )}
 
-            {/* UPLOAD FOTO LATAR BELAKANG KUSTOM + UKURAN OUTPUT (GRATIS) */}
+            {/* PENGATUR UKURAN OUTPUT BINGKAI (GRATIS) */}
             <div className="flex flex-col gap-2 rounded-[4px] border border-[#aca899] bg-white p-2.5">
-              <div className="flex items-center justify-between gap-2">
-                <span className="text-[11px] font-bold text-[#0a246a]">
-                  Foto Latar Belakang Kustom:
-                </span>
-                <div className="flex items-center gap-1.5">
-                  <input
-                    ref={bgInputRef}
-                    type="file"
-                    accept="image/*"
-                    className="hidden"
-                    onChange={(ev) => {
-                      const f = ev.target.files?.[0];
-                      if (f) onUploadCustomBackground?.(f);
-                      ev.target.value = '';
-                    }}
-                  />
-                  <button
-                    type="button"
-                    onClick={() => bgInputRef.current?.click()}
-                    className="win-btn text-[10.5px]"
-                  >
-                    {customBgPreviewUrl ? 'Ganti Foto Latar' : '↑ Upload Foto Latar'}
-                  </button>
-                  {customBgPreviewUrl && (
-                    <button
-                      type="button"
-                      onClick={() => onClearCustomBackground?.()}
-                      className="win-btn btn-danger text-[10.5px]"
-                    >
-                      Hapus
-                    </button>
-                  )}
-                </div>
-              </div>
               <label className="text-[11px] font-bold text-[#0a246a]" htmlFor="resultSizeSelect">
                 Ukuran Output Bingkai (Gratis — Bebas Atur):
               </label>

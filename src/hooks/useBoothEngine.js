@@ -14,6 +14,7 @@ import {
   renderFilteredViewport
 } from '../modules/filters.js';
 import { CameraManager } from '../modules/camera.js';
+import { VirtualBackgroundEngine } from '../modules/virtualBackground.js';
 import { GestureController } from '../modules/gestures.js';
 import {
   PRINT_TEMPLATES,
@@ -233,6 +234,10 @@ export function useBoothEngine() {
   frameOutputSizeRef.current = frameOutputSize;
 
   const [customBgPreviewUrl, setCustomBgPreviewUrl] = useState('');
+  const [virtualBgState, setVirtualBgState] = useState({
+    status: 'idle', // 'idle' | 'loading' | 'ready' | 'error'
+    blurActive: false
+  });
 
   const [hud, setHud] = useState({
     statusBadge: 'IDLE',
@@ -366,7 +371,8 @@ export function useBoothEngine() {
     musicPlayer: null,
     pro: null,
     ldr: null,
-    stickerEditor: null
+    stickerEditor: null,
+    virtualBg: null
   });
 
   const showToast = useCallback((text) => {
@@ -437,7 +443,7 @@ export function useBoothEngine() {
       const customKey = isCustomBlankTemplate(templateId)
         ? JSON.stringify(customFrameConfigRef.current)
         : '';
-      const key = `${mode}|${templateId}|${s.stripCols}x${s.stripRows}|${isPro ? 'pro' : 'free'}|${configRef.current.showWatermark !== false}|bg:${s.customBgRev}|${customKey}`;
+      const key = `${mode}|${templateId}|${s.stripCols}x${s.stripRows}|${isPro ? 'pro' : 'free'}|${configRef.current.showWatermark !== false}|${customKey}`;
 
       if (!forceResetPhotos && s.liveFrameBase && s.liveFrameBaseKey === key) {
         return s.liveFrameBase;
@@ -450,7 +456,6 @@ export function useBoothEngine() {
         rows: s.stripRows,
         config: configRef.current,
         customFrameConfig: customFrameConfigRef.current,
-        customBgImage: s.customBgCanvas || null,
         isPro
       });
 
@@ -829,7 +834,6 @@ export function useBoothEngine() {
     const printedCanvas = buildFinalPrintCanvas(raw, cfg, chosenLayout, {
       isPro,
       customFrameConfig: customFrameConfigRef.current,
-      customBgImage: s.customBgCanvas || null,
       targetWidth,
       targetHeight
     });
@@ -1152,6 +1156,18 @@ export function useBoothEngine() {
   useEffect(() => {
     const audio = new RetroAudio(() => configRef.current.soundEffects !== false);
     const camera = new CameraManager(webcamVideoRef.current);
+    const virtualBg = new VirtualBackgroundEngine({
+      onStatusChange: ({ status, message }) => {
+        setVirtualBgState((prev) => ({ ...prev, status }));
+        if (status === 'loading') {
+          showToast('Menyiapkan AI hapus latar kamera (seperti Zoom)...');
+        } else if (status === 'ready') {
+          showToast('✓ Latar virtual Zoom aktif! Belakang tubuhmu otomatis diganti.');
+        } else if (status === 'error') {
+          showToast(`AI latar virtual gagal dimuat: ${message}`);
+        }
+      }
+    });
     const musicPlayer = new RetroMusicPlayer(visualizerCanvasRef.current, (st) => {
       setPlayerState({
         isPlaying: st.isPlaying,
@@ -1484,7 +1500,7 @@ export function useBoothEngine() {
       }
     });
 
-    sysRef.current = { audio, camera, gesture, musicPlayer, pro, ldr, stickerEditor };
+    sysRef.current = { audio, camera, gesture, musicPlayer, pro, ldr, stickerEditor, virtualBg };
 
     // Apply initial config to audio engines
     audio.setMasterVolume(configRef.current.masterVolume);
@@ -1541,7 +1557,11 @@ export function useBoothEngine() {
           fpsLastCheck = now;
         }
 
-        const localSource = camera.getSource(timeSec);
+        const rawLocalSource = camera.getSource(timeSec);
+        const mirrorLocal = !camera.isDemoMode && configRef.current.mirrorCamera;
+        const localSource = virtualBg.isActive()
+          ? virtualBg.processFrame(rawLocalSource, { nowMs: now, mirrorLocal })
+          : rawLocalSource;
         const rawRemoteSources = ldr.getRemoteSources(timeSec);
         const remoteSources =
           ldr.role === 'host' && !pro.isProActive()
@@ -1557,7 +1577,7 @@ export function useBoothEngine() {
           remoteSources,
           width: STAGE_W,
           height: STAGE_H,
-          mirrorLocal: !camera.isDemoMode && configRef.current.mirrorCamera,
+          mirrorLocal,
           brightnessBoost: configRef.current.brightnessBoost,
           ldrActive: ldr.isActive,
           ldrRole: ldr.role,
@@ -1692,7 +1712,6 @@ export function useBoothEngine() {
           activeSlotIdx: s.activeSlotIdx,
           liveZoomMode: s.liveZoomMode,
           liveSourceCanvas,
-          customBgImage: guestMode ? null : s.customBgCanvas,
           backgroundCanvas: guestMode ? null : s.backgroundCanvas,
           frames: guestMode ? [] : s.frames,
           activeFrame: guestMode ? null : s.activeFrame,
@@ -1767,6 +1786,7 @@ export function useBoothEngine() {
       window.clearTimeout(t2);
       window.clearTimeout(t3);
       musicPlayer.pause();
+      virtualBg.dispose();
       camera.stop();
       ldr.disconnect();
     };
@@ -2091,7 +2111,6 @@ export function useBoothEngine() {
         const nextCanvas = buildFinalPrintCanvas(raw, configRef.current, resultState.layout, {
           isPro,
           customFrameConfig: customFrameConfigRef.current,
-          customBgImage: rt.current.customBgCanvas || null,
           targetWidth,
           targetHeight
         });
@@ -2259,12 +2278,11 @@ export function useBoothEngine() {
     uploadCustomBackground: async (file) => {
       if (!file) return;
       try {
-        const bgCanvas = await loadImageFileToCanvas(file, 1920);
+        const bgCanvas = await loadImageFileToCanvas(file, 1600);
         rt.current.customBgCanvas = bgCanvas;
         rt.current.customBgRev += 1;
-        rt.current.liveFrameBaseKey = '';
 
-        // Buat thumbnail kecil untuk indikator UI
+        // Buat thumbnail kecil untuk indikator tombol di toolbar
         const thumb = document.createElement('canvas');
         thumb.width = 96;
         thumb.height = 96;
@@ -2275,71 +2293,50 @@ export function useBoothEngine() {
         else { sh = bgCanvas.width; sy = (bgCanvas.height - sh) * 0.5; }
         tCtx.drawImage(bgCanvas, sx, sy, sw, sh, 0, 0, 96, 96);
         setCustomBgPreviewUrl(thumb.toDataURL('image/jpeg', 0.8));
+        setVirtualBgState((prev) => ({ ...prev, blurActive: false }));
 
-        if (rt.current.boothMode === 'frame' || rt.current.boothMode === 'strip') {
-          ensureLiveFrameBase(false);
+        // Aktifkan AI Hapus Latar Kamera (seperti Zoom)
+        const vb = sysRef.current.virtualBg;
+        if (vb) {
+          vb.setBackground(bgCanvas);
+          if (vb.status === 'ready') {
+            showToast('✓ Latar virtual Zoom diganti! Belakang tubuhmu langsung berubah.');
+          }
         }
-
-        // Jika Result Viewer sedang terbuka, langsung perbarui hasil foto dengan latar baru
-        const raw = rt.current.rawCompositeCanvas;
-        if (raw && resultState.imageDataUrl) {
-          const isPro = Boolean(sysRef.current.pro?.isProActive());
-          const { targetWidth, targetHeight } = getOutputSizeOptions();
-          const nextCanvas = buildFinalPrintCanvas(raw, configRef.current, resultState.layout, {
-            isPro,
-            customFrameConfig: customFrameConfigRef.current,
-            customBgImage: bgCanvas,
-            targetWidth,
-            targetHeight
-          });
-          setResultState((prev) => ({
-            ...prev,
-            imageDataUrl: nextCanvas.toDataURL('image/png'),
-            cloudQrUrl: '',
-            cloudShareUrl: '',
-            cloudStatusText: ''
-          }));
-        }
-
         sysRef.current.audio?.playLockComplete?.();
-        showToast('Foto latar belakang berhasil diterapkan!');
         syncHud();
       } catch (err) {
         showToast(err?.message || 'Gagal memuat foto latar belakang.');
       }
     },
+    toggleVirtualBgBlur: () => {
+      const vb = sysRef.current.virtualBg;
+      if (!vb) return;
+      const nextBlur = !vb.blurMode;
+      if (nextBlur) {
+        rt.current.customBgCanvas = null;
+        setCustomBgPreviewUrl('');
+        vb.setBlurMode(true);
+        setVirtualBgState((prev) => ({ ...prev, blurActive: true }));
+        if (vb.status === 'ready') {
+          showToast('✓ Efek Blur Latar (Bokeh Zoom) aktif!');
+        }
+      } else {
+        vb.clearBackground();
+        setVirtualBgState((prev) => ({ ...prev, blurActive: false }));
+        showToast('Efek Blur Latar dimatikan.');
+      }
+      sysRef.current.audio?.playClick?.();
+      syncHud();
+    },
     clearCustomBackground: () => {
       rt.current.customBgCanvas = null;
       rt.current.customBgRev += 1;
-      rt.current.liveFrameBaseKey = '';
       setCustomBgPreviewUrl('');
-
-      if (rt.current.boothMode === 'frame' || rt.current.boothMode === 'strip') {
-        ensureLiveFrameBase(false);
-      }
-
-      const raw = rt.current.rawCompositeCanvas;
-      if (raw && resultState.imageDataUrl) {
-        const isPro = Boolean(sysRef.current.pro?.isProActive());
-        const { targetWidth, targetHeight } = getOutputSizeOptions();
-        const nextCanvas = buildFinalPrintCanvas(raw, configRef.current, resultState.layout, {
-          isPro,
-          customFrameConfig: customFrameConfigRef.current,
-          customBgImage: null,
-          targetWidth,
-          targetHeight
-        });
-        setResultState((prev) => ({
-          ...prev,
-          imageDataUrl: nextCanvas.toDataURL('image/png'),
-          cloudQrUrl: '',
-          cloudShareUrl: '',
-          cloudStatusText: ''
-        }));
-      }
-
+      setVirtualBgState((prev) => ({ ...prev, blurActive: false }));
+      sysRef.current.virtualBg?.clearBackground();
       sysRef.current.audio?.playClick?.();
-      showToast('Latar belakang dikembalikan ke desain bawaan bingkai.');
+      showToast('Latar virtual kamera dimatikan (kembali ke latar asli).');
       syncHud();
     },
     resetSession: () => {
@@ -2423,7 +2420,6 @@ export function useBoothEngine() {
         config: configRef.current,
         layout: resultState.layout,
         customFrameConfig: customFrameConfigRef.current,
-        customBgImage: rt.current.customBgCanvas || null,
         targetWidth,
         targetHeight
       });
@@ -2444,7 +2440,6 @@ export function useBoothEngine() {
       const nextCanvas = buildFinalPrintCanvas(raw, configRef.current, layout, {
         isPro,
         customFrameConfig: customFrameConfigRef.current,
-        customBgImage: rt.current.customBgCanvas || null,
         targetWidth,
         targetHeight
       });
@@ -2524,7 +2519,11 @@ export function useBoothEngine() {
     joinLdrRoom: async (code) => {
       await ensureCameraStarted();
       const cam = sysRef.current.camera;
-      const stream = cam?.stream || stageCanvasRef.current?.captureStream?.(30);
+      const vb = sysRef.current.virtualBg;
+      const stream =
+        (vb?.isActive() ? vb.getStream(24) : null) ||
+        cam?.stream ||
+        stageCanvasRef.current?.captureStream?.(30);
       sysRef.current.ldr?.joinRoom(code, stream);
       focusWindow('booth');
     },
@@ -2929,6 +2928,7 @@ export function useBoothEngine() {
     customFrameConfig,
     frameOutputSize,
     customBgPreviewUrl,
+    virtualBgState,
     rawCompositeCanvas: rt.current.rawCompositeCanvas,
     actions
   };

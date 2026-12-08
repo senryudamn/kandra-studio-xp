@@ -25,6 +25,7 @@ export function BoothWindow({
   customFrameConfig,
   frameOutputSize,
   customBgPreviewUrl,
+  virtualBgState,
   stageCanvasRef,
   galleryCount,
   actions
@@ -355,12 +356,12 @@ export function BoothWindow({
                 </button>
               )}
 
-              {/* Upload Foto Latar Belakang Kustom */}
+              {/* Virtual Background Kamera AI (Hapus Latar Belakang Ruangan seperti Zoom!) */}
               <button
                 type="button"
                 className={`win-btn ${customBgPreviewUrl ? 'active' : ''}`}
                 onClick={() => uploadBgInputRef.current?.click()}
-                title="Upload foto dari perangkat untuk dijadikan latar belakang bingkai/foto"
+                title="Hapus latar belakang ruangan di belakang tubuhmu (seperti Zoom) & ganti dengan foto pilihanmu"
               >
                 {customBgPreviewUrl ? (
                   <img
@@ -373,17 +374,32 @@ export function BoothWindow({
                     <use href="#ico-image-bg" />
                   </svg>
                 )}
-                <span>{customBgPreviewUrl ? 'Ganti Latar' : 'Upload Latar'}</span>
+                <span>
+                  {virtualBgState?.status === 'loading'
+                    ? 'Memuat AI BG...'
+                    : customBgPreviewUrl
+                      ? 'Ganti BG Zoom'
+                      : 'BG Kamera (Zoom)'}
+                </span>
               </button>
 
-              {customBgPreviewUrl && (
+              <button
+                type="button"
+                className={`win-btn ${virtualBgState?.blurActive ? 'active' : ''}`}
+                onClick={actions.toggleVirtualBgBlur}
+                title="Buramkan latar belakang ruangan di belakang tubuhmu (Bokeh seperti Zoom)"
+              >
+                <span>Blur BG</span>
+              </button>
+
+              {(customBgPreviewUrl || virtualBgState?.blurActive) && (
                 <button
                   type="button"
                   className="win-btn btn-danger"
                   onClick={actions.clearCustomBackground}
-                  title="Hapus foto latar belakang kustom"
+                  title="Matikan latar virtual & kembali ke latar asli kamera"
                 >
-                  <span>✕ Latar</span>
+                  <span>✕ BG</span>
                 </button>
               )}
 

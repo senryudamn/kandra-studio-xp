@@ -49,6 +49,7 @@ export function App() {
     customFrameConfig,
     frameOutputSize,
     customBgPreviewUrl,
+    virtualBgState,
     rawCompositeCanvas,
     actions
   } = useBoothEngine();
@@ -125,6 +126,7 @@ export function App() {
           customFrameConfig={customFrameConfig}
           frameOutputSize={frameOutputSize}
           customBgPreviewUrl={customBgPreviewUrl}
+          virtualBgState={virtualBgState}
           stageCanvasRef={refs.stageCanvasRef}
           galleryCount={galleryItems.length}
           actions={actions}
