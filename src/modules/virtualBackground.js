@@ -25,21 +25,150 @@ function smoothstep(edge0, edge1, x) {
   return t * t * (3 - 2 * t);
 }
 
+// Jalankan @mediapipe/tasks-vision di dalam iframe same-origin terisolasi
+// agar TIDAK bentrok dengan global window.Module milik /mediapipe/hands.js!
+function bootIsolatedSegmenterIframe() {
+  return new Promise((resolve, reject) => {
+    const iframe = document.createElement('iframe');
+    iframe.setAttribute('aria-hidden', 'true');
+    iframe.setAttribute('tabindex', '-1');
+    // Posisikan off-screen (jangan display:none agar WebGL2 GPU tetap aktif di Chrome)
+    iframe.style.cssText =
+      'position:fixed;left:-9999px;top:-9999px;width:4px;height:4px;opacity:0.01;border:0;pointer-events:none;';
+
+    let settled = false;
+    const timer = window.setTimeout(() => {
+      if (settled) return;
+      settled = true;
+      iframe.remove();
+      reject(new Error('Waktu muat AI latar virtual habis (periksa koneksi internet).'));
+    }, 28000);
+
+    const finishOk = (api) => {
+      if (settled) return;
+      settled = true;
+      window.clearTimeout(timer);
+      resolve({ iframe, ...api });
+    };
+
+    const finishErr = (err) => {
+      if (settled) return;
+      settled = true;
+      window.clearTimeout(timer);
+      iframe.remove();
+      reject(err instanceof Error ? err : new Error(String(err || 'Gagal memuat ImageSegmenter')));
+    };
+
+    iframe.onload = () => {
+      try {
+        const win = iframe.contentWindow;
+        const doc = iframe.contentDocument;
+        if (!win || !doc) {
+          finishErr(new Error('Sandbox iframe tidak tersedia di browser ini.'));
+          return;
+        }
+
+        win.__kandraVbConfig = {
+          cdns: TASKS_VISION_CDNS,
+          models: MODEL_URLS
+        };
+        win.__kandraVbResolve = finishOk;
+        win.__kandraVbReject = finishErr;
+
+        const script = doc.createElement('script');
+        script.type = 'module';
+        script.textContent = `
+          (async () => {
+            const { cdns, models } = window.__kandraVbConfig;
+            let lastErr = null;
+
+            for (const cdn of cdns) {
+              try {
+                const visionPkg = await import(cdn.mjs);
+                const FilesetResolver = visionPkg.FilesetResolver || visionPkg.default?.FilesetResolver;
+                const ImageSegmenter = visionPkg.ImageSegmenter || visionPkg.default?.ImageSegmenter;
+                if (!FilesetResolver || !ImageSegmenter) {
+                  throw new Error('FilesetResolver/ImageSegmenter tidak ditemukan.');
+                }
+
+                const vision = await FilesetResolver.forVisionTasks(cdn.wasm);
+
+                for (const modelUrl of models) {
+                  for (const delegate of ['GPU', 'CPU']) {
+                    try {
+                      const segmenter = await ImageSegmenter.createFromOptions(vision, {
+                        baseOptions: {
+                          modelAssetPath: modelUrl,
+                          delegate
+                        },
+                        runningMode: 'VIDEO',
+                        outputCategoryMask: false,
+                        outputConfidenceMasks: true
+                      });
+
+                      let labels = [];
+                      try {
+                        labels = typeof segmenter.getLabels === 'function' ? segmenter.getLabels() || [] : [];
+                      } catch {
+                        labels = [];
+                      }
+
+                      const inputCanvas = document.createElement('canvas');
+                      inputCanvas.width = 256;
+                      inputCanvas.height = 144;
+                      const inputCtx = inputCanvas.getContext('2d');
+
+                      window.__kandraVbResolve({
+                        segmenter,
+                        labels,
+                        inputCanvas,
+                        inputCtx,
+                        delegate
+                      });
+                      return;
+                    } catch (modelErr) {
+                      lastErr = modelErr;
+                    }
+                  }
+                }
+              } catch (cdnErr) {
+                lastErr = cdnErr;
+              }
+            }
+
+            window.__kandraVbReject(lastErr || new Error('Gagal memuat model AI latar virtual.'));
+          })();
+        `;
+        doc.head.appendChild(script);
+      } catch (e) {
+        finishErr(e);
+      }
+    };
+
+    iframe.srcdoc = '<!doctype html><html><head><meta charset="utf-8"></head><body></body></html>';
+    document.body.appendChild(iframe);
+  });
+}
+
 export class VirtualBackgroundEngine {
   constructor({ onStatusChange } = {}) {
     this.onStatusChange = onStatusChange || (() => {});
 
+    this.iframe = null;
+    this.iframeInputCanvas = null;
+    this.iframeInputCtx = null;
     this.segmenter = null;
     this.labels = [];
+    this.autoInvertDetected = null;
     this.status = 'idle'; // 'idle' | 'loading' | 'ready' | 'error'
     this.errorMessage = '';
     this.initPromise = null;
 
-    this.bgCanvas = null; // Uploaded background image canvas
-    this.blurMode = false; // Optional bokeh blur mode
+    this.bgCanvas = null;
+    this.blurMode = false;
     this.invertMask = false;
 
-    // Offscreen working canvases (reused every frame for 60fps zero-GC performance)
+    // Kanvas kerja offscreen (dipakai ulang setiap frame agar 60 FPS mulus)
     this.outputCanvas = document.createElement('canvas');
     this.outputCanvas.width = 960;
     this.outputCanvas.height = 540;
@@ -60,7 +189,7 @@ export class VirtualBackgroundEngine {
 
     this.lastSegmentAt = 0;
     this.lastVideoTs = 0;
-    this.segmentIntervalMs = 33; // ~30 FPS AI segmentation while output renders at 60 FPS
+    this.segmentIntervalMs = 33; // ~30 FPS AI segmentation sambil UI tetap 60 FPS
   }
 
   _setStatus(status, message = '') {
@@ -114,57 +243,57 @@ export class VirtualBackgroundEngine {
     this._setStatus('loading', 'Memuat AI hapus latar belakang kamera (seperti Zoom)...');
 
     this.initPromise = (async () => {
-      let lastErr = null;
-
-      for (const cdn of TASKS_VISION_CDNS) {
-        try {
-          const modUrl = cdn.mjs;
-          const visionPkg = await import(/* @vite-ignore */ modUrl);
-          const FilesetResolver = visionPkg.FilesetResolver || visionPkg.default?.FilesetResolver;
-          const ImageSegmenter = visionPkg.ImageSegmenter || visionPkg.default?.ImageSegmenter;
-          if (!FilesetResolver || !ImageSegmenter) {
-            throw new Error('FilesetResolver/ImageSegmenter tidak ditemukan di bundle.');
-          }
-
-          const vision = await FilesetResolver.forVisionTasks(cdn.wasm);
-
-          for (const modelUrl of MODEL_URLS) {
-            for (const delegate of ['GPU', 'CPU']) {
-              try {
-                const seg = await ImageSegmenter.createFromOptions(vision, {
-                  baseOptions: {
-                    modelAssetPath: modelUrl,
-                    delegate
-                  },
-                  runningMode: 'VIDEO',
-                  outputCategoryMask: false,
-                  outputConfidenceMasks: true
-                });
-                this.segmenter = seg;
-                try {
-                  this.labels = typeof seg.getLabels === 'function' ? seg.getLabels() || [] : [];
-                } catch {
-                  this.labels = [];
-                }
-                this._setStatus('ready', 'AI latar virtual aktif! Belakang tubuhmu otomatis diganti.');
-                return true;
-              } catch (modelErr) {
-                lastErr = modelErr;
-              }
-            }
-          }
-        } catch (cdnErr) {
-          lastErr = cdnErr;
-        }
+      try {
+        const res = await bootIsolatedSegmenterIframe();
+        this.iframe = res.iframe;
+        this.segmenter = res.segmenter;
+        this.labels = Array.isArray(res.labels) ? res.labels : [];
+        this.iframeInputCanvas = res.inputCanvas;
+        this.iframeInputCtx = res.inputCtx;
+        this.autoInvertDetected = null;
+        this._setStatus('ready', 'AI latar virtual aktif! Belakang tubuhmu otomatis diganti.');
+        return true;
+      } catch (err) {
+        const msg = err?.message || 'Gagal memuat AI hapus latar belakang.';
+        this._setStatus('error', msg);
+        this.initPromise = null;
+        return false;
       }
-
-      const msg = lastErr?.message || 'Gagal memuat AI hapus latar belakang.';
-      this._setStatus('error', msg);
-      this.initPromise = null;
-      return false;
     })();
 
     return this.initPromise;
+  }
+
+  _detectSingleMaskInvert(floatData, mw, mh) {
+    // Bandingkan rata-rata nilai probabilitas di pojok atas (latar) vs tengah-bawah (orang)
+    let cornerSum = 0;
+    let cornerCnt = 0;
+    const cw = Math.max(4, Math.floor(mw * 0.14));
+    const ch = Math.max(4, Math.floor(mh * 0.14));
+    for (let y = 0; y < ch; y += 1) {
+      for (let x = 0; x < cw; x += 1) {
+        cornerSum += floatData[y * mw + x];
+        cornerSum += floatData[y * mw + (mw - 1 - x)];
+        cornerCnt += 2;
+      }
+    }
+
+    let centerSum = 0;
+    let centerCnt = 0;
+    const x0 = Math.floor(mw * 0.35);
+    const x1 = Math.floor(mw * 0.65);
+    const y0 = Math.floor(mh * 0.45);
+    const y1 = Math.floor(mh * 0.85);
+    for (let y = y0; y < y1; y += 1) {
+      for (let x = x0; x < x1; x += 1) {
+        centerSum += floatData[y * mw + x];
+        centerCnt += 1;
+      }
+    }
+
+    const cornerAvg = cornerSum / Math.max(1, cornerCnt);
+    const centerAvg = centerSum / Math.max(1, centerCnt);
+    return cornerAvg > centerAvg + 0.12;
   }
 
   _updateMaskFromResult(result) {
@@ -184,7 +313,19 @@ export class VirtualBackgroundEngine {
       invertPolarity = false;
     } else {
       const lbl0 = String(this.labels[0] || '');
-      invertPolarity = /background/i.test(lbl0);
+      if (/background/i.test(lbl0)) {
+        invertPolarity = true;
+      } else if (/selfie|person|foreground|human/i.test(lbl0)) {
+        invertPolarity = false;
+      } else {
+        const mwCheck = maskObj.width || 256;
+        const mhCheck = maskObj.height || 144;
+        const fdCheck = maskObj.getAsFloat32Array();
+        if (this.autoInvertDetected === null && fdCheck && fdCheck.length >= mwCheck * mhCheck) {
+          this.autoInvertDetected = this._detectSingleMaskInvert(fdCheck, mwCheck, mhCheck);
+        }
+        invertPolarity = Boolean(this.autoInvertDetected);
+      }
     }
 
     if (this.invertMask) invertPolarity = !invertPolarity;
@@ -205,7 +346,6 @@ export class VirtualBackgroundEngine {
     const prev = this.prevAlpha;
     const total = mw * mh;
 
-    // Smoothstep threshold + temporal EMA smoothing untuk tepi rambut/bahu mulus ala Zoom
     for (let i = 0; i < total; i += 1) {
       const rawP = invertPolarity ? 1 - floatData[i] : floatData[i];
       const shaped = smoothstep(0.30, 0.72, rawP);
@@ -225,7 +365,6 @@ export class VirtualBackgroundEngine {
 
   /**
    * Memproses sumber kamera lokal dan mengembalikan kanvas hasil (subjek orang saja + foto latar virtual).
-   * Jika virtual background tidak aktif atau model masih memuat, mengembalikan sumber asli tanpa lag.
    */
   processFrame(source, { nowMs = performance.now(), mirrorLocal = true } = {}) {
     if (!this.isActive() || !source) return source;
@@ -248,13 +387,27 @@ export class VirtualBackgroundEngine {
       this.fgCanvas.height = outH;
     }
 
-    // Jalankan segmentasi AI ~30 FPS agar CPU/GPU tetap ringan untuk 60 FPS UI
-    if (this.segmenter && this.status === 'ready' && nowMs - this.lastSegmentAt >= this.segmentIntervalMs) {
+    // Kirim frame kecil (256x144) ke kanvas milik iframe agar 100% same-realm & super ringan!
+    if (
+      this.segmenter &&
+      this.iframeInputCanvas &&
+      this.iframeInputCtx &&
+      this.status === 'ready' &&
+      nowMs - this.lastSegmentAt >= this.segmentIntervalMs
+    ) {
       this.lastSegmentAt = nowMs;
+      const inW = srcW >= srcH ? 256 : Math.max(96, Math.round((256 * srcW) / srcH));
+      const inH = srcW >= srcH ? Math.max(96, Math.round((256 * srcH) / srcW)) : 256;
+      if (this.iframeInputCanvas.width !== inW || this.iframeInputCanvas.height !== inH) {
+        this.iframeInputCanvas.width = inW;
+        this.iframeInputCanvas.height = inH;
+      }
+
       const ts = Math.max(this.lastVideoTs + 1, Math.round(nowMs));
       this.lastVideoTs = ts;
       try {
-        this.segmenter.segmentForVideo(source, ts, (result) => {
+        this.iframeInputCtx.drawImage(source, 0, 0, inW, inH);
+        this.segmenter.segmentForVideo(this.iframeInputCanvas, ts, (result) => {
           this._updateMaskFromResult(result);
         });
       } catch {
@@ -262,7 +415,6 @@ export class VirtualBackgroundEngine {
       }
     }
 
-    // Jika masker AI belum tersedia (sedang download 1-2 detik pertama), tampilkan kamera asli + badge kecil
     if (!this.hasValidMask) {
       return source;
     }
@@ -270,7 +422,7 @@ export class VirtualBackgroundEngine {
     const fgCtx = this.fgCtx;
     const outCtx = this.outputCtx;
 
-    // 1. Potong subjek manusia dengan tepi lembut (feather 2.5px)
+    // 1. Potong subjek manusia dengan tepi lembut (feather 2.4px)
     fgCtx.save();
     fgCtx.globalCompositeOperation = 'source-over';
     fgCtx.clearRect(0, 0, outW, outH);
@@ -288,8 +440,6 @@ export class VirtualBackgroundEngine {
 
     if (this.bgCanvas) {
       if (mirrorLocal) {
-        // Pre-flip latar agar setelah mirror kamera oleh createComposedSourceCanvas,
-        // wajah kamu tetap mirror natural TAPI tulisan/pemandangan latar TIDAK terbalik!
         outCtx.save();
         outCtx.translate(outW, 0);
         outCtx.scale(-1, 1);
@@ -324,7 +474,17 @@ export class VirtualBackgroundEngine {
     } catch {
       // Ignore
     }
+    try {
+      this.iframe?.remove?.();
+    } catch {
+      // Ignore
+    }
     this.segmenter = null;
+    this.iframe = null;
+    this.iframeInputCanvas = null;
+    this.iframeInputCtx = null;
+    this.initPromise = null;
+    this.status = 'idle';
     this.clearBackground();
   }
 }
