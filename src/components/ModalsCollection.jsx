@@ -226,7 +226,15 @@ export function SupportModal({ open, saweriaQrUrl, onClose, onOpenPro }) {
   );
 }
 
-export function FilterPickerModal({ open, activeFilterIndex, isPro, onSelectFilter, onClose }) {
+export function FilterPickerModal({
+  open,
+  activeFilterIndex,
+  isEditingAirFrame = false,
+  baseFilterName = '',
+  isPro,
+  onSelectFilter,
+  onClose
+}) {
   if (!open) return null;
 
   const activeFilter = FILTERS[activeFilterIndex] || FILTERS[0];
@@ -246,7 +254,9 @@ export function FilterPickerModal({ open, activeFilterIndex, isPro, onSelectFilt
               <use href="#ico-filter" />
             </svg>
             <span className="titlebar-text">
-              Pilih Filter Kamera ({FILTERS.length} Koleksi)
+              {isEditingAirFrame
+                ? `Pilih Filter Bingkai Tambahan ◇ (${FILTERS.length} Koleksi)`
+                : `Pilih Filter Awal / Latar (${FILTERS.length} Koleksi)`}
             </span>
           </div>
           <button
@@ -269,7 +279,9 @@ export function FilterPickerModal({ open, activeFilterIndex, isPro, onSelectFilt
                 style={{ backgroundColor: activeFilter.accent }}
               />
               <span className="font-mono text-xs font-bold text-[#0a246a]">
-                Aktif: {activeFilter.name} ({activeFilter.badge})
+                {isEditingAirFrame
+                  ? `Bingkai ◇: ${activeFilter.name} (Filter Awal "${baseFilterName}" tetap)`
+                  : `Filter Awal: ${activeFilter.name} (${activeFilter.badge})`}
               </span>
             </div>
           </PixelTransition>

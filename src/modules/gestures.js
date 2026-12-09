@@ -245,6 +245,7 @@ export class GestureController {
     lockHoldMs = 2000,
     palmHoldMs = 1250,
     canSpawnAirFrame = true,
+    allowBasePinch = true,
     enablePalmShutter = true,
     allowGestures = true,
     tileRect = null,
@@ -347,13 +348,20 @@ export class GestureController {
     this.palmHoldMs = Math.max(0, this.palmHoldMs - dtMs * 2);
 
     // 3. Cek Pinch (🤏) untuk ganti filter
+    //    - Saat mengedit bingkai tambahan (activeFrame): hanya ganti filter bingkai tambahan
+    //    - Saat tidak ada activeFrame: hanya ganti filter awal jika belum ada bingkai terkunci & lewat cooldown kunci 1.5d
     const pinchThreshold = activeFrame ? this.pinchSensitivity : this.pinchSensitivity * 0.82;
     const pinchingCount = camHands.filter((hand) => dist2D(hand[4], hand[8]) < pinchThreshold).length;
+    const canPinchBaseNow =
+      allowBasePinch &&
+      now - this.lastLockAt > 1500 &&
+      camHands.length === 1 &&
+      pinchingCount === 1;
     const allowPinchNow =
       !isDiamondPose &&
       !bothHandsClose &&
       this.palmHoldMs <= 100 &&
-      ((activeFrame && pinchingCount >= 1) || (!activeFrame && camHands.length === 1 && pinchingCount === 1));
+      ((activeFrame && pinchingCount >= 1) || (!activeFrame && canPinchBaseNow));
 
     if (allowPinchNow) {
       if (!this.wasPinching && now - this.lastPinchAt > 780) {

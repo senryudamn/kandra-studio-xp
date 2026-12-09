@@ -242,6 +242,7 @@ export function useBoothEngine() {
   const [hud, setHud] = useState({
     statusBadge: 'IDLE',
     prompt: 'Pilih bingkai lalu klik Foto [Space] — klik kotak slot mana saja untuk pindah & zoom fokus!',
+    baseFilterName: FILTERS[0].name,
     filterName: FILTERS[0].name,
     filterIndex: 0,
     frameCount: 0,
@@ -336,6 +337,7 @@ export function useBoothEngine() {
     customBgRev: 0,
     inputMode: 'gesture',
     filterIndex: 0,
+    airFrameFilterIndex: 1,
     frames: [],
     activeFrame: null,
     remoteActiveFrames: {},
@@ -382,6 +384,16 @@ export function useBoothEngine() {
   }, []);
 
   const currentFilter = useCallback(() => FILTERS[rt.current.filterIndex] || FILTERS[0], []);
+
+  const pickInitialAirFrameFilter = useCallback(() => {
+    const s = rt.current;
+    let idx = Number.isInteger(s.airFrameFilterIndex) ? s.airFrameFilterIndex : 1;
+    if (idx === s.filterIndex || idx < 0 || idx >= FILTERS.length) {
+      idx = (s.filterIndex + 1) % FILTERS.length;
+    }
+    s.airFrameFilterIndex = idx;
+    return FILTERS[idx] || FILTERS[0];
+  }, []);
 
   const isLdrGuest = useCallback(() => {
     const ldr = sysRef.current.ldr;
@@ -586,7 +598,11 @@ export function useBoothEngine() {
         s.phase === 'SLOT_FRAME_COUNTDOWN' ||
         s.phase === 'FRAME_COUNTDOWN' ||
         s.phase === 'STRIP_COUNTDOWN';
-      let filterName = s.activeFrame ? getFilterById(s.activeFrame.filterId).name : fNow.name;
+      const baseFilterName = fNow.name;
+      const activeAirFilterIdx = s.activeFrame
+        ? Math.max(0, FILTERS.findIndex((f) => f.id === s.activeFrame.filterId))
+        : s.filterIndex;
+      let filterName = s.activeFrame ? getFilterById(s.activeFrame.filterId).name : baseFilterName;
 
       if (guest) {
         const rh = s.remoteHud;
@@ -627,15 +643,16 @@ export function useBoothEngine() {
       }
 
       const filledKey = slotFilledFlags.map((v) => (v ? '1' : '0')).join('');
-      const key = `${badge}|${prompt}|${filterName}|${frameCount}|${maxFrames}|${Boolean(s.activeFrame)}|${activeSlotAirCount}|${isShooting}|${mode}|${s.stripCols}|${s.stripRows}|${s.stripThemeId}|${configRef.current.printLayout}|${s.showStripGuide}|${s.inputMode}|${Boolean(camera?.isDemoMode)}|${Boolean(ldr?.isActive)}|${guest}|${liveFrameMode}|${s.liveZoomMode}|${safeActiveSlot}|${filledKey}`;
+      const key = `${badge}|${prompt}|${baseFilterName}|${filterName}|${activeAirFilterIdx}|${frameCount}|${maxFrames}|${Boolean(s.activeFrame)}|${activeSlotAirCount}|${isShooting}|${mode}|${s.stripCols}|${s.stripRows}|${s.stripThemeId}|${configRef.current.printLayout}|${s.showStripGuide}|${s.inputMode}|${Boolean(camera?.isDemoMode)}|${Boolean(ldr?.isActive)}|${guest}|${liveFrameMode}|${s.liveZoomMode}|${safeActiveSlot}|${filledKey}`;
       if (key !== s.lastHudKey) {
         s.lastHudKey = key;
         setHud((prev) => ({
           ...prev,
           statusBadge: badge,
           prompt,
+          baseFilterName,
           filterName,
-          filterIndex: s.filterIndex,
+          filterIndex: activeAirFilterIdx,
           frameCount,
           maxFrames,
           hasActiveFrame: Boolean(s.activeFrame),
@@ -1237,10 +1254,11 @@ export function useBoothEngine() {
         const normCorners = rectCornersToNorm(rawCorners, slotRect);
 
         s.liveZoomMode = 'focus';
+        const initAirFilter = pickInitialAirFrameFilter();
         s.activeFrame = {
           normCorners,
           corners: rawCorners,
-          filterId: currentFilter().id,
+          filterId: initAirFilter.id,
           ownerId: CLIENT_ID,
           ownerLabel: 'KAMU'
         };
@@ -1274,18 +1292,29 @@ export function useBoothEngine() {
       },
       onPinchFilter: () => {
         // Semua 18 filter 100% GRATIS!
-        const nextIdx = (rt.current.filterIndex + 1) % FILTERS.length;
-        const nextF = FILTERS[nextIdx] || FILTERS[0];
-        rt.current.filterIndex = nextIdx;
+        // Saat bingkai tambahan (◇) aktif -> HANYA ganti filter bingkai tambahan; filter awal/latar TETAP!
         if (rt.current.activeFrame) {
-          rt.current.activeFrame.filterId = nextF.id;
+          const curAirIdx = Math.max(
+            0,
+            FILTERS.findIndex((f) => f.id === rt.current.activeFrame.filterId)
+          );
+          const nextAirIdx = (curAirIdx + 1) % FILTERS.length;
+          const nextAirF = FILTERS[nextAirIdx] || FILTERS[0];
+          rt.current.airFrameFilterIndex = nextAirIdx;
+          rt.current.activeFrame.filterId = nextAirF.id;
           if (isLdrGuest()) {
             sendGuestFrameEvent('GUEST_FRAME_UPDATE', {
-              frame: { normCorners: rt.current.activeFrame.normCorners, filterId: nextF.id }
+              frame: { normCorners: rt.current.activeFrame.normCorners, filterId: nextAirF.id }
             });
           }
-        } else if (isLdrGuest()) {
-          sendGuestFrameEvent('GUEST_STRIP_FILTER', { filterId: nextF.id });
+        } else {
+          // Belum ada bingkai tambahan aktif -> ubah filter awal/latar
+          const nextBaseIdx = (rt.current.filterIndex + 1) % FILTERS.length;
+          const nextBaseF = FILTERS[nextBaseIdx] || FILTERS[0];
+          rt.current.filterIndex = nextBaseIdx;
+          if (isLdrGuest()) {
+            sendGuestFrameEvent('GUEST_STRIP_FILTER', { filterId: nextBaseF.id });
+          }
         }
         audio.playPinch();
         syncHud();
@@ -1658,6 +1687,7 @@ export function useBoothEngine() {
           lockHoldMs: configRef.current.lockHoldMs,
           palmHoldMs: 1250,
           canSpawnAirFrame: curSlotAir.length < 6,
+          allowBasePinch: curSlotAir.length === 0,
           enablePalmShutter: true,
           allowGestures,
           tileRect,
@@ -1802,6 +1832,7 @@ export function useBoothEngine() {
     getEffectiveMaxFrames,
     isLdrGuest,
     makeRectCorners,
+    pickInitialAirFrameFilter,
     sendGuestFrameEvent,
     serializeFrame,
     startRecapRecording,
@@ -2132,23 +2163,36 @@ export function useBoothEngine() {
     },
     selectFilterById: (id) => {
       const f = getFilterById(id);
-      const idx = FILTERS.findIndex((item) => item.id === f.id);
-      rt.current.filterIndex = Math.max(0, idx);
+      const idx = Math.max(0, FILTERS.findIndex((item) => item.id === f.id));
       if (rt.current.activeFrame) {
+        // Sedang mengedit bingkai tambahan (◇) -> HANYA ubah filter bingkai tambahan, filter awal tetap!
+        rt.current.airFrameFilterIndex = idx;
         rt.current.activeFrame.filterId = f.id;
         if (isLdrGuest()) {
           sendGuestFrameEvent('GUEST_FRAME_UPDATE', {
             frame: { normCorners: rt.current.activeFrame.normCorners, filterId: f.id }
           });
         }
-      } else if (isLdrGuest()) {
-        sendGuestFrameEvent('GUEST_STRIP_FILTER', { filterId: f.id });
+      } else {
+        // Tidak ada bingkai tambahan aktif -> ubah filter awal/latar
+        rt.current.filterIndex = idx;
+        if (isLdrGuest()) {
+          sendGuestFrameEvent('GUEST_STRIP_FILTER', { filterId: f.id });
+        }
       }
       sysRef.current.audio?.playPinch();
       syncHud();
       return true;
     },
     cycleFilter: () => {
+      if (rt.current.activeFrame) {
+        const curAirIdx = Math.max(
+          0,
+          FILTERS.findIndex((item) => item.id === rt.current.activeFrame.filterId)
+        );
+        const nextAirIdx = (curAirIdx + 1) % FILTERS.length;
+        return actions.selectFilterById(FILTERS[nextAirIdx].id);
+      }
       const nextIdx = (rt.current.filterIndex + 1) % FILTERS.length;
       return actions.selectFilterById(FILTERS[nextIdx].id);
     },
@@ -2708,10 +2752,11 @@ export function useBoothEngine() {
         { x: Math.min(slotRect.x + slotRect.w - 4, pt.x + initW * 0.5), y: Math.min(slotRect.y + slotRect.h - 4, pt.y + initH * 0.5) },
         { x: Math.max(slotRect.x + 4, pt.x - initW * 0.5), y: Math.min(slotRect.y + slotRect.h - 4, pt.y + initH * 0.5) }
       ];
+      const initAirFilter = pickInitialAirFrameFilter();
       s.activeFrame = {
         corners: initCorners,
         normCorners: rectCornersToNorm(initCorners, slotRect),
-        filterId: currentFilter().id,
+        filterId: initAirFilter.id,
         ownerId: CLIENT_ID,
         ownerLabel: 'KAMU'
       };

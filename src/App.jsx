@@ -228,6 +228,8 @@ export function App() {
       <FilterPickerModal
         open={modals.filterPicker}
         activeFilterIndex={hud.filterIndex}
+        isEditingAirFrame={hud.hasActiveFrame}
+        baseFilterName={hud.baseFilterName}
         isPro={proState.isPro}
         onSelectFilter={actions.selectFilterById}
         onClose={() => actions.closeModal('filterPicker')}

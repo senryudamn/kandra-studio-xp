@@ -66,7 +66,9 @@ export function BoothWindow({
     {
       id: 'filter',
       icon: 'ico-filter',
-      label: `Filter: ${hud.filterName}`,
+      label: hud.hasActiveFrame
+        ? `Filter ◇: ${hud.filterName}`
+        : `Filter Awal: ${hud.baseFilterName || hud.filterName}`,
       onClick: () => actions.openModal('filterPicker'),
       disabled: hud.isShooting
     },
@@ -573,7 +575,14 @@ export function BoothWindow({
             <div className="flex flex-wrap items-center justify-between gap-2 text-[10.5px] font-mono">
               <span className="font-bold text-[#a7f432]">{hud.prompt}</span>
               <span className="shrink-0 text-[#93c5fd]">
-                Filter: <strong>{hud.filterName}</strong> | Bingkai:{' '}
+                Filter Awal: <strong>{hud.baseFilterName || hud.filterName}</strong>
+                {hud.hasActiveFrame && (
+                  <>
+                    {' '}
+                    | ◇: <strong className="text-[#a7f432]">{hud.filterName}</strong>
+                  </>
+                )}{' '}
+                | Bingkai:{' '}
                 <strong>{activeFrameMeta.name.replace(' ★', '')}</strong> |{' '}
                 {isLiveFrame
                   ? `Slot: ${filledSlotCount}/${slotCount}`
