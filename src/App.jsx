@@ -135,7 +135,7 @@ export function App() {
           <div
             role="status"
             aria-live="polite"
-            className="pointer-events-none fixed top-14 left-1/2 z-[160] w-[min(92vw,420px)] -translate-x-1/2 rounded-[4px] border border-[#003c9d] bg-[#0f172a] px-4 py-2 text-center font-mono text-xs font-bold text-[#a7f432] shadow-lg"
+            className="pointer-events-none fixed top-1.5 left-1/2 z-[270] w-[min(92vw,440px)] -translate-x-1/2 rounded-[4px] border border-[#003c9d] bg-[#0f172a]/95 px-3 py-1.5 text-center font-mono text-[11px] font-bold text-[#a7f432] shadow-xl backdrop-blur-xs"
           >
             {toastMsg}
           </div>

@@ -190,7 +190,7 @@ export function LdrModal({
               <input
                 id="ldrJoinCodeInput"
                 type="text"
-                className="win-input uppercase"
+                className="win-input w-full uppercase"
                 placeholder="Contoh: KDR-7A9B"
                 value={joinInput}
                 onChange={(e) => setJoinInput(e.target.value.toUpperCase())}

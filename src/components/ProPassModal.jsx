@@ -48,7 +48,7 @@ export function ProPassModal({
 
         <div className="overflow-y-auto bg-[#ece9d8] p-3.5 flex flex-col gap-3">
           <Stepper
-            steps={['1. Salin Kode & Trakteer', '2. Cek Status', '3. Pro 24 Jam Aktif']}
+            steps={['1. Salin & Traktir', '2. Cek Status', '3. Pro Aktif']}
             currentStep={activeStep}
           />
 
@@ -63,7 +63,7 @@ export function ProPassModal({
               <div className="font-mono text-sm font-bold">★ KANDRA PRO AKTIF (24 JAM)</div>
               <div className="text-xs font-semibold">{proState.remainingText}</div>
               <p className="text-[11px] leading-relaxed">
-                Seluruh <CountUp to={18} /> filter, <CountUp to={126} /> stiker, 12 tema Strip, LDR Squad hingga{' '}
+                Seluruh <CountUp to={24} /> tema Strip, <CountUp to={126} /> stiker, Bingkai Kosongan Kustom, LDR Squad hingga{' '}
                 <CountUp to={6} /> kamera, dan opsi hapus watermark siap digunakan.
               </p>
               <button type="button" onClick={onClose} className="xp-cta-primary mx-auto mt-1">

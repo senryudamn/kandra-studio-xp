@@ -94,7 +94,7 @@ export function AboutWindow({
             </span>
             <h3 className="text-[13px] font-bold text-slate-900">Kontrol Gestur &amp; Mouse</h3>
             <p className="text-[12px] leading-relaxed text-slate-700">
-              Mode Bingkai Bebas: bentuk wajik (◇) atau seret mouse. Mode Strip 4-Cut: tahan telapak tangan (🖐️) untuk mulai &amp; jepit jari (🤏) ganti filter.
+              Di Mode Bingkai Live &amp; Foto Strip: bentuk wajik (◇) atau seret di slot buat bingkai udara, jepit jari (🤏) ganti filter, &amp; tahan telapak tangan (🖐️) untuk foto.
             </p>
           </div>
 

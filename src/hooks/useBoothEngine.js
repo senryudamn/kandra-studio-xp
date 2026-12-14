@@ -365,6 +365,7 @@ export function useBoothEngine() {
     lastHudKey: '',
     lastToastTimer: 0
   });
+  const actionsRef = useRef({});
 
   const sysRef = useRef({
     audio: null,
@@ -877,10 +878,13 @@ export function useBoothEngine() {
         dataUrl,
         recapUrl,
         recapExt: ext,
+        layout: chosenLayout,
+        rawComposite: raw,
+        frameOutputSize: { ...frameOutputSizeRef.current },
         filterName: fName,
         timestamp: new Date().toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' })
       },
-      ...prev
+      ...prev.slice(0, 23)
     ]);
 
     setModals((prev) => ({ ...prev, result: true }));
@@ -1048,7 +1052,10 @@ export function useBoothEngine() {
           syncHud({ shutter: true });
         } else {
           const finalSlotCanvas = s.slotBgCanvas
-            ? compositeSlotWithAirFrames(s.slotBgCanvas, airList)
+            ? compositeSlotWithAirFrames(s.slotBgCanvas, airList, {
+                templateId: getActiveLiveTemplateId(),
+                customFrameConfig: customFrameConfigRef.current
+              })
             : liveSourceCanvas;
           finalizeCapturedSlotCanvas(idx, finalSlotCanvas, totalSlots);
         }
@@ -1166,12 +1173,12 @@ export function useBoothEngine() {
         }
       }
     },
-    [currentFilter, ensureLiveFrameBase, finishSession, showToast, syncHud]
+    [currentFilter, ensureLiveFrameBase, finishSession, getActiveLiveTemplateId, showToast, syncHud]
   );
 
   // Initialize subsystems once after DOM refs mount
   useEffect(() => {
-    const audio = new RetroAudio(() => configRef.current.soundEffects !== false);
+    const audio = new RetroAudio(() => configRef.current.soundEnabled !== false);
     const camera = new CameraManager(webcamVideoRef.current);
     const virtualBg = new VirtualBackgroundEngine({
       onStatusChange: ({ status, message }) => {
@@ -1751,6 +1758,8 @@ export function useBoothEngine() {
           stripRows: s.stripRows,
           stripThemeId: s.stripThemeId,
           activeFilterId: currentFilter().id,
+          activeTemplateId: getActiveLiveTemplateId(),
+          customFrameConfig: customFrameConfigRef.current,
           phase: guestMode ? 'IDLE' : s.phase,
           shootingFrameIdx: guestMode ? -1 : s.shootingFrameIdx,
           countdownValue: guestMode ? 0 : countdownValue,
@@ -1827,6 +1836,7 @@ export function useBoothEngine() {
     ensureGuestSlot,
     ensureLiveFrameBase,
     getActiveClampRect,
+    getActiveLiveTemplateId,
     getActiveSlotScreenRect,
     getEffectiveBoothMode,
     getEffectiveMaxFrames,
@@ -1882,8 +1892,12 @@ export function useBoothEngine() {
   }, [syncHud, showToast]);
 
   const openBoothStudio = useCallback(async () => {
+    const wasVisible = Boolean(windowsRef.current.booth?.open && !windowsRef.current.booth?.minimized);
     setStartMenuOpen(false);
     focusWindow('booth');
+    if (!wasVisible) {
+      setModals((prev) => ({ ...prev, framePicker: true }));
+    }
     await ensureCameraStarted();
   }, [ensureCameraStarted, focusWindow]);
 
@@ -2457,7 +2471,10 @@ export function useBoothEngine() {
       syncHud();
     },
     openStickerStudio: () => {
-      if (!rt.current.rawCompositeCanvas) return;
+      if (!rt.current.rawCompositeCanvas) {
+        showToast('Ambil foto terlebih dahulu sebelum menghias stiker.');
+        return;
+      }
       const { targetWidth, targetHeight } = getOutputSizeOptions();
       sysRef.current.stickerEditor?.open({
         rawComposite: rt.current.rawCompositeCanvas,
@@ -2533,12 +2550,17 @@ export function useBoothEngine() {
       }
     },
     openGalleryItem: (item) => {
+      rt.current.rawCompositeCanvas = item.rawComposite || null;
+      if (item.frameOutputSize) {
+        frameOutputSizeRef.current = item.frameOutputSize;
+        setFrameOutputSize(item.frameOutputSize);
+      }
       setResultState({
         imageDataUrl: item.dataUrl,
         recapUrl: item.recapUrl || '',
         recapExt: item.recapExt || 'webm',
-        layout: 'xp-viewer',
-        isStrip: false,
+        layout: item.layout || 'xp-viewer',
+        isStrip: Boolean(item.layout && item.layout.startsWith('strip-')),
         filterUsed: item.filterName || 'XP Classic',
         cloudQrUrl: '',
         cloudShareUrl: '',
@@ -2600,7 +2622,7 @@ export function useBoothEngine() {
       sysRef.current.audio?.setMuted(next.isMuted);
       sysRef.current.musicPlayer?.setVolume(next.masterVolume);
       sysRef.current.musicPlayer?.setMuted(next.isMuted);
-      sysRef.current.gesture?.init({
+      sysRef.current.gesture?.setCalibration?.({
         gestureConfidence: next.gestureConfidence,
         pinchSensitivity: next.pinchSensitivity
       });
@@ -2915,32 +2937,34 @@ export function useBoothEngine() {
     }
   };
 
+  actionsRef.current = actions;
+
   // Global keyboard shortcuts & pointerup release when dragging frame outside canvas
   useEffect(() => {
-    const onPointerUp = () => actions.onStagePointerUp();
+    const onPointerUp = () => actionsRef.current.onStagePointerUp?.();
     const onKey = (ev) => {
       const b = windowsRef.current.booth;
       if (!b?.open || b?.minimized) return;
       const tag = ev.target?.tagName;
       if (tag === 'INPUT' || tag === 'SELECT' || tag === 'TEXTAREA') return;
       const key = ev.key.toLowerCase();
-      if (key === 'f') actions.cycleFilter();
-      if (key === 'l') actions.lockActiveFrame();
+      if (key === 'f') actionsRef.current.cycleFilter?.();
+      if (key === 'l') actionsRef.current.lockActiveFrame?.();
       if (key === 'enter') {
         if (rt.current.boothMode === 'frame' || rt.current.boothMode === 'strip') {
-          actions.finalizeLiveFrameSession();
+          actionsRef.current.finalizeLiveFrameSession?.();
         } else {
-          actions.lockActiveFrame();
+          actionsRef.current.lockActiveFrame?.();
         }
       }
-      if (key === 'z' || key === 'escape') actions.undoLastFrame();
-      if (key === 'r') actions.resetSession();
+      if (key === 'z' || key === 'escape') actionsRef.current.undoLastFrame?.();
+      if (key === 'r') actionsRef.current.resetSession?.();
       if (key >= '1' && key <= '6' && (rt.current.boothMode === 'frame' || rt.current.boothMode === 'strip')) {
-        actions.selectActiveSlot(Number(key) - 1);
+        actionsRef.current.selectActiveSlot?.(Number(key) - 1);
       }
       if (ev.code === 'Space') {
         ev.preventDefault();
-        actions.triggerShootNow();
+        actionsRef.current.triggerShootNow?.();
       }
     };
     window.addEventListener('pointerup', onPointerUp);
@@ -2949,7 +2973,7 @@ export function useBoothEngine() {
       window.removeEventListener('pointerup', onPointerUp);
       window.removeEventListener('keydown', onKey);
     };
-  });
+  }, []);
 
   return {
     refs: { stageCanvasRef, webcamVideoRef, remoteVideoRef, visualizerCanvasRef },

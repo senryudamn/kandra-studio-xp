@@ -16,7 +16,14 @@ export default defineConfig({
           'react-vendor': ['react', 'react-dom'],
           'motion-vendor': ['motion'],
           'firebase-vendor': ['firebase/app', 'firebase/firestore'],
-          'rtc-qr': ['peerjs', 'qrcode']
+          'rtc-qr': ['peerjs', 'qrcode'],
+          'templates-engine': [
+            './src/modules/bespokeFrames.js',
+            './src/modules/frameSlotEngine.js',
+            './src/modules/filters.js',
+            './src/modules/renderer.js'
+          ],
+          'sticker-studio': ['./src/modules/stickerEditor.js']
         }
       }
     }

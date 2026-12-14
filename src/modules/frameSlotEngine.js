@@ -505,8 +505,9 @@ export function rectCornersToNorm(corners, rect) {
   }));
 }
 
-// Gabungkan latar slot + seluruh bingkai udara (trapesium) tepat 1:1 di dalam kanvas slot!
-export function compositeSlotWithAirFrames(slotBgCanvas, airFrames = []) {
+// Gabungkan latar slot + seluruh bingkai udara (trapesium) tepat 1:1 & seragam dengan tema bingkai terpilih!
+export function compositeSlotWithAirFrames(slotBgCanvas, airFrames = [], frameOpts = {}) {
+  const { templateId = 'xp-viewer', customFrameConfig = null } = frameOpts;
   const out = document.createElement('canvas');
   out.width = slotBgCanvas.width;
   out.height = slotBgCanvas.height;
@@ -517,20 +518,29 @@ export function compositeSlotWithAirFrames(slotBgCanvas, airFrames = []) {
   airFrames.forEach((af, idx) => {
     const ff = getFilterById(af.filterId);
     const corners = normCornersToRect(af.normCorners, slotRect);
-    const { innerCorners, bounds } = drawQuadRetroFrameChrome(ctx, corners, ff, {
-      indexLabel: `#${idx + 1}`
-    });
+    const { innerCorners, bounds, traceInnerPath, innerStrokeColor } = drawQuadRetroFrameChrome(
+      ctx,
+      corners,
+      ff,
+      {
+        indexLabel: `#${idx + 1}`,
+        templateId,
+        customFrameConfig
+      }
+    );
+    const clipInner = traceInnerPath || ((c) => traceQuadPath(c, innerCorners));
+
     if (af.snapshotCanvas) {
       ctx.save();
-      traceQuadPath(ctx, innerCorners);
+      clipInner(ctx);
       ctx.clip();
       drawCover(ctx, af.snapshotCanvas, bounds.x, bounds.y, bounds.w, bounds.h);
       ctx.restore();
     }
     ctx.save();
-    traceQuadPath(ctx, innerCorners);
-    ctx.strokeStyle = 'rgba(15, 23, 42, 0.45)';
-    ctx.lineWidth = 1.6;
+    clipInner(ctx);
+    ctx.strokeStyle = innerStrokeColor || 'rgba(15, 23, 42, 0.45)';
+    ctx.lineWidth = 1.8;
     ctx.stroke();
     ctx.restore();
   });
@@ -546,18 +556,28 @@ function drawSlotAirFrameOverlay(ctx, corners, filter, liveSourceCanvas, opts = 
     indexLabel = 'NEW',
     snapshotCanvas = null,
     waitingMode = false,
+    templateId = 'xp-viewer',
+    customFrameConfig = null,
     timeSec = 0
   } = opts;
 
-  const { innerCorners, bounds } = drawQuadRetroFrameChrome(ctx, corners, filter, {
-    isActive,
-    isShooting,
-    lockProgress: holdProgress,
-    indexLabel
-  });
+  const { innerCorners, bounds, traceInnerPath, innerStrokeColor } = drawQuadRetroFrameChrome(
+    ctx,
+    corners,
+    filter,
+    {
+      isActive,
+      isShooting,
+      lockProgress: holdProgress,
+      indexLabel,
+      templateId,
+      customFrameConfig
+    }
+  );
+  const clipInner = traceInnerPath || ((c) => traceQuadPath(c, innerCorners));
 
   ctx.save();
-  traceQuadPath(ctx, innerCorners);
+  clipInner(ctx);
   ctx.clip();
   if (snapshotCanvas) {
     drawCover(ctx, snapshotCanvas, bounds.x, bounds.y, bounds.w, bounds.h);
@@ -575,13 +595,13 @@ function drawSlotAirFrameOverlay(ctx, corners, filter, liveSourceCanvas, opts = 
   ctx.restore();
 
   ctx.save();
-  traceQuadPath(ctx, innerCorners);
+  clipInner(ctx);
   ctx.strokeStyle = isShooting
     ? '#a7f432'
     : isActive
       ? 'rgba(56, 189, 248, 0.85)'
-      : 'rgba(15, 23, 42, 0.5)';
-  ctx.lineWidth = isActive || isShooting ? 2 : 1.3;
+      : innerStrokeColor || 'rgba(15, 23, 42, 0.5)';
+  ctx.lineWidth = isActive || isShooting ? 2 : 1.5;
   ctx.stroke();
 
   if (isActive) {
@@ -725,6 +745,8 @@ export function renderInteractiveFrameOverlay(
     shootingFrameIdx = -1,
     activeSlotIdx = 0,
     activeFilterId = 'xp-classic',
+    activeTemplateId = 'xp-viewer',
+    customFrameConfig = null,
     phase = 'IDLE',
     countdownValue = 0,
     zoomMode = 'focus',
@@ -826,6 +848,8 @@ export function renderInteractiveFrameOverlay(
           indexLabel: `#${k + 1}`,
           snapshotCanvas: af.snapshotCanvas || null,
           waitingMode: isActive && phase === 'SLOT_FRAME_COUNTDOWN',
+          templateId: activeTemplateId,
+          customFrameConfig,
           timeSec
         });
       });
@@ -841,6 +865,8 @@ export function renderInteractiveFrameOverlay(
           isActive: true,
           holdProgress: rf.holdProgress || 0,
           indexLabel: rf.ownerLabel || 'TEMAN',
+          templateId: activeTemplateId,
+          customFrameConfig,
           timeSec
         });
       });
@@ -852,6 +878,8 @@ export function renderInteractiveFrameOverlay(
           isActive: true,
           holdProgress,
           indexLabel: 'NEW',
+          templateId: activeTemplateId,
+          customFrameConfig,
           timeSec
         });
       }

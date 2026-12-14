@@ -195,8 +195,14 @@ function drawSourceInRect(ctx, source, x, y, w, h, mirror, brightnessBoost = 1) 
   ctx.rect(x, y, w, h);
   ctx.clip();
 
-  if (brightnessBoost !== 1) {
-    ctx.filter = `brightness(${brightnessBoost})`;
+  const safeGain =
+    typeof brightnessBoost === 'boolean'
+      ? brightnessBoost
+        ? 1.14
+        : 1
+      : Number(brightnessBoost) || 1;
+  if (Math.abs(safeGain - 1) > 0.01) {
+    ctx.filter = `brightness(${safeGain})`;
   }
 
   if (mirror) {
@@ -894,6 +900,8 @@ export function renderStage(ctx, state) {
       shootingFrameIdx: state.shootingFrameIdx ?? -1,
       activeSlotIdx: state.activeSlotIdx || 0,
       activeFilterId: state.activeFilterId || 'xp-classic',
+      activeTemplateId: state.activeTemplateId || 'xp-viewer',
+      customFrameConfig: state.customFrameConfig || null,
       phase: state.phase || 'IDLE',
       countdownValue: state.countdownValue || 0,
       zoomMode: state.liveZoomMode || 'focus',

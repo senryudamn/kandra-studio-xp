@@ -36,7 +36,6 @@ export function BoothWindow({
   if (!winState.open || winState.minimized) return null;
 
   const isStrip = hud.boothMode === 'strip';
-  const isFreeform = hud.boothMode === 'freeform';
   const isLiveFrame = hud.boothMode === 'frame' || hud.boothMode === 'strip';
   const curGridVal = `${hud.stripCols}x${hud.stripRows}`;
 
@@ -134,7 +133,7 @@ export function BoothWindow({
         : 'Ambil Foto [Space]',
       variant: 'primary',
       onClick: actions.triggerShootNow,
-      disabled: isFreeform && hud.frameCount === 0 && !hud.hasActiveFrame && !hud.isLdrGuest
+      disabled: hud.isShooting && !hud.isLdrGuest
     },
     ...(isLiveFrame && filledSlotCount > 0 && !hud.isLdrGuest
       ? [
@@ -288,26 +287,6 @@ export function BoothWindow({
                 <option value="strip">Mode: Foto Strip Live (+◇)</option>
               </select>
 
-              {isFreeform && (
-                <>
-                  <label className="sr-only" htmlFor="hudMaxFramesSelect">
-                    Target Maksimal Bingkai
-                  </label>
-                  <select
-                    id="hudMaxFramesSelect"
-                    className="hud-select"
-                    value={String(config.maxFrames)}
-                    onChange={(e) => actions.setTargetMaxFrames(e.target.value)}
-                  >
-                    {[1, 2, 3, 4, 5, 6, 8, 10].map((n) => (
-                      <option key={n} value={String(n)}>
-                        Target: {n} Bingkai
-                      </option>
-                    ))}
-                  </select>
-                </>
-              )}
-
               {isStrip && !isUsingCustomBlank && (
                 <>
                   <label className="sr-only" htmlFor="hudStripGridSelect">
@@ -377,11 +356,19 @@ export function BoothWindow({
                   </svg>
                 )}
                 <span>
-                  {virtualBgState?.status === 'loading'
-                    ? 'Memuat AI BG...'
-                    : customBgPreviewUrl
-                      ? 'Ganti BG Zoom'
-                      : 'BG Kamera (Zoom)'}
+                  {virtualBgState?.status === 'loading' ? (
+                    'Memuat AI BG...'
+                  ) : customBgPreviewUrl ? (
+                    <>
+                      <span className="sm:hidden">Ganti BG</span>
+                      <span className="hidden sm:inline">Ganti BG Zoom</span>
+                    </>
+                  ) : (
+                    <>
+                      <span className="sm:hidden">BG Zoom</span>
+                      <span className="hidden sm:inline">BG Kamera (Zoom)</span>
+                    </>
+                  )}
                 </span>
               </button>
 
@@ -572,9 +559,9 @@ export function BoothWindow({
           )}
 
           <div className="hud-guide-text" role="status" aria-live="polite">
-            <div className="flex flex-wrap items-center justify-between gap-2 text-[10.5px] font-mono">
-              <span className="font-bold text-[#a7f432]">{hud.prompt}</span>
-              <span className="shrink-0 text-[#93c5fd]">
+            <div className="flex flex-wrap items-center justify-center sm:justify-between gap-x-2 gap-y-0.5 text-[10.5px] font-mono">
+              <span className="font-bold text-[#a7f432] break-words">{hud.prompt}</span>
+              <span className="text-[#93c5fd] break-words">
                 Filter Awal: <strong>{hud.baseFilterName || hud.filterName}</strong>
                 {hud.hasActiveFrame && (
                   <>

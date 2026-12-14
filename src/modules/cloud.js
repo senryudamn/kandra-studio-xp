@@ -1,4 +1,4 @@
-import { initializeApp } from 'firebase/app';
+import { getApps, getApp, initializeApp } from 'firebase/app';
 import {
   getFirestore,
   collection,
@@ -45,7 +45,7 @@ export function isCloudinaryConfigured() {
 function getDb() {
   if (!isFirebaseConfigured()) return null;
   if (!db) {
-    const app = initializeApp(firebaseConfig);
+    const app = getApps().length ? getApp() : initializeApp(firebaseConfig);
     db = getFirestore(app);
   }
   return db;

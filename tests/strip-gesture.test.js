@@ -73,7 +73,7 @@ test('isOpenPalmPose detects open palm and rejects pinch, peace, and tiny hands'
   assert.equal(isOpenPalmPose(tiny, 0.048), false);
 });
 
-test('strip mode never spawns diamond frames and supports pinch filter + palm shutter hold', () => {
+test('live modes support pinch filter and open palm shutter while respecting canSpawnAirFrame gating', () => {
   let spawnCount = 0;
   let pinchCount = 0;
   let palmCount = 0;
@@ -84,13 +84,14 @@ test('strip mode never spawns diamond frames and supports pinch filter + palm sh
     onStripPalmShutter: () => { palmCount += 1; }
   });
 
-  // 1. Two-hand diamond in strip mode must NOT spawn any trapezoid frame
+  // 1. Two-hand diamond when canSpawnAirFrame=false must NOT spawn any trapezoid frame
   ctrl.rawHands = makeDiamondHands();
   let lastRes;
   for (let i = 0; i < 10; i += 1) {
     lastRes = ctrl.update({
       dtMs: 40,
-      boothMode: 'strip',
+      canSpawnAirFrame: false,
+      enablePalmShutter: true,
       allowGestures: true
     });
   }
@@ -98,20 +99,20 @@ test('strip mode never spawns diamond frames and supports pinch filter + palm sh
   assert.equal(lastRes.spawnProgress, 0);
   assert.equal(lastRes.diamondCenter, null);
 
-  // 2. Single-hand pinch in strip mode triggers filter change
+  // 2. Single-hand pinch triggers filter change
   ctrl.rawHands = [makePinchHand()];
-  ctrl.update({ dtMs: 30, boothMode: 'strip', allowGestures: true });
+  ctrl.update({ dtMs: 30, allowBasePinch: true, enablePalmShutter: true, allowGestures: true });
   assert.equal(pinchCount, 1);
   assert.equal(spawnCount, 0);
 
-  // 3. Steady Open Palm hold triggers strip shutter once after hold duration (~1350ms)
+  // 3. Steady Open Palm hold triggers palm shutter once after hold duration (~1350ms)
   ctrl.rawHands = [makeBaseHand()];
   let sawIntermediateProgress = false;
   for (let i = 0; i < 40; i += 1) {
     const res = ctrl.update({
       dtMs: 50,
-      boothMode: 'strip',
       palmHoldMs: 1350,
+      enablePalmShutter: true,
       allowGestures: true
     });
     if (res.palmProgress > 0.1 && res.palmProgress < 1 && res.palmCenter) {
@@ -124,7 +125,7 @@ test('strip mode never spawns diamond frames and supports pinch filter + palm sh
   assert.equal(pinchCount, 1, 'open palm transition should not trigger accidental pinch');
 });
 
-test('freeform mode still spawns diamond frames and does not trigger strip palm shutter', () => {
+test('diamond spawns air frame when allowed and open palm stays disabled when enablePalmShutter is false', () => {
   let spawnCount = 0;
   let palmCount = 0;
 
@@ -133,24 +134,25 @@ test('freeform mode still spawns diamond frames and does not trigger strip palm 
     onStripPalmShutter: () => { palmCount += 1; }
   });
 
-  // Open palm held in freeform mode must NOT fire strip shutter
+  // Open palm held while enablePalmShutter=false must NOT advance palm shutter
   ctrl.rawHands = [makeBaseHand()];
   for (let i = 0; i < 35; i += 1) {
     const res = ctrl.update({
       dtMs: 50,
-      boothMode: 'freeform',
+      enablePalmShutter: false,
       allowGestures: true
     });
     assert.equal(res.palmProgress, 0);
   }
   assert.equal(palmCount, 0);
 
-  // Two-hand diamond in freeform mode still spawns frame
+  // Two-hand diamond when canSpawnAirFrame=true spawns 1 frame
   ctrl.rawHands = makeDiamondHands();
   for (let i = 0; i < 8; i += 1) {
     ctrl.update({
       dtMs: 40,
-      boothMode: 'freeform',
+      canSpawnAirFrame: true,
+      enablePalmShutter: true,
       allowGestures: true
     });
   }

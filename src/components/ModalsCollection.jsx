@@ -70,22 +70,6 @@ export function SetupModal({ open, config, onClose, onUpdateConfig, onResetConfi
           </div>
 
           <div className="form-group">
-            <label htmlFor="cfgMaxFrames">Target Maksimal Bingkai Bebas</label>
-            <select
-              id="cfgMaxFrames"
-              className="win-input"
-              value={String(config.maxFrames)}
-              onChange={(e) => onUpdateConfig({ maxFrames: Number(e.target.value) })}
-            >
-              {[1, 2, 3, 4, 5, 6, 8].map((n) => (
-                <option key={n} value={String(n)}>
-                  {n} Bingkai
-                </option>
-              ))}
-            </select>
-          </div>
-
-          <div className="form-group">
             <label htmlFor="cfgLockHoldMs">Durasi Tahan Tangan Kunci ({config.lockHoldMs} ms)</label>
             <input
               id="cfgLockHoldMs"
@@ -111,10 +95,19 @@ export function SetupModal({ open, config, onClose, onUpdateConfig, onResetConfi
             <label className="inline-flex items-center gap-2 font-normal text-slate-800 cursor-pointer">
               <input
                 type="checkbox"
-                checked={config.brightnessBoost !== false}
-                onChange={(e) => onUpdateConfig({ brightnessBoost: e.target.checked })}
+                checked={Number(config.brightnessBoost) > 1.02 || config.brightnessBoost === true}
+                onChange={(e) => onUpdateConfig({ brightnessBoost: e.target.checked ? 1.14 : 1.0 })}
               />
               Auto Cerah Wajah
+            </label>
+
+            <label className="inline-flex items-center gap-2 font-normal text-slate-800 cursor-pointer">
+              <input
+                type="checkbox"
+                checked={config.soundEnabled !== false}
+                onChange={(e) => onUpdateConfig({ soundEnabled: e.target.checked })}
+              />
+              Efek Suara &amp; Shutter
             </label>
 
             <label className="inline-flex items-center gap-2 font-normal text-slate-800 cursor-pointer">

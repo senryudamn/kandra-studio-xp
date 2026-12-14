@@ -18,11 +18,20 @@ function getPeerConstructor() {
   return typeof Peer !== 'undefined' ? Peer : window.Peer;
 }
 
+function randomIndex(max) {
+  if (typeof crypto !== 'undefined' && typeof crypto.getRandomValues === 'function') {
+    const buf = new Uint32Array(1);
+    crypto.getRandomValues(buf);
+    return buf[0] % max;
+  }
+  return Math.floor(Math.random() * max);
+}
+
 function generateRoomCode() {
   const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
   let suffix = '';
   for (let i = 0; i < 4; i += 1) {
-    suffix += chars[Math.floor(Math.random() * chars.length)];
+    suffix += chars[randomIndex(chars.length)];
   }
   return `KDR-${suffix}`;
 }

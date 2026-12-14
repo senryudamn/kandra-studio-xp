@@ -29,7 +29,7 @@ export function Stepper({ steps = [], currentStep = 0, onStepClick }) {
               >
                 {isDone ? '✓' : idx + 1}
               </span>
-              <span className="truncate">{label}</span>
+              <span className="leading-tight">{label}</span>
             </button>
           </li>
         );

@@ -3,7 +3,6 @@ import { getFirestore, doc, getDoc, onSnapshot } from 'firebase/firestore';
 
 export const TRAKTEER_URL = 'https://trakteer.id/kandrastudioxp';
 export const TRAKTEER_TIP_URL = 'https://trakteer.id/kandrastudioxp/tip';
-export const SAWERIA_URL = TRAKTEER_URL;
 const SESSION_CODE_KEY = 'kandra_pro_session_code_v1';
 const ACTIVE_PASS_KEY = 'kandra_pro_active_pass_v1';
 
@@ -22,11 +21,20 @@ function getDb() {
   return getFirestore(app);
 }
 
+function randomIndex(max) {
+  if (typeof crypto !== 'undefined' && typeof crypto.getRandomValues === 'function') {
+    const buf = new Uint32Array(1);
+    crypto.getRandomValues(buf);
+    return buf[0] % max;
+  }
+  return Math.floor(Math.random() * max);
+}
+
 function generateSessionCode() {
   const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
   let out = 'KDR-';
   for (let i = 0; i < 6; i += 1) {
-    out += chars[Math.floor(Math.random() * chars.length)];
+    out += chars[randomIndex(chars.length)];
   }
   return out;
 }
@@ -39,286 +47,12 @@ function formatRemaining(ms) {
   return h > 0 ? `${h} jam ${m} menit` : `${m} menit`;
 }
 
-function injectProStyles() {
-  const existing = document.getElementById('kandra-pro-styles');
-  if (existing) existing.remove();
-
-  const style = document.createElement('style');
-  style.id = 'kandra-pro-styles';
-  style.textContent = `
-    .pro-xp-backdrop {
-      position: fixed;
-      inset: 0;
-      z-index: 150;
-      background: rgba(8, 12, 18, 0.78);
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      padding: 12px;
-    }
-    .pro-xp-backdrop.hidden {
-      display: none !important;
-    }
-    .pro-xp-window {
-      width: min(500px, 100%);
-      max-height: 92dvh;
-    }
-    .pro-xp-body {
-      padding: 14px;
-      overflow-y: auto;
-      -webkit-overflow-scrolling: touch;
-      background: #f9f7ef;
-      display: flex;
-      flex-direction: column;
-      gap: 12px;
-    }
-    .pro-xp-hero {
-      background: linear-gradient(135deg, #0b2459 0%, #1c4ea8 100%);
-      color: #ffffff;
-      padding: 14px;
-      border-radius: 4px;
-      border: 1px solid #081b44;
-      display: flex;
-      flex-direction: column;
-      gap: 6px;
-    }
-    .pro-xp-badge {
-      align-self: flex-start;
-      font-family: var(--font-mono, 'Space Mono', monospace);
-      font-size: 10px;
-      font-weight: 700;
-      color: #0b192c;
-      background: #a7f432;
-      padding: 2px 8px;
-    }
-    .pro-xp-hero h2 {
-      font-family: 'Trebuchet MS', var(--font-ui, Tahoma, sans-serif);
-      font-size: 19px;
-      line-height: 1.25;
-      color: #ffffff;
-    }
-    .pro-xp-hero p {
-      font-size: 12px;
-      line-height: 1.5;
-      color: #e2ecff;
-    }
-    .pro-xp-card {
-      background: #ffffff;
-      border: 1px solid #c5c1b0;
-      border-radius: 4px;
-      padding: 11px 12px;
-      display: flex;
-      flex-direction: column;
-      gap: 7px;
-    }
-    .pro-xp-card-title {
-      font-family: var(--font-mono, 'Space Mono', monospace);
-      font-size: 11px;
-      font-weight: 700;
-      color: #0a246a;
-      border-bottom: 1px solid #e5e1d0;
-      padding-bottom: 5px;
-    }
-    .pro-xp-perks {
-      padding-left: 17px;
-      display: flex;
-      flex-direction: column;
-      gap: 5px;
-      font-size: 12px;
-      line-height: 1.48;
-      color: #242b35;
-    }
-    .pro-xp-code-box {
-      background: #111827;
-      border: 2px inset #7f9db9;
-      padding: 10px 12px;
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 10px;
-    }
-    .pro-xp-code-meta {
-      display: flex;
-      flex-direction: column;
-      gap: 2px;
-    }
-    .pro-xp-code-label {
-      font-family: var(--font-mono, 'Space Mono', monospace);
-      font-size: 10px;
-      color: #93c5fd;
-      letter-spacing: 0.5px;
-    }
-    .pro-xp-code-val {
-      font-family: var(--font-mono, 'Space Mono', monospace);
-      font-size: 19px;
-      font-weight: 700;
-      letter-spacing: 1.8px;
-      color: #a7f432;
-      user-select: text;
-    }
-    .pro-xp-steps {
-      padding-left: 18px;
-      display: flex;
-      flex-direction: column;
-      gap: 5px;
-      font-size: 12px;
-      line-height: 1.5;
-      color: #2c3440;
-    }
-    .pro-xp-steps code {
-      font-family: var(--font-mono, 'Space Mono', monospace);
-      font-size: 11px;
-      background: #e0ecff;
-      color: #0a246a;
-      padding: 1px 5px;
-      border: 1px solid #93c5fd;
-      border-radius: 2px;
-      font-weight: 700;
-    }
-    .pro-xp-cta {
-      width: 100%;
-      padding: 10px 14px;
-      border-radius: 4px;
-      border: 1px solid #b45309;
-      background: linear-gradient(180deg, #fcd34d 0%, #f59e0b 68%, #d97706 100%);
-      color: #1c1917;
-      font-family: var(--font-mono, 'Space Mono', monospace);
-      font-size: 11.5px;
-      font-weight: 700;
-      cursor: pointer;
-      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.55), 0 2px 5px rgba(0, 0, 0, 0.22);
-    }
-    .pro-xp-cta:hover {
-      filter: brightness(1.07);
-    }
-    .pro-xp-cta:active {
-      filter: brightness(0.96);
-    }
-    .pro-xp-status {
-      padding: 8px 10px;
-      border: 2px inset #9a9a9a;
-      background: #0f172a;
-      color: #93c5fd;
-      font-family: var(--font-mono, 'Space Mono', monospace);
-      font-size: 11px;
-      line-height: 1.45;
-      text-align: center;
-    }
-    .pro-xp-status.ok {
-      background: #ecfdf5;
-      border-color: #16a34a;
-      color: #166534;
-    }
-    .pro-xp-status.err {
-      background: #fef2f2;
-      border-color: #dc2626;
-      color: #991b1b;
-    }
-    .pro-xp-accordion {
-      display: flex;
-      flex-direction: column;
-      gap: 7px;
-    }
-    .pro-xp-details {
-      background: #d6dff7;
-      border: 1px solid #7f9db9;
-      border-radius: 5px 5px 2px 2px;
-      overflow: hidden;
-    }
-    .pro-xp-details summary {
-      background: linear-gradient(90deg, #ffffff 0%, #c6d3f7 100%);
-      color: #0f3a8a;
-      font-size: 12px;
-      font-weight: 700;
-      padding: 7px 10px;
-      cursor: pointer;
-      list-style: none;
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-    }
-    .pro-xp-details summary::-webkit-details-marker {
-      display: none;
-    }
-    .pro-xp-details summary::after {
-      content: '▾';
-      font-size: 12px;
-      color: #0f3a8a;
-      transition: transform 0.15s ease;
-    }
-    .pro-xp-details[open] summary::after {
-      transform: rotate(180deg);
-    }
-    .pro-xp-details-body {
-      padding: 9px 10px;
-      background: #eef3ff;
-      border-top: 1px solid #b5c7ee;
-      display: flex;
-      flex-direction: column;
-      gap: 7px;
-    }
-    .pro-xp-inline-form {
-      display: flex;
-      gap: 6px;
-      align-items: stretch;
-    }
-    .pro-xp-inline-form .win-input {
-      flex: 1;
-      min-width: 0;
-      text-transform: uppercase;
-      user-select: text;
-    }
-    .pro-xp-active-banner {
-      background: #ecfdf5;
-      border: 2px solid #22c55e;
-      border-radius: 4px;
-      padding: 14px;
-      text-align: center;
-      display: flex;
-      flex-direction: column;
-      gap: 7px;
-    }
-    .pro-xp-active-title {
-      font-family: var(--font-mono, 'Space Mono', monospace);
-      font-size: 15px;
-      font-weight: 700;
-      color: #15803d;
-    }
-    .pro-xp-active-info {
-      font-family: var(--font-mono, 'Space Mono', monospace);
-      font-size: 11.5px;
-      color: #0f172a;
-      background: #ffffff;
-      border: 1px solid #bbf7d0;
-      padding: 6px 8px;
-      user-select: text;
-    }
-    @media (max-width: 600px) {
-      .pro-xp-backdrop {
-        padding: 8px;
-      }
-      .pro-xp-body {
-        padding: 10px;
-        gap: 10px;
-      }
-      .pro-xp-code-val {
-        font-size: 16px;
-      }
-      .pro-xp-window .os-statusbar span:last-child {
-        display: none;
-      }
-    }
-  `;
-  document.head.appendChild(style);
-}
-
 export class ProManager {
   constructor({ onStatusChange } = {}) {
     this.onStatusChange = onStatusChange || (() => {});
     this.sessionCode = this._loadOrCreateSessionCode();
     this.activePass = this._loadStoredPass();
     this.unsubscribe = null;
-    this.modalEl = null;
     this.modalHandler = null;
     this.contextReason = '';
     this.lastStatus = null;
@@ -472,22 +206,13 @@ export class ProManager {
   openModal(reason = '') {
     this.contextReason = reason;
     this._syncModalState();
-    if (this.modalHandler?.onOpen) {
-      this.modalHandler.onOpen({
-        reason: this.contextReason,
-        sessionCode: this.sessionCode,
-        isPro: this.isProActive(),
-        activePass: this.activePass,
-        remainingText: this.getRemainingText()
-      });
-    } else {
-      if (!this.modalEl) {
-        injectProStyles();
-        this._mountModal();
-        this._syncModalState();
-      }
-      this.modalEl.classList.remove('hidden');
-    }
+    this.modalHandler?.onOpen?.({
+      reason: this.contextReason,
+      sessionCode: this.sessionCode,
+      isPro: this.isProActive(),
+      activePass: this.activePass,
+      remainingText: this.getRemainingText()
+    });
     if (this.isProActive()) {
       this.verifyStoredPass();
     } else {
@@ -496,7 +221,6 @@ export class ProManager {
   }
 
   closeModal() {
-    this.modalEl?.classList.add('hidden');
     this.modalHandler?.onClose?.();
     this._stopRealtimeWatch();
   }
@@ -632,12 +356,6 @@ export class ProManager {
   _setStatus(text, type = '') {
     this.lastStatus = { text, type };
     this.modalHandler?.onStatus?.(this.lastStatus);
-    const el = this.modalEl?.querySelector('#proStatusMsg');
-    if (!el) return;
-    el.textContent = text;
-    el.className = `pro-xp-status ${type}`;
-    el.classList.remove('hidden');
-    el.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
   }
 
   _syncModalState() {
@@ -647,199 +365,6 @@ export class ProManager {
       isPro: this.isProActive(),
       activePass: this.activePass,
       remainingText: this.getRemainingText()
-    });
-    if (!this.modalEl) return;
-    const isPro = this.isProActive();
-    const activeBox = this.modalEl.querySelector('#proActiveBox');
-    const paySection = this.modalEl.querySelector('#proPaySection');
-    const reasonEl = this.modalEl.querySelector('#proContextReason');
-
-    this.modalEl.querySelector('#proCodeText').textContent = this.sessionCode;
-    this.modalEl.querySelectorAll('[data-pro-code-mirror]').forEach((node) => {
-      node.textContent = this.sessionCode;
-    });
-
-    reasonEl.textContent =
-      this.contextReason ||
-      'Traktiranmu bantu Kandra Studio terus nambah stiker, bingkai, & server baru.';
-
-    if (isPro) {
-      activeBox.classList.remove('hidden');
-      paySection.classList.add('hidden');
-      this.modalEl.querySelector('#proActiveInfo').textContent =
-        `Kode: ${this.activePass.code} • Sisa waktu: ${this.getRemainingText()}`;
-    } else {
-      activeBox.classList.add('hidden');
-      paySection.classList.remove('hidden');
-    }
-  }
-
-  _mountModal() {
-    const existing = document.getElementById('kandraProModal');
-    if (existing) existing.remove();
-
-    const wrap = document.createElement('div');
-    wrap.id = 'kandraProModal';
-    wrap.className = 'pro-xp-backdrop hidden';
-    wrap.innerHTML = `
-      <div class="xp-window pro-xp-window" role="dialog" aria-modal="true" aria-label="Kandra Studio Pro">
-        <div class="xp-titlebar">
-          <div class="titlebar-left">
-            <span class="titlebar-text">★ Kandra_Pro_Pass.exe — Aktivasi 24 Jam</span>
-          </div>
-          <div class="titlebar-controls">
-            <button type="button" class="xp-ctrl-btn xp-ctrl-close" id="btnCloseProModal" title="Tutup" aria-label="Tutup jendela Kandra Pro">×</button>
-          </div>
-        </div>
-
-        <div class="pro-xp-body">
-          <div id="proActiveBox" class="pro-xp-active-banner hidden">
-            <div class="pro-xp-active-title">★ KANDRA PRO AKTIF (24 JAM)</div>
-            <div id="proActiveInfo" class="pro-xp-active-info"></div>
-            <div class="tiny-text">Semua fitur Pro termasuk LDR Squad 3–6 Orang (Grid 2×2 &amp; 3×2), 18 Filter, 126+ Stiker, 8 Bingkai, 16 Latar, dan Hapus Watermark siap dipakai!</div>
-            <button type="button" class="win-btn btn-primary" id="btnDoneProModal">Lanjut ke Kandra Studio</button>
-          </div>
-
-          <div id="proPaySection" style="display:flex; flex-direction:column; gap:11px;">
-            <div class="pro-xp-hero">
-              <span class="pro-xp-badge">KANDRA STUDIO • PRO PASS 24 JAM</span>
-              <h2>Dukung Kandra Studio, dapat Pro 24 Jam</h2>
-              <p id="proContextReason"></p>
-            </div>
-
-            <div class="pro-xp-card">
-              <div class="pro-xp-card-title">FITUR YANG TERBUKA DI MODE PRO</div>
-              <ul class="pro-xp-perks">
-                <li><strong>LDR Squad 3–6 Orang + Grid 2×2 &amp; 3×2</strong> (LDR berdua tetap GRATIS!)</li>
-                <li><strong>Hapus / kustom Watermark</strong> &amp; teks judul pada hasil foto HD</li>
-                <li><strong>126+ Stiker &amp; Ornamen lengkap</strong> (pita, bunga, Y2K, couple, foto mini pasangan)</li>
-                <li><strong>Bingkai Kosongan Kustom</strong> (atur ukuran, warna, slot &amp; emote bebas — 18 Filter &amp; 24 Bingkai Preset GRATIS!)</li>
-              </ul>
-            </div>
-
-            <div class="pro-xp-code-box">
-              <div class="pro-xp-code-meta">
-                <span class="pro-xp-code-label">KODE AKTIVASI KAMU</span>
-                <span class="pro-xp-code-val" id="proCodeText">KDR-XXXXXX</span>
-              </div>
-              <button type="button" class="win-btn" id="btnCopySessionCode">Salin Kode</button>
-            </div>
-
-            <div class="pro-xp-card">
-              <div class="pro-xp-card-title">CARA AKTIVASI OTOMATIS VIA TRAKTEER</div>
-              <ol class="pro-xp-steps">
-                <li>Klik tombol di bawah — kode otomatis disalin &amp; halaman <strong>Trakteer</strong> terbuka.</li>
-                <li><strong>Tempel (Paste)</strong> kode <code data-pro-code-mirror></code> di kolom <strong>Pesan Dukungan</strong> Trakteer, lalu bayar minimal <strong>Rp5.000</strong>.</li>
-                <li>Kembali ke jendela ini — <strong>Kandra Pro (24 Jam)</strong> aktif otomatis dalam 2–5 detik.</li>
-              </ol>
-            </div>
-
-            <button type="button" class="pro-xp-cta" id="btnOpenSaweriaPro">
-              ★ SALIN KODE &amp; BUKA TRAKTEER (MIN. RP5.000)
-            </button>
-
-            <button type="button" class="win-btn full-width" id="btnRecheckPayment" style="min-height: 36px; font-weight: 700;">
-              Cek Status Pembayaran
-            </button>
-
-            <div class="tiny-text" style="color: #334155;">
-              Privasi aman: foto &amp; video diproses lokal di browser Anda, tidak pernah diunggah ke server kami.
-            </div>
-
-            <div id="proStatusMsg" class="pro-xp-status hidden"></div>
-
-            <div class="pro-xp-accordion">
-              <details class="pro-xp-details">
-                <summary>Sudah punya kode?</summary>
-                <div class="pro-xp-details-body">
-                  <div class="tiny-text">Masukkan kode <strong>KDR-XXXXXX</strong> yang sudah kamu aktifkan sebelumnya.</div>
-                  <div class="pro-xp-inline-form">
-                    <input id="inputClaimCode" class="win-input" type="text" placeholder="KDR-XXXXXX" maxlength="12" />
-                    <button type="button" class="win-btn btn-primary" id="btnClaimCode">Aktifkan</button>
-                  </div>
-                </div>
-              </details>
-
-              <details class="pro-xp-details">
-                <summary>Punya kode promo?</summary>
-                <div class="pro-xp-details-body">
-                  <div class="tiny-text">Punya kode promo VIP dari Kandra Studio? Klaim di sini.</div>
-                  <div class="pro-xp-inline-form">
-                    <input id="inputPromoCode" class="win-input" type="text" placeholder="KODE PROMO..." maxlength="24" />
-                    <button type="button" class="win-btn btn-ldr" id="btnClaimPromo">Klaim</button>
-                  </div>
-                </div>
-              </details>
-
-              <details class="pro-xp-details">
-                <summary>Sudah bayar tapi belum terbuka?</summary>
-                <div class="pro-xp-details-body">
-                  <span class="tiny-text">
-                    Pastikan nominal minimal <strong>Rp5.000</strong> dan kode <strong data-pro-code-mirror></strong> tertulis di kolom Pesan Dukungan Trakteer, lalu klik tombol <strong>Cek Status Pembayaran</strong> di atas.
-                  </span>
-                </div>
-              </details>
-            </div>
-          </div>
-        </div>
-
-        <div class="os-statusbar">
-          <span>Trakteer Auto-Unlock • Min. Rp5.000</span>
-          <span>Masa Aktif: 24 Jam</span>
-        </div>
-      </div>
-    `;
-
-    document.body.appendChild(wrap);
-    this.modalEl = wrap;
-
-    wrap.querySelector('#btnCloseProModal').addEventListener('click', () => this.closeModal());
-    wrap.querySelector('#btnDoneProModal').addEventListener('click', () => this.closeModal());
-    wrap.addEventListener('click', (ev) => {
-      if (ev.target === wrap) this.closeModal();
-    });
-
-    wrap.querySelector('#btnCopySessionCode').addEventListener('click', async () => {
-      try {
-        await navigator.clipboard.writeText(this.sessionCode);
-        this._setStatus(`Kode ${this.sessionCode} berhasil disalin ke clipboard!`, 'ok');
-      } catch {
-        this._setStatus(`Salin manual kode ini: ${this.sessionCode}`);
-      }
-    });
-
-    wrap.querySelector('#btnOpenSaweriaPro').addEventListener('click', async () => {
-      try {
-        await navigator.clipboard.writeText(this.sessionCode);
-        this._setStatus(
-          `Kode ${this.sessionCode} tersalin! Tempel di kolom Pesan Dukungan Trakteer & bayar min. Rp5.000.`,
-          'ok'
-        );
-      } catch {
-        this._setStatus(
-          `Ketik kode ${this.sessionCode} di kolom Pesan Dukungan Trakteer & bayar min. Rp5.000.`
-        );
-      }
-      this._startRealtimeWatch(this.sessionCode);
-      window.open(TRAKTEER_TIP_URL, '_blank', 'noopener');
-    });
-
-    const inputClaim = wrap.querySelector('#inputClaimCode');
-    const triggerClaim = () => this.checkCodeOnce(inputClaim.value);
-    wrap.querySelector('#btnClaimCode').addEventListener('click', triggerClaim);
-    inputClaim.addEventListener('keydown', (ev) => {
-      if (ev.key === 'Enter') triggerClaim();
-    });
-
-    const inputPromo = wrap.querySelector('#inputPromoCode');
-    const triggerPromo = () => this.claimPromoCode(inputPromo.value);
-    wrap.querySelector('#btnClaimPromo').addEventListener('click', triggerPromo);
-    inputPromo.addEventListener('keydown', (ev) => {
-      if (ev.key === 'Enter') triggerPromo();
-    });
-
-    wrap.querySelector('#btnRecheckPayment').addEventListener('click', () => {
-      this.checkCodeOnce(this.sessionCode);
     });
   }
 }
