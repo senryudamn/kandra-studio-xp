@@ -2335,27 +2335,8 @@ export class StickerEditor {
         });
       });
     } else if (this.activeTab === 'frames') {
-      const isStrip = Boolean(this.rawComposite?._stripData?.isStrip);
-      const activeTemplates = isStrip ? STRIP_TEMPLATES : PRINT_TEMPLATES;
       tabBody.innerHTML = `
-        <div class="field-label">Pilih Desain ${isStrip ? 'Bingkai Foto Strip' : 'Template Bingkai'} (${activeTemplates.length} Gaya)</div>
-        <div class="se-template-grid">
-          ${activeTemplates.map(
-            (t) => {
-              const previewUrl = renderTemplatePreviewDataUrl(t.id, isStrip, this.rawComposite);
-              return `
-                <button type="button" class="se-tpl-btn ${t.id === this.layout ? 'active' : ''}" data-tpl="${t.id}">
-                  ${t.isPro && !isPro ? '<span class="se-pro-tag">PRO</span>' : ''}
-                  <img class="se-tpl-thumb" src="${previewUrl}" alt="Preview ${t.name}" loading="lazy" />
-                  <span class="se-tpl-name">${t.name}</span>
-                  ${t.desc ? `<span class="se-tpl-desc">${t.desc}</span>` : ''}
-                </button>
-              `;
-            }
-          ).join('')}
-        </div>
-
-        <div class="field-label" style="margin-top:6px;">Pilih Pola Latar (${BG_PATTERNS.length} Latar)</div>
+        <div class="field-label">Pilih Pola Latar (${BG_PATTERNS.length} Latar)</div>
         <div class="se-bg-grid">
           ${BG_PATTERNS.map(
             (b) => `
@@ -2368,19 +2349,6 @@ export class StickerEditor {
           ).join('')}
         </div>
       `;
-
-      tabBody.querySelectorAll('.se-tpl-btn').forEach((btn) => {
-        btn.addEventListener('click', () => {
-          const tpl = activeTemplates.find((t) => t.id === btn.dataset.tpl);
-          if (!tpl) return;
-          if (tpl.isPro && !this.pro.requirePro(`Template bingkai "${tpl.name}" khusus Kandra Pro (24 Jam).`)) {
-            return;
-          }
-          this.layout = tpl.id;
-          this._renderPanel();
-          this.renderPreview();
-        });
-      });
 
       tabBody.querySelectorAll('.se-bg-btn').forEach((btn) => {
         btn.addEventListener('click', () => {
@@ -2470,10 +2438,10 @@ export class StickerEditor {
     wrap.id = 'kandraStickerStudioModal';
     wrap.className = 'se-backdrop hidden';
     wrap.innerHTML = `
-      <div class="se-window" role="dialog" aria-modal="true" aria-label="Studio Stiker & Bingkai">
+      <div class="se-window" role="dialog" aria-modal="true" aria-label="Studio Stiker & Teks">
         <div class="xp-titlebar">
           <div class="titlebar-left">
-            <span class="titlebar-text">✦ Kandra Studio Editor — 126 Stiker Ilustrasi, 24 Bingkai & Watermark</span>
+            <span class="titlebar-text">✦ Kandra Studio Editor — 126 Stiker Ilustrasi, Pola Latar & Watermark</span>
           </div>
           <div class="titlebar-controls">
             <button type="button" id="btnSeClearStickers" class="win-btn">Hapus Semua Stiker</button>
@@ -2498,7 +2466,7 @@ export class StickerEditor {
           <div class="se-panel-col">
             <div class="se-tabs">
               <button type="button" class="se-tab active" data-tab="stickers">Stiker (126)</button>
-              <button type="button" class="se-tab" data-tab="frames">Bingkai & Latar</button>
+              <button type="button" class="se-tab" data-tab="frames">Pola Latar</button>
               <button type="button" class="se-tab" data-tab="watermark">Watermark</button>
             </div>
             <div id="seTabBody" class="se-tab-body"></div>

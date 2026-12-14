@@ -634,7 +634,7 @@ export function useBoothEngine() {
         prompt = `Bingkai udara di Slot #${safeActiveSlot + 1}! Gerakkan 4 sudut • Jepit 🤏 / [F] ganti filter • Tahan 2d / [L] kunci • [Z] batal.`;
       } else if (s.phase === 'RESULT') {
         badge = 'SELESAI';
-        prompt = 'Foto selesai! Hias dengan 126 stiker, ganti bingkai/ukuran/latar, cetak 4R, atau buat QR HP.';
+        prompt = 'Foto selesai! Hias dengan 126 stiker, atur ukuran cetak, unduh PNG, atau buat QR HP.';
       } else if (ldr?.isActive) {
         const maxP = getMaxLdrParticipants();
         const total = Math.min(ldr.getParticipantCount(), maxP);

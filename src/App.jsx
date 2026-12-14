@@ -50,7 +50,6 @@ export function App() {
     frameOutputSize,
     customBgPreviewUrl,
     virtualBgState,
-    rawCompositeCanvas,
     actions
   } = useBoothEngine();
 
@@ -172,22 +171,14 @@ export function App() {
       <ResultViewerModal
         open={modals.result}
         resultState={resultState}
-        rawComposite={rawCompositeCanvas}
-        customFrameConfig={customFrameConfig}
         frameOutputSize={frameOutputSize}
-        customBgPreviewUrl={customBgPreviewUrl}
-        onUploadCustomBackground={actions.uploadCustomBackground}
-        onClearCustomBackground={actions.clearCustomBackground}
         onClose={() => actions.closeModal('result')}
         onDownloadPng={() =>
           triggerDownloadUrl(resultState.imageDataUrl, `Kandra_Studio_${Date.now()}.png`)
         }
         onOpenStickerStudio={actions.openStickerStudio}
-        onOpenVisualFramePicker={() => actions.openModal('framePicker')}
-        onOpenCustomBlankBuilder={actions.openCustomBlankBuilder}
         onUpdateFrameOutputSize={actions.updateFrameOutputSize}
         onGenerateCloudQr={actions.generateCloudQr}
-        onChangeLayout={actions.changeResultLayout}
         onPrint={() => actions.triggerPrint(resultState.imageDataUrl)}
         onRetake={() => {
           actions.closeModal('result');
@@ -237,23 +228,16 @@ export function App() {
 
       <FramePickerModal
         open={modals.framePicker}
-        mode={modals.result ? (resultState.isStrip ? 'strip' : 'freeform') : hud.boothMode === 'strip' ? 'strip' : 'freeform'}
+        mode={hud.boothMode === 'strip' ? 'strip' : 'freeform'}
         activeTemplateId={
-          modals.result
-            ? resultState.layout
-            : hud.boothMode === 'strip'
-              ? hud.stripThemeId
-              : config.printLayout || 'xp-viewer'
+          hud.boothMode === 'strip' ? hud.stripThemeId : config.printLayout || 'xp-viewer'
         }
-        rawComposite={modals.result ? rawCompositeCanvas : null}
+        rawComposite={null}
         customFrameConfig={customFrameConfig}
         stripCols={hud.stripCols}
         stripRows={hud.stripRows}
         isPro={proState.isPro}
         onSelectTemplate={(id) => {
-          if (modals.result) {
-            return actions.changeResultLayout(id);
-          }
           if (hud.boothMode === 'strip') {
             return actions.setStripTheme(id);
           }

@@ -1,51 +1,22 @@
 import { useState } from 'react';
-import {
-  PRINT_TEMPLATES,
-  STRIP_TEMPLATES,
-  renderTemplatePreviewDataUrl
-} from '../modules/renderer.js';
-import {
-  CUSTOM_BLANK_FRAME_ID,
-  CUSTOM_BLANK_STRIP_ID,
-  FRAME_SIZE_PRESETS
-} from '../modules/frameSlotEngine.js';
+import { FRAME_SIZE_PRESETS } from '../modules/frameSlotEngine.js';
 import { GlareHover, TiltedCard } from './reactbits/TiltedCard.jsx';
 
 export function ResultViewerModal({
   open,
   resultState,
-  rawComposite = null,
-  customFrameConfig = null,
   frameOutputSize = { presetId: 'auto', width: 1200, height: 1600 },
-  customBgPreviewUrl = '',
-  onUploadCustomBackground,
-  onClearCustomBackground,
   onClose,
   onDownloadPng,
   onOpenStickerStudio,
-  onOpenVisualFramePicker,
-  onOpenCustomBlankBuilder,
   onUpdateFrameOutputSize,
   onGenerateCloudQr,
-  onChangeLayout,
   onPrint,
   onRetake
 }) {
   const [copyNote, setCopyNote] = useState('');
 
   if (!open) return null;
-
-  const baseOptions = resultState.isStrip ? STRIP_TEMPLATES : PRINT_TEMPLATES;
-  const customBlankId = resultState.isStrip ? CUSTOM_BLANK_STRIP_ID : CUSTOM_BLANK_FRAME_ID;
-  const layoutOptions = [
-    ...baseOptions,
-    { id: customBlankId, name: 'Bingkai Kosongan Kustom ★ (PRO)' }
-  ];
-  const activeOptionValid = layoutOptions.some((o) => o.id === resultState.layout);
-  const selectedLayoutValue = activeOptionValid ? resultState.layout : layoutOptions[0].id;
-  const quickFrames = baseOptions.slice(0, 6);
-  const isCustomActive =
-    resultState.layout === CUSTOM_BLANK_FRAME_ID || resultState.layout === CUSTOM_BLANK_STRIP_ID;
 
   const handleCopyLink = async () => {
     if (!resultState.cloudShareUrl) return;
@@ -81,7 +52,7 @@ export function ResultViewerModal({
         </div>
 
         <div className="modal-body result-body">
-          {/* Kolom Kiri: Preview Fisik */}
+          {/* Kolom Kiri: Preview Hasil Foto */}
           <div className="result-preview-stage flex flex-col items-center justify-center rounded-[4px] border border-slate-700 bg-[#0b0f17] p-3">
             {resultState.imageDataUrl && (
               <TiltedCard maxTilt={5} className="max-w-full">
@@ -89,14 +60,14 @@ export function ResultViewerModal({
                   <img
                     src={resultState.imageDataUrl}
                     alt="Hasil foto Kandra Studio XP"
-                    className="max-h-[58vh] w-auto rounded-[3px] object-contain"
+                    className="max-h-[62vh] w-auto rounded-[3px] object-contain"
                   />
                 </GlareHover>
               </TiltedCard>
             )}
           </div>
 
-          {/* Kolom Kanan: Hierarki Aksi Terstruktur + Kartu Visual Pilih Bingkai + Ukuran Kustom */}
+          {/* Kolom Kanan: Aksi Simpan, Hias Stiker, QR, Ukuran Output, Cetak & Foto Baru */}
           <div className="flex flex-col gap-3">
             <div className="rounded-[4px] border border-[#95bdee] bg-[#eef4ff] p-2.5 text-[11.5px] leading-snug text-[#0f172a]">
               <strong>Foto Siap Disimpan!</strong> Filter:{' '}
@@ -122,7 +93,7 @@ export function ResultViewerModal({
                 onClick={onOpenStickerStudio}
                 className="win-btn btn-support min-h-[40px]"
               >
-                <span>✦ Hias Stiker &amp; Bingkai</span>
+                <span>✦ Hias Stiker &amp; Teks</span>
               </button>
 
               <button
@@ -167,10 +138,10 @@ export function ResultViewerModal({
               </div>
             )}
 
-            {/* PENGATUR UKURAN OUTPUT BINGKAI (GRATIS) */}
+            {/* PENGATUR UKURAN OUTPUT (GRATIS) */}
             <div className="flex flex-col gap-2 rounded-[4px] border border-[#aca899] bg-white p-2.5">
               <label className="text-[11px] font-bold text-[#0a246a]" htmlFor="resultSizeSelect">
-                Ukuran Output Bingkai (Gratis — Bebas Atur):
+                Ukuran Output Foto (Gratis — Bebas Atur):
               </label>
               <select
                 id="resultSizeSelect"
@@ -219,115 +190,38 @@ export function ResultViewerModal({
               )}
             </div>
 
-            {/* VISUAL FRAME PICKER QUICK STRIP + FULL MODAL */}
-            <div className="flex flex-col gap-2 rounded-[4px] border border-[#aca899] bg-[#f4f2ea] p-2.5">
-              <div className="flex items-center justify-between gap-2">
-                <span className="text-[11px] font-bold text-[#0a246a]">
-                  Pilih Bingkai ({baseOptions.length} Gratis + Pro Kustom):
-                </span>
-                <button
-                  type="button"
-                  onClick={onOpenVisualFramePicker}
-                  className="win-btn btn-primary text-[10.5px]"
+            {/* AKSI TAMBAHAN: VIDEO RECAP, CETAK 4R & AMBIL FOTO BARU */}
+            <div className="grid grid-cols-2 gap-2 rounded-[4px] border border-[#aca899] bg-[#f4f2ea] p-2.5">
+              {resultState.recapUrl && (
+                <a
+                  href={resultState.recapUrl}
+                  download={`Kandra_Recap_${Date.now()}.${resultState.recapExt}`}
+                  className="win-btn min-h-[38px]"
                 >
-                  Lihat Semua
-                </button>
-              </div>
-
-              <div className="grid grid-cols-3 gap-1.5">
-                {quickFrames.map((tpl) => {
-                  const thumb = renderTemplatePreviewDataUrl(
-                    tpl.id,
-                    resultState.isStrip,
-                    rawComposite,
-                    customFrameConfig
-                  );
-                  const active = tpl.id === selectedLayoutValue;
-                  return (
-                    <button
-                      key={tpl.id}
-                      type="button"
-                      onClick={() => onChangeLayout(tpl.id)}
-                      className={`flex flex-col items-center gap-1 rounded-[3px] border p-1 text-center transition-colors ${
-                        active
-                          ? 'border-[#0058e6] bg-[#dbeafe] text-[#0a246a]'
-                          : 'border-slate-300 bg-white text-slate-800 hover:border-[#2563eb]'
-                      }`}
-                    >
-                      <img
-                        src={thumb}
-                        alt={tpl.name}
-                        className="h-14 w-full rounded-[2px] bg-[#0f172a] object-contain"
-                      />
-                      <span className="w-full truncate font-mono text-[9.5px] font-bold">
-                        {tpl.name}
-                      </span>
-                    </button>
-                  );
-                })}
-              </div>
-
-              <label className="sr-only" htmlFor="resultLayoutSelect">
-                Dropdown Tema Cetak
-              </label>
-              <select
-                id="resultLayoutSelect"
-                className="win-input w-full"
-                value={selectedLayoutValue}
-                onChange={(e) => {
-                  const val = e.target.value;
-                  if (val === customBlankId && typeof onOpenCustomBlankBuilder === 'function') {
-                    onOpenCustomBlankBuilder(val);
-                  } else {
-                    onChangeLayout(val);
-                  }
-                }}
-              >
-                {layoutOptions.map((tpl) => (
-                  <option key={tpl.id} value={tpl.id}>
-                    {tpl.name}
-                  </option>
-                ))}
-              </select>
-
-              {isCustomActive && typeof onOpenCustomBlankBuilder === 'function' && (
-                <button
-                  type="button"
-                  onClick={() => onOpenCustomBlankBuilder(customBlankId)}
-                  className="win-btn btn-support w-full text-xs"
-                >
-                  ✎ Edit Bingkai Kosongan Kustom Pro
-                </button>
+                  <svg className="ico" aria-hidden="true">
+                    <use href="#ico-video" />
+                  </svg>
+                  <span>Video Recap</span>
+                </a>
               )}
 
-              <div className="grid grid-cols-2 gap-1.5 pt-1">
-                {resultState.recapUrl && (
-                  <a
-                    href={resultState.recapUrl}
-                    download={`Kandra_Recap_${Date.now()}.${resultState.recapExt}`}
-                    className="win-btn"
-                  >
-                    <svg className="ico" aria-hidden="true">
-                      <use href="#ico-video" />
-                    </svg>
-                    <span>Video Recap</span>
-                  </a>
-                )}
+              <button
+                type="button"
+                onClick={onPrint}
+                className={`win-btn min-h-[38px] ${resultState.recapUrl ? '' : 'col-span-2'}`}
+              >
+                <svg className="ico" aria-hidden="true">
+                  <use href="#ico-print" />
+                </svg>
+                <span>Cetak 4R</span>
+              </button>
 
-                <button type="button" onClick={onPrint} className="win-btn">
-                  <svg className="ico" aria-hidden="true">
-                    <use href="#ico-print" />
-                  </svg>
-                  <span>Cetak 4R</span>
-                </button>
-
-                <button type="button" onClick={onRetake} className="win-btn col-span-2">
-                  <svg className="ico" aria-hidden="true">
-                    <use href="#ico-new" />
-                  </svg>
-                  <span>Ambil Foto Baru / Kembali ke Bingkai</span>
-                </button>
-              </div>
+              <button type="button" onClick={onRetake} className="win-btn col-span-2 min-h-[40px] font-bold">
+                <svg className="ico" aria-hidden="true">
+                  <use href="#ico-new" />
+                </svg>
+                <span>Ambil Foto Baru</span>
+              </button>
             </div>
           </div>
         </div>
