@@ -239,6 +239,8 @@ export function App() {
         stripCols={hud.stripCols}
         stripRows={hud.stripRows}
         isPro={proState.isPro}
+        spotifySong={config.spotifySong}
+        onChangeSpotifySong={actions.setSpotifySong}
         onSelectTemplate={(id) => {
           if (hud.boothMode === 'strip') {
             return actions.setStripTheme(id);

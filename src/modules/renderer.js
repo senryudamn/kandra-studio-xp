@@ -8,6 +8,7 @@ import {
   drawCover
 } from './filters.js';
 import { BRAND_INFO } from './config.js';
+import { appendSpotifyFooterCanvas } from './spotifyQr.js';
 import {
   CUSTOM_BLANK_FRAME_ID,
   CUSTOM_BLANK_STRIP_ID,
@@ -2291,6 +2292,13 @@ function applyCustomOutputSize(canvas, studioOptions = {}) {
   return canvas;
 }
 
+function finalizePrintOutput(canvas, config = {}, studioOptions = {}) {
+  const spotifyCfg =
+    studioOptions.spotifySong !== undefined ? studioOptions.spotifySong : config?.spotifySong;
+  const withSpotify = spotifyCfg?.url ? appendSpotifyFooterCanvas(canvas, spotifyCfg) : canvas;
+  return applyCustomOutputSize(withSpotify, studioOptions);
+}
+
 export function buildFinalPrintCanvas(rawComposite, config = {}, layoutOverride, studioOptions = {}) {
   const isStrip = Boolean(rawComposite?._stripData?.isStrip);
   const layout = layoutOverride || (isStrip ? 'strip-xp' : config.printLayout || 'xp-viewer');
@@ -2335,7 +2343,7 @@ export function buildFinalPrintCanvas(rawComposite, config = {}, layoutOverride,
     if (typeof studioOptions.drawStickers === 'function') {
       studioOptions.drawStickers(customOut.getContext('2d'), customOut.width, customOut.height);
     }
-    return applyCustomOutputSize(customOut, studioOptions);
+    return finalizePrintOutput(customOut, config, studioOptions);
   }
 
   if (isStrip) {
@@ -2347,7 +2355,7 @@ export function buildFinalPrintCanvas(rawComposite, config = {}, layoutOverride,
       watermarkLine,
       studioOptions
     );
-    return applyCustomOutputSize(stripOut, studioOptions);
+    return finalizePrintOutput(stripOut, config, studioOptions);
   }
 
   const slotPhotos = Array.isArray(rawComposite?._slotPhotos) ? rawComposite._slotPhotos : null;
@@ -2370,7 +2378,7 @@ export function buildFinalPrintCanvas(rawComposite, config = {}, layoutOverride,
       },
       studioOptions
     );
-    return applyCustomOutputSize(bespokeOut, studioOptions);
+    return finalizePrintOutput(bespokeOut, config, studioOptions);
   }
 
   const primaryPhoto = slotPhotos ? slotPhotos.find(Boolean) || null : rawComposite || null;
@@ -3258,7 +3266,7 @@ export function buildFinalPrintCanvas(rawComposite, config = {}, layoutOverride,
     studioOptions.drawStickers(ctx, out.width, out.height);
   }
 
-  return applyCustomOutputSize(out, studioOptions);
+  return finalizePrintOutput(out, config, studioOptions);
 }
 
 // Bangun kanvas bingkai dasar beserta koordinat slot 1:1 untuk Live Interactive Frame Stage

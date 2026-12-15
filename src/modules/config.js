@@ -31,14 +31,23 @@ export const DEFAULT_CONFIG = {
   cameraResolution: '720p', // '720p' | '1080p'
   brightnessBoost: 1.0,
   gestureConfidence: 0.62,
-  pinchSensitivity: 0.048
+  pinchSensitivity: 0.048,
+  spotifySong: { url: '', title: '' }
 };
 
 export function loadConfig() {
   try {
     const saved = localStorage.getItem(STORAGE_KEY);
     if (!saved) return { ...DEFAULT_CONFIG };
-    const merged = { ...DEFAULT_CONFIG, ...JSON.parse(saved) };
+    const rawParsed = JSON.parse(saved);
+    const merged = {
+      ...DEFAULT_CONFIG,
+      ...rawParsed,
+      spotifySong: {
+        ...DEFAULT_CONFIG.spotifySong,
+        ...(rawParsed?.spotifySong || {})
+      }
+    };
     if (!merged.printLayout || merged.printLayout === 'retro-os') {
       merged.printLayout = 'xp-viewer';
     }

@@ -48,6 +48,7 @@ import { LDRManager } from '../modules/ldr.js';
 import { ProManager, TRAKTEER_TIP_URL, TRAKTEER_URL } from '../modules/pro.js';
 import { StickerEditor } from '../modules/stickerEditor.js';
 import { hasUnseenRelease, markReleaseSeen } from '../modules/whatsNew.js';
+import { parseSpotifyUrl } from '../modules/spotifyQr.js';
 
 const STAGE_W = 1280;
 const STAGE_H = 720;
@@ -458,7 +459,8 @@ export function useBoothEngine() {
       const customKey = isCustomBlankTemplate(templateId)
         ? JSON.stringify(customFrameConfigRef.current)
         : '';
-      const key = `${mode}|${templateId}|${s.stripCols}x${s.stripRows}|${isPro ? 'pro' : 'free'}|${configRef.current.showWatermark !== false}|${customKey}`;
+      const spotifyKey = `${configRef.current.spotifySong?.url || ''}|${configRef.current.spotifySong?.title || ''}`;
+      const key = `${mode}|${templateId}|${s.stripCols}x${s.stripRows}|${isPro ? 'pro' : 'free'}|${configRef.current.showWatermark !== false}|${customKey}|${spotifyKey}`;
 
       if (!forceResetPhotos && s.liveFrameBase && s.liveFrameBaseKey === key) {
         return s.liveFrameBase;
@@ -2201,9 +2203,46 @@ export function useBoothEngine() {
     setTargetMaxFrames: (n) => {
       const next = Math.max(1, Math.min(10, Number(n) || 6));
       const updated = { ...configRef.current, maxFrames: next };
+      configRef.current = updated;
       setConfig(updated);
       saveConfig(updated);
       syncHud();
+    },
+    setSpotifySong: ({ url = '', title = '' } = {}) => {
+      const parsed = parseSpotifyUrl(url);
+      const nextSpotify = {
+        url: parsed.valid ? parsed.normalizedUrl : '',
+        title: parsed.valid && parsed.normalizedUrl ? String(title || '').trim().slice(0, 90) : ''
+      };
+      const updated = { ...configRef.current, spotifySong: nextSpotify };
+      configRef.current = updated;
+      setConfig(updated);
+      saveConfig(updated);
+      if (rt.current.phase === 'IDLE') {
+        ensureLiveFrameBase();
+      }
+      if (rt.current.rawCompositeCanvas && resultState.imageDataUrl) {
+        const isPro = Boolean(sysRef.current.pro?.isProActive());
+        const { targetWidth, targetHeight } = getOutputSizeOptions();
+        const nextCanvas = buildFinalPrintCanvas(
+          rt.current.rawCompositeCanvas,
+          updated,
+          resultState.layout,
+          {
+            isPro,
+            customFrameConfig: customFrameConfigRef.current,
+            targetWidth,
+            targetHeight
+          }
+        );
+        setResultState((prev) => ({
+          ...prev,
+          imageDataUrl: nextCanvas.toDataURL('image/png'),
+          cloudQrUrl: '',
+          cloudShareUrl: '',
+          cloudStatusText: ''
+        }));
+      }
     },
     selectFilterById: (id) => {
       const f = getFilterById(id);
