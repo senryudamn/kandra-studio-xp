@@ -29,7 +29,15 @@ import {
   renderEveryMomentCobalt,
   renderY2kCollage,
   renderComicHeroSplit,
-  renderRadDoodleYellow
+  renderRadDoodleYellow,
+  renderMsPaintStudio,
+  renderBsodGlitchOs,
+  renderPaprikaDream,
+  renderVinylPolaroidStack,
+  renderCamEjectStrip,
+  renderCrtRetroTv,
+  renderMp3WheelPlayer,
+  renderDoodleCatSketch
 } from './bespokeFrames.js';
 
 const BESPOKE_TEMPLATE_MAP = {
@@ -56,7 +64,23 @@ const BESPOKE_TEMPLATE_MAP = {
   'comic-hero': renderComicHeroSplit,
   'strip-comic-hero': renderComicHeroSplit,
   'rad-doodle': renderRadDoodleYellow,
-  'strip-rad-doodle': renderRadDoodleYellow
+  'strip-rad-doodle': renderRadDoodleYellow,
+  'ms-paint-studio': renderMsPaintStudio,
+  'strip-ms-paint': renderMsPaintStudio,
+  'bsod-glitch-os': renderBsodGlitchOs,
+  'strip-bsod-glitch': renderBsodGlitchOs,
+  'paprika-anime': renderPaprikaDream,
+  'strip-paprika-anime': renderPaprikaDream,
+  'vinyl-polaroid-stack': renderVinylPolaroidStack,
+  'strip-vinyl-polaroid': renderVinylPolaroidStack,
+  'cam-eject-strip': renderCamEjectStrip,
+  'strip-cam-eject': renderCamEjectStrip,
+  'crt-retro-tv': renderCrtRetroTv,
+  'strip-crt-tv': renderCrtRetroTv,
+  'mp3-wheel-player': renderMp3WheelPlayer,
+  'strip-mp3-wheel': renderMp3WheelPlayer,
+  'doodle-cat-sketch': renderDoodleCatSketch,
+  'strip-doodle-sketch': renderDoodleCatSketch
 };
 
 // Area kamera 16:9 pada Mode Foto Strip (menyisakan ruang lega untuk HUD bawah & panel preview kanan)
@@ -87,10 +111,18 @@ export const PRINT_TEMPLATES = [
   { id: 'magazine-cover', name: 'Magazine Cover', desc: 'Sampul majalah mode editorial', badge: 'COVER', isPro: false },
   { id: 'cassette-jcard', name: 'Kaset Tape J-Card', desc: 'Cover mixtape kaset era 90an', badge: 'KASET', isPro: false },
   { id: 'tarot-gold', name: 'Kartu Tarot Emas', desc: 'Beludru navy & ornamen foil emas', badge: 'TAROT', isPro: false },
-  { id: 'album-vinyl', name: 'Vinyl LP Gatefold', desc: 'Sampul piringan hitam 33⅓ RPM', badge: 'VINYL', isPro: false }
+  { id: 'album-vinyl', name: 'Vinyl LP Gatefold', desc: 'Sampul piringan hitam 33⅓ RPM', badge: 'VINYL', isPro: false },
+  { id: 'ms-paint-studio', name: 'MS Paint Canvas 98', desc: 'Toolbar bevel klasik, 28 palet & status bar', badge: 'PAINT', isPro: false },
+  { id: 'bsod-glitch-os', name: 'BSOD Glitch Desktop', desc: 'Kolase padang Bliss XP, BSOD 0x0D1 & kursor pixel', badge: '0x0D1', isPro: false },
+  { id: 'paprika-anime', name: 'Paprika Dream CRT', desc: 'Merah-kobalt katakana vertikal & dialog media', badge: 'CRT-JP', isPro: false },
+  { id: 'vinyl-polaroid-stack', name: 'Vinyl Polaroid Stack', desc: 'Piringan hitam 33⅓ RPM mengintip di balik Polaroid', badge: '33⅓ LP', isPro: false },
+  { id: 'cam-eject-strip', name: 'Camera Eject Airmail', desc: 'Kamera instan atas mengeluarkan strip kertas grid', badge: 'EJECT', isPro: false },
+  { id: 'crt-retro-tv', name: 'Retro Walnut TV', desc: 'Televisi tabung antika antena V & dial putar', badge: 'CH-03', isPro: false },
+  { id: 'mp3-wheel-player', name: 'MP3 Click-Wheel', desc: 'Pemutar musik metalik 2005 dengan layar LCD atas', badge: 'PLAYER', isPro: false },
+  { id: 'doodle-cat-sketch', name: 'Sketchbook Kucing Ink', desc: 'Kertas catatan sky-cream dengan coretan kucing & nada', badge: 'CAT', isPro: false }
 ];
 
-// Semua 24 Tema Foto Strip Unik 100% GRATIS!
+// Semua 32 Tema Foto Strip Unik 100% GRATIS!
 export const STRIP_TEMPLATES = [
   { id: 'strip-xp', name: 'XP Photo Strip', desc: 'Jendela biru Windows XP Luna', isPro: false, pBg: '#ece9d8', pAcc: '#0058e6', pTxt: '#0a246a' },
   { id: 'strip-classic-white', name: 'Classic 4-Cut Putih', desc: 'Minimalis galeri Korea putih', isPro: false, pBg: '#faf8f3', pAcc: '#1e293b', pTxt: '#111827' },
@@ -115,7 +147,15 @@ export const STRIP_TEMPLATES = [
   { id: 'strip-scrapbook', name: 'Scrapbook Washi', desc: 'Selotip washi kertas grid', isPro: false, pBg: '#fef3c7', pAcc: '#d97706', pTxt: '#78350f' },
   { id: 'strip-vhs-sleeve', name: 'VHS Tape Sleeve', desc: 'Sampul kaset video retro 80an', isPro: false, pBg: '#18181b', pAcc: '#ef4444', pTxt: '#facc15' },
   { id: 'strip-handheld', name: 'Game Pocket Strip', desc: 'Casing konsol 90an & tombol A/B', isPro: false, pBg: '#d4d4d8', pAcc: '#374151', pTxt: '#1f2937' },
-  { id: 'strip-tarot', name: 'Tarot Emas Arcana', desc: 'Bingkai emas ganda & bulan sabit', isPro: false, pBg: '#090d16', pAcc: '#f59e0b', pTxt: '#fde68a' }
+  { id: 'strip-tarot', name: 'Tarot Emas Arcana', desc: 'Bingkai emas ganda & bulan sabit', isPro: false, pBg: '#090d16', pAcc: '#f59e0b', pTxt: '#fde68a' },
+  { id: 'strip-ms-paint', name: 'MS Paint Canvas 98', desc: 'Toolbar bevel klasik, 28 palet & status bar', isPro: false, pBg: '#c0c0c0', pAcc: '#000080', pTxt: '#ffffff' },
+  { id: 'strip-bsod-glitch', name: 'BSOD Glitch Desktop', desc: 'Kolase Bliss XP, terminal 0x0D1 & ikon OS', isPro: false, pBg: '#0000aa', pAcc: '#3b82f6', pTxt: '#ffffff' },
+  { id: 'strip-paprika-anime', name: 'Paprika Dream CRT', desc: 'Merah-kobalt katakana vertikal & dialog media', isPro: false, pBg: '#1d4ed8', pAcc: '#dc2626', pTxt: '#ffffff' },
+  { id: 'strip-vinyl-polaroid', name: 'Vinyl Polaroid Stack', desc: 'Piringan hitam 33⅓ RPM & tumpukan Polaroid', isPro: false, pBg: '#f5f2eb', pAcc: '#dc2626', pTxt: '#18181b' },
+  { id: 'strip-cam-eject', name: 'Camera Eject Airmail', desc: 'Kamera instan atas & garis pos merah-biru', isPro: false, pBg: '#f6efe2', pAcc: '#dc2626', pTxt: '#1e3a8a' },
+  { id: 'strip-crt-tv', name: 'Retro Walnut TV', desc: 'Kabinet TV kayu antika & layar cembung CRT', isPro: false, pBg: '#6b4f35', pAcc: '#26211e', pTxt: '#fef3c7' },
+  { id: 'strip-mp3-wheel', name: 'MP3 Click-Wheel', desc: 'Pemutar musik 2005 & tombol roda putar', isPro: false, pBg: '#e2e8f0', pAcc: '#38bdf8', pTxt: '#0f172a' },
+  { id: 'strip-doodle-sketch', name: 'Sketchbook Kucing Ink', desc: 'Kertas bergaris pastel, kucing & not balok', isPro: false, pBg: '#dbeafe', pAcc: '#111827', pTxt: '#111827' }
 ];
 
 export const BG_PATTERNS = [
@@ -3347,8 +3387,32 @@ export function renderTemplatePreviewDataUrl(
   const url = thumb.toDataURL('image/jpeg', 0.82);
 
   if (!hasUserSource) {
-    if (frameThumbCache.size > 96) frameThumbCache.clear();
+    if (frameThumbCache.size > 128) frameThumbCache.clear();
     frameThumbCache.set(cacheKey, url);
+  }
+  return url;
+}
+
+const filterThumbCache = new Map();
+
+export function renderFilterPreviewDataUrl(filterId, userRawCanvas = null) {
+  const hasUserSource = Boolean(userRawCanvas);
+  if (!hasUserSource && filterThumbCache.has(filterId)) {
+    return filterThumbCache.get(filterId);
+  }
+
+  const raw = userRawCanvas || getSamplePreviewComposite(false);
+  const thumb = document.createElement('canvas');
+  thumb.width = 240;
+  thumb.height = 160;
+  const ctx = thumb.getContext('2d');
+  const filter = getFilterById(filterId);
+  renderFilteredViewport(ctx, raw, 0, 0, thumb.width, thumb.height, filter, 0.4);
+  const url = thumb.toDataURL('image/jpeg', 0.84);
+
+  if (!hasUserSource) {
+    if (filterThumbCache.size > 48) filterThumbCache.clear();
+    filterThumbCache.set(filterId, url);
   }
   return url;
 }

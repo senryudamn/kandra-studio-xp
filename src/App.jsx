@@ -11,6 +11,7 @@ import { LdrModal } from './components/LdrModal.jsx';
 import { ProPassModal } from './components/ProPassModal.jsx';
 import { FramePickerModal } from './components/FramePickerModal.jsx';
 import { CustomFrameBuilderModal } from './components/CustomFrameBuilderModal.jsx';
+import { WhatsNewModal } from './components/WhatsNewModal.jsx';
 import {
   FilterPickerModal,
   GalleryModal,
@@ -146,6 +147,7 @@ export function App() {
           isPro={proState.isPro}
           onOpenWindow={(id) => actions.openWindow(id)}
           onOpenModal={(name) => actions.openModal(name)}
+          onOpenWhatsNew={actions.openWhatsNew}
           onOpenPro={() => actions.openProModal('')}
           onClose={actions.closeStartMenu}
         />
@@ -252,6 +254,13 @@ export function App() {
         initialConfig={customFrameConfig}
         onSave={actions.saveCustomFrameConfig}
         onClose={() => actions.closeModal('customFrameBuilder')}
+      />
+
+      <WhatsNewModal
+        open={modals.whatsNew}
+        onClose={() => actions.closeModal('whatsNew')}
+        onTryItem={actions.tryReleaseFeature}
+        onOpenStudio={actions.openStudioFromWhatsNew}
       />
 
       <GalleryModal

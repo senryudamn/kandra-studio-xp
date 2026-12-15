@@ -1553,3 +1553,955 @@ export function renderRadDoodleYellow(out, { photos, isStrip, cols = 2, rows = 2
   ctx.fillText(watermark || 'HAPPY STUDIO DAY ★ 2026', out.width / 2, out.height - 112);
   ctx.textAlign = 'left';
 }
+
+function drawBespokeSlotGrid(
+  ctx,
+  photos,
+  box,
+  { isStrip, cols = 2, rows = 2, strictSlots = false, radius = 0, borderCol = null, borderW = 3, gap = 22, renderChrome = null }
+) {
+  const count = isStrip ? Math.max(1, cols * rows) : 1;
+  const gCols = !isStrip || count === 1 ? 1 : Math.min(2, cols === 1 ? 1 : cols);
+  const gRows = !isStrip || count === 1 ? 1 : Math.ceil(count / gCols);
+  const sw = (box.w - gap * (gCols - 1)) / gCols;
+  const sh = (box.h - gap * (gRows - 1)) / gRows;
+
+  for (let i = 0; i < count; i += 1) {
+    const c = i % gCols;
+    const r = Math.floor(i / gCols);
+    const sx = box.x + c * (sw + gap);
+    const sy = box.y + r * (sh + gap);
+    if (renderChrome) renderChrome(sx, sy, sw, sh, i);
+    drawSlotByShape(ctx, getPhotoAt(photos, i, strictSlots), sx, sy, sw, sh, radius, borderCol, borderW);
+  }
+}
+
+function drawWinBevelRect(ctx, x, y, w, h, fill = '#c0c0c0', sunken = false) {
+  ctx.save();
+  ctx.fillStyle = fill;
+  ctx.fillRect(x, y, w, h);
+  const tl = sunken ? '#808080' : '#ffffff';
+  const br = sunken ? '#ffffff' : '#404040';
+  ctx.strokeStyle = tl;
+  ctx.lineWidth = 3;
+  ctx.beginPath();
+  ctx.moveTo(x + 1.5, y + h - 1.5);
+  ctx.lineTo(x + 1.5, y + 1.5);
+  ctx.lineTo(x + w - 1.5, y + 1.5);
+  ctx.stroke();
+  ctx.strokeStyle = br;
+  ctx.beginPath();
+  ctx.moveTo(x + w - 1.5, y + 1.5);
+  ctx.lineTo(x + w - 1.5, y + h - 1.5);
+  ctx.lineTo(x + 1.5, y + h - 1.5);
+  ctx.stroke();
+  ctx.restore();
+}
+
+function drawPixelCursorArrow(ctx, x, y, scale = 1, isHand = false) {
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.scale(scale, scale);
+  ctx.fillStyle = '#ffffff';
+  ctx.strokeStyle = '#0f172a';
+  ctx.lineWidth = 3;
+  ctx.beginPath();
+  if (isHand) {
+    ctx.moveTo(10, 0);
+    ctx.lineTo(18, 0);
+    ctx.lineTo(18, 16);
+    ctx.lineTo(30, 16);
+    ctx.lineTo(32, 34);
+    ctx.lineTo(14, 38);
+    ctx.lineTo(4, 24);
+    ctx.lineTo(10, 20);
+  } else {
+    ctx.moveTo(0, 0);
+    ctx.lineTo(0, 36);
+    ctx.lineTo(9, 27);
+    ctx.lineTo(16, 40);
+    ctx.lineTo(22, 37);
+    ctx.lineTo(15, 24);
+    ctx.lineTo(26, 24);
+  }
+  ctx.closePath();
+  ctx.fill();
+  ctx.stroke();
+  ctx.restore();
+}
+
+// 13. MS PAINT CLASSIC WORKSPACE (Ref #2 & #10: untitled - Paint 98/XP chrome)
+export function renderMsPaintStudio(out, { photos, isStrip, cols = 2, rows = 2, title, watermark, strictSlots = false }) {
+  out.width = 1140;
+  out.height = 1660;
+  resetRecordedSlots(out);
+  const ctx = out.getContext('2d');
+
+  ctx.fillStyle = '#c0c0c0';
+  ctx.fillRect(0, 0, out.width, out.height);
+  drawWinBevelRect(ctx, 10, 10, out.width - 20, out.height - 20, '#c0c0c0', false);
+
+  // Classic Win98 Title Bar
+  const barGrad = ctx.createLinearGradient(22, 22, out.width - 22, 22);
+  barGrad.addColorStop(0, '#000080');
+  barGrad.addColorStop(1, '#1084d0');
+  ctx.fillStyle = barGrad;
+  ctx.fillRect(22, 22, out.width - 44, 62);
+  ctx.fillStyle = '#ffffff';
+  ctx.font = 'bold 28px "Space Mono", monospace';
+  ctx.fillText(`untitled - ${(title || 'KANDRA PAINT').slice(0, 18)}`, 44, 62);
+
+  // Win98 Window Buttons
+  ['_ ', '□', '×'].forEach((sym, i) => {
+    const bx = out.width - 178 + i * 48;
+    drawWinBevelRect(ctx, bx, 32, 40, 42, '#c0c0c0', false);
+    ctx.fillStyle = '#111827';
+    ctx.font = 'bold 24px "Space Mono", monospace';
+    ctx.textAlign = 'center';
+    ctx.fillText(sym.trim(), bx + 20, 61);
+  });
+  ctx.textAlign = 'left';
+
+  // Menu Bar
+  ctx.fillStyle = '#111827';
+  ctx.font = 'bold 21px "Space Mono", monospace';
+  ctx.fillText('File   Edit   View   Image   Colors   Help', 38, 120);
+  ctx.strokeStyle = '#808080';
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.moveTo(22, 138);
+  ctx.lineTo(out.width - 22, 138);
+  ctx.stroke();
+
+  // Left Tool Grid (2x8)
+  const toolW = 148;
+  drawWinBevelRect(ctx, 26, 156, toolW, 690, '#c0c0c0', false);
+  for (let r = 0; r < 8; r += 1) {
+    for (let c = 0; c < 2; c += 1) {
+      const tx = 38 + c * 64;
+      const ty = 170 + r * 66;
+      const pressed = r === 3 && c === 0;
+      drawWinBevelRect(ctx, tx, ty, 58, 58, pressed ? '#e5e7eb' : '#c0c0c0', pressed);
+      ctx.strokeStyle = '#111827';
+      ctx.fillStyle = '#111827';
+      ctx.lineWidth = 2.5;
+      const idx = r * 2 + c;
+      if (idx === 0) {
+        ctx.setLineDash([4, 3]);
+        ctx.strokeRect(tx + 15, ty + 15, 28, 28);
+        ctx.setLineDash([]);
+      } else if (idx === 1) {
+        ctx.beginPath();
+        ctx.arc(tx + 29, ty + 29, 13, 0, Math.PI * 2);
+        ctx.stroke();
+      } else if (idx === 6) {
+        ctx.font = 'bold 28px Georgia, serif';
+        ctx.fillText('A', tx + 20, ty + 39);
+      } else if (idx === 10) {
+        ctx.beginPath();
+        ctx.moveTo(tx + 14, ty + 44);
+        ctx.lineTo(tx + 44, ty + 14);
+        ctx.stroke();
+      } else if (idx === 12) {
+        ctx.strokeRect(tx + 14, ty + 18, 30, 22);
+      } else {
+        ctx.fillRect(tx + 22, ty + 22, 14, 14);
+      }
+    }
+  }
+
+  // Main Canvas Inset Region
+  const cx = 192;
+  const cy = 156;
+  const cw = out.width - cx - 28;
+  const ch = 1236;
+  drawWinBevelRect(ctx, cx, cy, cw, ch, '#808080', true);
+  ctx.fillStyle = '#ffffff';
+  ctx.fillRect(cx + 12, cy + 12, cw - 24, ch - 24);
+
+  drawBespokeSlotGrid(ctx, photos, { x: cx + 30, y: cy + 30, w: cw - 60, h: ch - 60 }, {
+    isStrip,
+    cols,
+    rows,
+    strictSlots,
+    radius: 0,
+    borderCol: '#000080',
+    borderW: 3,
+    gap: 24
+  });
+
+  // Bottom 28-Color MS Paint Palette
+  const palY = 1418;
+  drawWinBevelRect(ctx, 26, palY, 96, 114, '#c0c0c0', true);
+  ctx.fillStyle = '#ffffff';
+  ctx.fillRect(58, palY + 48, 42, 42);
+  ctx.strokeStyle = '#404040';
+  ctx.strokeRect(58, palY + 48, 42, 42);
+  ctx.fillStyle = '#000000';
+  ctx.fillRect(42, palY + 28, 42, 42);
+
+  const colors = [
+    '#000000', '#808080', '#800000', '#808000', '#008000', '#008080', '#000080',
+    '#800080', '#808040', '#004040', '#0080ff', '#004080', '#4000ff', '#804000',
+    '#ffffff', '#c0c0c0', '#ff0000', '#ffff00', '#00ff00', '#00ffff', '#0000ff',
+    '#ff00ff', '#ffff80', '#00ff80', '#80ffff', '#8080ff', '#ff0080', '#ff8040'
+  ];
+  for (let row = 0; row < 2; row += 1) {
+    for (let col = 0; col < 14; col += 1) {
+      const sx = 136 + col * 68;
+      const sy = palY + 6 + row * 54;
+      drawWinBevelRect(ctx, sx, sy, 60, 46, colors[row * 14 + col], true);
+    }
+  }
+
+  // Bottom Status Bar
+  drawWinBevelRect(ctx, 26, 1554, out.width - 52, 72, '#c0c0c0', true);
+  ctx.fillStyle = '#111827';
+  ctx.font = 'bold 21px "Space Mono", monospace';
+  ctx.fillText(watermark || 'For Help, click Help Topics on the Help Menu.', 46, 1598);
+  ctx.textAlign = 'right';
+  ctx.fillText('1140x1660px', out.width - 48, 1598);
+  ctx.textAlign = 'left';
+}
+
+// 14. BSOD GLITCH OS DESKTOP (Ref #2: Bliss sky, fatal 0x0D1 dump & OS icons)
+export function renderBsodGlitchOs(out, { photos, isStrip, cols = 2, rows = 2, title, watermark, strictSlots = false }) {
+  out.width = 1140;
+  out.height = 1660;
+  resetRecordedSlots(out);
+  const ctx = out.getContext('2d');
+
+  // Bliss Sky & Grass Backdrop
+  const sky = ctx.createLinearGradient(0, 0, 0, 1180);
+  sky.addColorStop(0, '#1d4ed8');
+  sky.addColorStop(0.65, '#3b82f6');
+  sky.addColorStop(1, '#93c5fd');
+  ctx.fillStyle = sky;
+  ctx.fillRect(0, 0, out.width, 1240);
+
+  // Rolling Green Meadow Base
+  ctx.fillStyle = '#166534';
+  ctx.beginPath();
+  ctx.moveTo(0, 1160);
+  ctx.quadraticCurveTo(out.width * 0.45, 1080, out.width, 1180);
+  ctx.lineTo(out.width, out.height);
+  ctx.lineTo(0, out.height);
+  ctx.closePath();
+  ctx.fill();
+
+  const hill = ctx.createLinearGradient(0, 1120, 0, out.height);
+  hill.addColorStop(0, '#4ade80');
+  hill.addColorStop(0.35, '#22c55e');
+  hill.addColorStop(1, '#15803d');
+  ctx.fillStyle = hill;
+  ctx.beginPath();
+  ctx.moveTo(0, 1210);
+  ctx.quadraticCurveTo(out.width * 0.55, 1110, out.width, 1240);
+  ctx.lineTo(out.width, out.height);
+  ctx.lineTo(0, out.height);
+  ctx.closePath();
+  ctx.fill();
+
+  // Top Terminal BSOD Panel
+  ctx.fillStyle = '#0000aa';
+  ctx.fillRect(42, 42, out.width - 84, 174);
+  ctx.strokeStyle = '#ffffff';
+  ctx.lineWidth = 3;
+  ctx.strokeRect(42, 42, out.width - 84, 174);
+  ctx.fillStyle = '#ffffff';
+  ctx.font = 'bold 24px "Space Mono", monospace';
+  ctx.fillText('*** STOP: 0x000000D1 (KANDRA_STUDIO_OS.SYS)', 70, 92);
+  ctx.font = '20px "Space Mono", monospace';
+  ctx.fillStyle = '#dbeafe';
+  ctx.fillText('Beginning dump of physical memory... Press shutter to capture.', 70, 134);
+  ctx.fillStyle = '#facc15';
+  ctx.fillText(`ACTIVE_TASK: ${(title || 'PHOTO_MEMORY.EXE').toUpperCase().slice(0, 26)}`, 70, 178);
+
+  // Retro Window Framing Photo Canvas
+  drawWinBevelRect(ctx, 56, 244, out.width - 112, 1170, '#c0c0c0', false);
+  ctx.fillStyle = '#000080';
+  ctx.fillRect(68, 256, out.width - 136, 54);
+  ctx.fillStyle = '#ffffff';
+  ctx.font = 'bold 25px "Space Mono", monospace';
+  ctx.fillText('KANDRA_SYS // GhostInTheMachine.exe', 90, 291);
+
+  drawBespokeSlotGrid(ctx, photos, { x: 92, y: 336, w: out.width - 184, h: 1044 }, {
+    isStrip,
+    cols,
+    rows,
+    strictSlots,
+    radius: 0,
+    borderCol: '#0000aa',
+    borderW: 4,
+    gap: 24
+  });
+
+  // Footer Desktop Taskbar + Warning Sign + Pixel Cursors
+  drawWinBevelRect(ctx, 0, out.height - 86, out.width, 86, '#245edb', false);
+  drawWinBevelRect(ctx, 14, out.height - 76, 176, 66, '#3c8f32', false);
+  ctx.fillStyle = '#ffffff';
+  ctx.font = 'italic bold 30px "Space Mono", monospace';
+  ctx.fillText('start', 62, out.height - 32);
+
+  // Yellow Exclamation Triangle + Pixel Cursors on Bottom Lawn
+  ctx.save();
+  ctx.fillStyle = '#facc15';
+  ctx.strokeStyle = '#111827';
+  ctx.lineWidth = 4;
+  ctx.beginPath();
+  ctx.moveTo(118, 1436);
+  ctx.lineTo(166, 1524);
+  ctx.lineTo(70, 1524);
+  ctx.closePath();
+  ctx.fill();
+  ctx.stroke();
+  ctx.fillStyle = '#111827';
+  ctx.font = 'bold 42px "Space Mono", monospace';
+  ctx.textAlign = 'center';
+  ctx.fillText('!', 118, 1510);
+  ctx.restore();
+
+  ctx.fillStyle = '#ffffff';
+  ctx.font = 'bold 22px "Space Mono", monospace';
+  ctx.textAlign = 'center';
+  ctx.fillText(watermark || 'MEMORY_DUMP // 100% RETAINED', out.width / 2, 1506);
+  ctx.textAlign = 'left';
+
+  drawPixelCursorArrow(ctx, out.width - 140, 1440, 1.8, false);
+  drawPixelCursorArrow(ctx, out.width - 78, 1480, 1.5, true);
+}
+
+// 15. PAPRIKA DREAM CRT COLLAGE (Ref #3: Crimson/Cobalt Media Dialogs & Vertical Katakana Strip)
+export function renderPaprikaDream(out, { photos, isStrip, cols = 2, rows = 2, title, watermark, strictSlots = false }) {
+  out.width = 1140;
+  out.height = 1660;
+  resetRecordedSlots(out);
+  const ctx = out.getContext('2d');
+
+  // Scarlet Outer Matte
+  ctx.fillStyle = '#dc2626';
+  ctx.fillRect(0, 0, out.width, out.height);
+
+  // Electric Cobalt Interior Canvas
+  ctx.fillStyle = '#1d4ed8';
+  ctx.fillRect(28, 72, out.width - 210, out.height - 104);
+
+  // Subtle Halftone Dot Matrix across Cobalt Background
+  ctx.fillStyle = 'rgba(15, 23, 42, 0.25)';
+  for (let gy = 84; gy < out.height - 40; gy += 28) {
+    for (let gx = 40; gx < out.width - 190; gx += 28) {
+      ctx.fillRect(gx, gy, 4, 4);
+    }
+  }
+
+  // Top Japanese Banner
+  ctx.fillStyle = '#ffffff';
+  ctx.font = 'bold 26px "Space Mono", monospace';
+  ctx.fillText(`★ ${(title || 'KANDRA DREAM MACHINE').toUpperCase().slice(0, 26)} // CRT-06`, 42, 50);
+
+  // Right Crimson Vertical Typographic Spine
+  const spineX = out.width - 166;
+  ctx.fillStyle = '#b91c1c';
+  ctx.fillRect(spineX, 72, 138, out.height - 104);
+  ctx.strokeStyle = '#0f172a';
+  ctx.lineWidth = 4;
+  ctx.strokeRect(spineX, 72, 138, out.height - 104);
+
+  const kana = ['カ', 'ン', 'ド', 'ラ', '写', '真', '館', 'XP'];
+  ctx.fillStyle = '#fef2f2';
+  ctx.font = '900 72px "Space Mono", sans-serif';
+  ctx.textAlign = 'center';
+  kana.forEach((ch, idx) => {
+    ctx.fillText(ch, spineX + 69, 178 + idx * 148);
+  });
+  ctx.textAlign = 'left';
+  drawBarcode(ctx, spineX + 69, out.height - 148, 108, 56, '#111827');
+
+  // Media Player Windows Framing Each Slot
+  const innerBox = { x: 56, y: 112, w: out.width - 266, h: out.height - 230 };
+  drawBespokeSlotGrid(
+    ctx,
+    photos,
+    innerBox,
+    {
+      isStrip,
+      cols,
+      rows,
+      strictSlots,
+      radius: 4,
+      borderCol: '#93c5fd',
+      borderW: 4,
+      gap: 48,
+      renderChrome: (sx, sy, sw, sh, idx) => {
+        ctx.save();
+        // Chromatic RGB Shadow Offset
+        ctx.fillStyle = '#090d16';
+        ctx.fillRect(sx - 6, sy - 38, sw + 18, sh + 64);
+        ctx.fillStyle = '#ef4444';
+        ctx.fillRect(sx - 10, sy - 34, sw + 12, sh + 56);
+        // Classic Windows Media Header Bar
+        ctx.fillStyle = '#1e3a8a';
+        ctx.fillRect(sx - 4, sy - 32, sw + 8, 30);
+        ctx.fillStyle = '#ffffff';
+        ctx.font = 'bold 16px "Space Mono", monospace';
+        ctx.fillText(`DREAM_0${idx + 1}.WMV`, sx + 8, sy - 11);
+        // Bottom Playback Strip
+        ctx.fillStyle = '#cbd5e1';
+        ctx.fillRect(sx - 4, sy + sh + 2, sw + 8, 22);
+        ctx.fillStyle = '#1e3a8a';
+        ctx.fillText('▶  ■  ||', sx + 10, sy + sh + 18);
+        ctx.restore();
+      }
+    }
+  );
+
+  // Error Bar Footer
+  ctx.fillStyle = '#0f172a';
+  ctx.fillRect(28, out.height - 76, out.width - 210, 44);
+  ctx.fillStyle = '#fca5a5';
+  ctx.font = 'bold 20px "Space Mono", monospace';
+  ctx.fillText(watermark || 'SHOWTIME // KANDRA STUDIO 2026', 44, out.height - 47);
+}
+
+// 16. 33 RPM VINYL & POLAROID STACK (Ref #7: Glossy Stereo LP peeking behind instant Polaroids)
+export function renderVinylPolaroidStack(out, { photos, isStrip, cols = 1, rows = 3, title, watermark, strictSlots = false }) {
+  out.width = 1140;
+  out.height = 1660;
+  resetRecordedSlots(out);
+  const ctx = out.getContext('2d');
+
+  // Cream Museum Gallery Paper Backdrop
+  ctx.fillStyle = '#f5f2eb';
+  ctx.fillRect(0, 0, out.width, out.height);
+
+  // Subtle Studio Edge Framing Line
+  ctx.strokeStyle = '#d6cfc2';
+  ctx.lineWidth = 3;
+  ctx.strokeRect(26, 26, out.width - 52, out.height - 52);
+
+  // Giant Peeking 33 1/3 RPM Glossy Vinyl Record (Top-Left Behind Cards)
+  const vcx = 360;
+  const vcy = 440;
+  const vr = 330;
+  ctx.save();
+  ctx.shadowColor = 'rgba(0, 0, 0, 0.25)';
+  ctx.shadowBlur = 24;
+  ctx.shadowOffsetY = 12;
+  ctx.fillStyle = '#111827';
+  ctx.beginPath();
+  ctx.arc(vcx, vcy, vr, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.restore();
+
+  // Concentric Vinyl Grooves & Specular Highlight Wedge
+  for (let r = 135; r < vr - 10; r += 12) {
+    ctx.strokeStyle = r % 36 === 0 ? 'rgba(255,255,255,0.16)' : 'rgba(255,255,255,0.06)';
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.arc(vcx, vcy, r, 0, Math.PI * 2);
+    ctx.stroke();
+  }
+  ctx.fillStyle = '#dc2626';
+  ctx.beginPath();
+  ctx.arc(vcx, vcy, 114, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = '#fafaf9';
+  ctx.font = 'bold 20px "Space Mono", monospace';
+  ctx.textAlign = 'center';
+  ctx.fillText('KANDRA RECORDS', vcx, vcy - 38);
+  ctx.font = 'italic bold 16px Georgia, serif';
+  ctx.fillText('33⅓ RPM • STEREO', vcx, vcy + 58);
+  ctx.fillStyle = '#f5f2eb';
+  ctx.beginPath();
+  ctx.arc(vcx, vcy, 14, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.textAlign = 'left';
+
+  // Header Editorial Label Top Right
+  ctx.fillStyle = '#18181b';
+  ctx.font = 'italic bold 54px Georgia, serif';
+  ctx.textAlign = 'right';
+  ctx.fillText((title || 'Vinyl Sides').slice(0, 16), out.width - 54, 112);
+  ctx.font = 'bold 20px "Space Mono", monospace';
+  ctx.fillStyle = '#78716c';
+  ctx.fillText('SIDE A // MEMORY SESSION', out.width - 54, 152);
+  ctx.textAlign = 'left';
+
+  // Stacked Instant Polaroid Cards
+  const count = isStrip ? Math.max(1, cols * rows) : 1;
+  if (!isStrip || count === 1) {
+    const px = 210;
+    const py = 270;
+    const pw = 760;
+    const ph = 980;
+    ctx.save();
+    ctx.shadowColor = 'rgba(0, 0, 0, 0.24)';
+    ctx.shadowBlur = 24;
+    ctx.shadowOffsetY = 12;
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(px - 36, py - 36, pw + 72, ph + 210);
+    ctx.restore();
+    ctx.strokeStyle = '#e5e0d5';
+    ctx.lineWidth = 2;
+    ctx.strokeRect(px - 36, py - 36, pw + 72, ph + 210);
+    drawSlotByShape(ctx, getPhotoAt(photos, 0, strictSlots), px, py, pw, ph, 0, '#18181b', 2);
+    ctx.fillStyle = '#18181b';
+    ctx.font = 'italic bold 36px Georgia, serif';
+    ctx.fillText('Track 01 — On Repeat', px, py + ph + 106);
+  } else {
+    const gCols = Math.min(2, cols === 1 ? 1 : cols);
+    const gRows = Math.ceil(count / gCols);
+    const gap = gCols === 1 ? 52 : 42;
+    const cardW = gCols === 1 ? 660 : 470;
+    const cardH = Math.min(410, (1240 - gap * (gRows - 1)) / gRows);
+    const startY = 230;
+
+    for (let i = 0; i < count; i += 1) {
+      const c = i % gCols;
+      const r = Math.floor(i / gCols);
+      const staggerX = gCols === 1 ? (i % 2 === 0 ? 310 : 190) : 78 + c * (cardW + 44);
+      const cy = startY + r * (cardH + gap);
+      const imgPad = 20;
+      const imgH = cardH - 76;
+
+      ctx.save();
+      ctx.shadowColor = 'rgba(0,0,0,0.20)';
+      ctx.shadowBlur = 18;
+      ctx.shadowOffsetY = 8;
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(staggerX - imgPad, cy - imgPad, cardW + imgPad * 2, cardH + imgPad * 2);
+      ctx.restore();
+      ctx.strokeStyle = '#ded8cb';
+      ctx.lineWidth = 2;
+      ctx.strokeRect(staggerX - imgPad, cy - imgPad, cardW + imgPad * 2, cardH + imgPad * 2);
+
+      drawSlotByShape(
+        ctx,
+        getPhotoAt(photos, i, strictSlots),
+        staggerX,
+        cy,
+        cardW,
+        imgH,
+        0,
+        '#27272a',
+        2
+      );
+      ctx.fillStyle = '#27272a';
+      ctx.font = 'bold 19px "Space Mono", monospace';
+      ctx.fillText(`TRACK 0${i + 1}`, staggerX, cy + imgH + 34);
+      ctx.textAlign = 'right';
+      ctx.fillStyle = '#b91c1c';
+      ctx.fillText('33⅓', staggerX + cardW, cy + imgH + 34);
+      ctx.textAlign = 'left';
+    }
+  }
+
+  ctx.fillStyle = '#57534e';
+  ctx.font = 'bold 22px "Space Mono", monospace';
+  ctx.textAlign = 'center';
+  ctx.fillText(watermark || 'PRESS PLAY ON THIS MEMORY • KANDRA', out.width / 2, out.height - 52);
+  ctx.textAlign = 'left';
+}
+
+// 17. INSTANT CAMERA EJECT STRIP (Ref #8: Cream Graph Paper + Top Instant Cam Ejecting Airmail Strip)
+export function renderCamEjectStrip(out, { photos, isStrip, cols = 1, rows = 3, title, watermark, strictSlots = false }) {
+  out.width = 1140;
+  out.height = 1660;
+  resetRecordedSlots(out);
+  const ctx = out.getContext('2d');
+
+  // Cream Drafting Graph Paper
+  ctx.fillStyle = '#f6efe2';
+  ctx.fillRect(0, 0, out.width, out.height);
+  ctx.strokeStyle = '#e5dac7';
+  ctx.lineWidth = 1.5;
+  for (let gx = 0; gx < out.width; gx += 36) {
+    ctx.beginPath(); ctx.moveTo(gx, 0); ctx.lineTo(gx, out.height); ctx.stroke();
+  }
+  for (let gy = 0; gy < out.height; gy += 36) {
+    ctx.beginPath(); ctx.moveTo(0, gy); ctx.lineTo(out.width, gy); ctx.stroke();
+  }
+
+  // Vector Top Instant Camera Body
+  const cx = out.width / 2;
+  ctx.save();
+  ctx.shadowColor = 'rgba(0,0,0,0.18)';
+  ctx.shadowBlur = 18;
+  ctx.shadowOffsetY = 8;
+  ctx.fillStyle = '#fafaf9';
+  ctx.beginPath();
+  ctx.roundRect(cx - 260, 42, 520, 270, 28);
+  ctx.fill();
+  ctx.restore();
+  ctx.strokeStyle = '#27272a';
+  ctx.lineWidth = 4;
+  ctx.beginPath();
+  ctx.roundRect(cx - 260, 42, 520, 270, 28);
+  ctx.stroke();
+
+  // Rainbow Stripes Center
+  ['#ef4444', '#f97316', '#facc15', '#22c55e', '#3b82f6'].forEach((col, i) => {
+    ctx.fillStyle = col;
+    ctx.fillRect(cx - 24 + i * 10, 178, 10, 88);
+  });
+
+  // Camera Center Lens + Viewfinder + Red Shutter Button
+  ctx.fillStyle = '#18181b';
+  ctx.beginPath();
+  ctx.roundRect(cx - 220, 74, 440, 108, 16);
+  ctx.fill();
+  ctx.fillStyle = '#334155';
+  ctx.beginPath();
+  ctx.arc(cx, 128, 46, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = '#0f172a';
+  ctx.beginPath();
+  ctx.arc(cx, 128, 30, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = '#38bdf8';
+  ctx.beginPath();
+  ctx.arc(cx - 10, 118, 9, 0, Math.PI * 2);
+  ctx.fill();
+  // Viewfinder + Red Button
+  ctx.fillStyle = '#475569';
+  ctx.fillRect(cx - 190, 94, 48, 38);
+  ctx.fillStyle = '#dc2626';
+  ctx.beginPath();
+  ctx.arc(cx + 168, 128, 18, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Eject Slot Mouth
+  ctx.fillStyle = '#0f172a';
+  ctx.fillRect(cx - 230, 268, 460, 22);
+
+  // Ejected Paper Strip Housing
+  const sx = 180;
+  const sy = 278;
+  const sw = out.width - sx * 2;
+  const sh = out.height - sy - 86;
+
+  ctx.save();
+  ctx.shadowColor = 'rgba(0,0,0,0.18)';
+  ctx.shadowBlur = 18;
+  ctx.shadowOffsetY = 8;
+  ctx.fillStyle = '#ffffff';
+  ctx.fillRect(sx, sy, sw, sh);
+  ctx.restore();
+  ctx.strokeStyle = '#18181b';
+  ctx.lineWidth = 3;
+  ctx.strokeRect(sx, sy, sw, sh);
+
+  // Dashed Red & Cobalt Airmail Rim inside Strip
+  ctx.save();
+  ctx.strokeStyle = '#dc2626';
+  ctx.lineWidth = 4;
+  ctx.setLineDash([16, 12]);
+  ctx.strokeRect(sx + 20, sy + 20, sw - 40, sh - 40);
+  ctx.restore();
+
+  ctx.fillStyle = '#1e3a8a';
+  ctx.font = 'bold 26px "Space Mono", monospace';
+  ctx.textAlign = 'center';
+  ctx.fillText(`AIRMAIL // ${(title || 'INSTANT EJECT').toUpperCase().slice(0, 18)}`, out.width / 2, sy + 64);
+  ctx.textAlign = 'left';
+
+  drawBespokeSlotGrid(ctx, photos, { x: sx + 48, y: sy + 90, w: sw - 96, h: sh - 165 }, {
+    isStrip,
+    cols,
+    rows,
+    strictSlots,
+    radius: 0,
+    borderCol: '#1e3a8a',
+    borderW: 3,
+    gap: 22
+  });
+
+  ctx.fillStyle = '#18181b';
+  ctx.font = 'bold 21px "Space Mono", monospace';
+  ctx.textAlign = 'center';
+  ctx.fillText(watermark || 'KANDRA ONE-STEP // PRINTED FRESH', out.width / 2, sy + sh - 32);
+  ctx.textAlign = 'left';
+
+  // Pixel Pointer Accents
+  drawPixelCursorArrow(ctx, 84, 540, 1.8, false);
+  drawEightPointStar(ctx, out.width - 96, 1020, 34, '#dc2626');
+}
+
+// 18. RETRO CRT TELEVISION SET (Ref #9: Vintage Wood/Silver CRT TV with Channel Dials & Speaker)
+export function renderCrtRetroTv(out, { photos, isStrip, cols = 2, rows = 2, title, watermark, strictSlots = false }) {
+  out.width = 1140;
+  out.height = 1660;
+  resetRecordedSlots(out);
+  const ctx = out.getContext('2d');
+
+  // Studio Backdrop
+  ctx.fillStyle = '#ede7db';
+  ctx.fillRect(0, 0, out.width, out.height);
+
+  // Chrome V-Antennas Top
+  ctx.strokeStyle = '#64748b';
+  ctx.lineWidth = 10;
+  ctx.lineCap = 'round';
+  ctx.beginPath();
+  ctx.moveTo(out.width / 2 - 40, 210);
+  ctx.lineTo(out.width / 2 - 220, 48);
+  ctx.moveTo(out.width / 2 + 40, 210);
+  ctx.lineTo(out.width / 2 + 220, 48);
+  ctx.stroke();
+  ctx.fillStyle = '#0f172a';
+  ctx.beginPath();
+  ctx.arc(out.width / 2 - 220, 48, 14, 0, Math.PI * 2);
+  ctx.arc(out.width / 2 + 220, 48, 14, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Walnut Woodgrain TV Cabinet
+  ctx.save();
+  ctx.shadowColor = 'rgba(0,0,0,0.26)';
+  ctx.shadowBlur = 24;
+  ctx.shadowOffsetY = 12;
+  ctx.fillStyle = '#6b4f35';
+  ctx.beginPath();
+  ctx.roundRect(54, 198, out.width - 108, 1340, 48);
+  ctx.fill();
+  ctx.restore();
+  ctx.strokeStyle = '#292018';
+  ctx.lineWidth = 6;
+  ctx.beginPath();
+  ctx.roundRect(54, 198, out.width - 108, 1340, 48);
+  ctx.stroke();
+
+  // Inner Charcoal Glass Bezel
+  ctx.fillStyle = '#26211e';
+  ctx.beginPath();
+  ctx.roundRect(96, 240, out.width - 192, 1020, 42);
+  ctx.fill();
+  ctx.strokeStyle = '#d6d3d1';
+  ctx.lineWidth = 5;
+  ctx.stroke();
+
+  drawBespokeSlotGrid(ctx, photos, { x: 132, y: 276, w: out.width - 264, h: 948 }, {
+    isStrip,
+    cols,
+    rows,
+    strictSlots,
+    radius: 28,
+    borderCol: '#a8a29e',
+    borderW: 3,
+    gap: 20
+  });
+
+  // Bottom Brushed Control Panel (Dials + Speaker Grille)
+  ctx.fillStyle = '#d6d3d1';
+  ctx.beginPath();
+  ctx.roundRect(96, 1290, out.width - 192, 206, 20);
+  ctx.fill();
+  ctx.strokeStyle = '#44403c';
+  ctx.lineWidth = 4;
+  ctx.stroke();
+
+  // Twin Rotary VHF/UHF Dials
+  [210, 360].forEach((dx, i) => {
+    ctx.fillStyle = '#292524';
+    ctx.beginPath();
+    ctx.arc(dx, 1392, 54, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = '#fafaf9';
+    ctx.lineWidth = 5;
+    ctx.beginPath();
+    ctx.moveTo(dx, 1392);
+    ctx.lineTo(dx + (i === 0 ? 32 : -26), 1356);
+    ctx.stroke();
+  });
+
+  // Live Tally LED + Text Plate
+  ctx.fillStyle = '#ef4444';
+  ctx.beginPath();
+  ctx.arc(512, 1364, 11, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = '#1c1917';
+  ctx.font = 'bold 22px "Space Mono", monospace';
+  ctx.fillText((title || 'KANDRA TV // CH-03').toUpperCase().slice(0, 18), 542, 1372);
+  ctx.font = '18px "Space Mono", monospace';
+  ctx.fillStyle = '#57534e';
+  ctx.fillText(watermark || 'COLOR CRT TUBE', 542, 1412);
+
+  // Right Speaker Slotted Grille
+  ctx.fillStyle = '#292524';
+  for (let gx = 840; gx < 1006; gx += 18) {
+    ctx.fillRect(gx, 1324, 9, 136);
+  }
+}
+
+// 19. 2005 CLICK-WHEEL MP3 PLAYER (Ref #10: Brushed Metal Media Device + Top LCD)
+export function renderMp3WheelPlayer(out, { photos, isStrip, cols = 2, rows = 2, title, watermark, strictSlots = false }) {
+  out.width = 1140;
+  out.height = 1660;
+  resetRecordedSlots(out);
+  const ctx = out.getContext('2d');
+
+  // Cool Silver Studio Canvas
+  ctx.fillStyle = '#dbe4ee';
+  ctx.fillRect(0, 0, out.width, out.height);
+
+  // Device Body Gradient
+  const devGrad = ctx.createLinearGradient(80, 40, out.width - 80, out.height - 40);
+  devGrad.addColorStop(0, '#f8fafc');
+  devGrad.addColorStop(0.55, '#e2e8f0');
+  devGrad.addColorStop(1, '#cbd5e1');
+
+  ctx.save();
+  ctx.shadowColor = 'rgba(15, 23, 42, 0.24)';
+  ctx.shadowBlur = 28;
+  ctx.shadowOffsetY = 14;
+  ctx.fillStyle = devGrad;
+  ctx.beginPath();
+  ctx.roundRect(108, 44, out.width - 216, out.height - 88, 68);
+  ctx.fill();
+  ctx.restore();
+  ctx.strokeStyle = '#64748b';
+  ctx.lineWidth = 5;
+  ctx.beginPath();
+  ctx.roundRect(108, 44, out.width - 216, out.height - 88, 68);
+  ctx.stroke();
+
+  // LCD Bezel
+  ctx.fillStyle = '#0f172a';
+  ctx.beginPath();
+  ctx.roundRect(156, 94, out.width - 312, 990, 26);
+  ctx.fill();
+
+  // Top Backlit LCD Menu Status Bar
+  ctx.fillStyle = '#1e293b';
+  ctx.fillRect(174, 110, out.width - 348, 52);
+  ctx.fillStyle = '#38bdf8';
+  ctx.font = 'bold 21px "Space Mono", monospace';
+  ctx.fillText(`▶ NOW PLAYING // ${(title || 'KANDRA POD').slice(0, 15)}`, 192, 143);
+  ctx.fillStyle = '#22c55e';
+  ctx.fillRect(out.width - 242, 125, 42, 20);
+
+  drawBespokeSlotGrid(ctx, photos, { x: 184, y: 178, w: out.width - 368, h: 830 }, {
+    isStrip,
+    cols,
+    rows,
+    strictSlots,
+    radius: 10,
+    borderCol: '#38bdf8',
+    borderW: 3,
+    gap: 18
+  });
+
+  // LCD Scrub Bar
+  ctx.fillStyle = '#334155';
+  ctx.fillRect(210, 1036, out.width - 420, 12);
+  ctx.fillStyle = '#38bdf8';
+  ctx.fillRect(210, 1036, (out.width - 420) * 0.62, 12);
+  ctx.fillStyle = '#cbd5e1';
+  ctx.font = 'bold 17px "Space Mono", monospace';
+  ctx.fillText(watermark || '01:48', 210, 1070);
+  ctx.textAlign = 'right';
+  ctx.fillText('-01:12', out.width - 210, 1070);
+  ctx.textAlign = 'left';
+
+  // Tactile Circular Click-Wheel Bottom
+  const wcx = out.width / 2;
+  const wcy = 1352;
+  ctx.fillStyle = '#ffffff';
+  ctx.beginPath();
+  ctx.arc(wcx, wcy, 212, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.strokeStyle = '#94a3b8';
+  ctx.lineWidth = 4;
+  ctx.stroke();
+
+  ctx.fillStyle = '#e2e8f0';
+  ctx.beginPath();
+  ctx.arc(wcx, wcy, 82, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.strokeStyle = '#94a3b8';
+  ctx.lineWidth = 3;
+  ctx.stroke();
+
+  ctx.fillStyle = '#475569';
+  ctx.font = 'bold 24px "Space Mono", monospace';
+  ctx.textAlign = 'center';
+  ctx.fillText('MENU', wcx, wcy - 144);
+  ctx.fillText('▶❚❚', wcx, wcy + 166);
+  ctx.fillText('⏮', wcx - 148, wcy + 8);
+  ctx.fillText('⏭', wcx + 148, wcy + 8);
+  ctx.textAlign = 'left';
+}
+
+// 20. DOODLE BLACK-CAT SKETCHBOOK (Ref #9 Left: Sky-Cream Notebook + Hand-Drawn Cat & Music Doodles)
+export function renderDoodleCatSketch(out, { photos, isStrip, cols = 2, rows = 2, title, watermark, strictSlots = false }) {
+  out.width = 1140;
+  out.height = 1660;
+  resetRecordedSlots(out);
+  const ctx = out.getContext('2d');
+
+  // Pastel Sky Sketch Paper Backdrop
+  ctx.fillStyle = '#dbeafe';
+  ctx.fillRect(0, 0, out.width, out.height);
+
+  // Subtle Cream Ruled Center Sheet
+  ctx.fillStyle = '#fffdf7';
+  ctx.beginPath();
+  ctx.roundRect(54, 72, out.width - 108, out.height - 144, 34);
+  ctx.fill();
+  ctx.strokeStyle = '#111827';
+  ctx.lineWidth = 5;
+  ctx.stroke();
+
+  // Horizontal Notebook Rules
+  ctx.strokeStyle = 'rgba(59, 130, 246, 0.22)';
+  ctx.lineWidth = 2;
+  for (let ny = 150; ny < out.height - 110; ny += 52) {
+    ctx.beginPath(); ctx.moveTo(74, ny); ctx.lineTo(out.width - 74, ny); ctx.stroke();
+  }
+
+  // Hand-Drawn Ink Cat Silhouette Peeking from Top Left
+  ctx.save();
+  ctx.fillStyle = '#111827';
+  ctx.beginPath();
+  ctx.arc(174, 152, 54, Math.PI, 0);
+  ctx.fill();
+  // Ears
+  ctx.beginPath();
+  ctx.moveTo(122, 130); ctx.lineTo(116, 76); ctx.lineTo(156, 110); ctx.closePath(); ctx.fill();
+  ctx.beginPath();
+  ctx.moveTo(226, 130); ctx.lineTo(232, 76); ctx.lineTo(192, 110); ctx.closePath(); ctx.fill();
+  // Wide Eyes
+  ctx.fillStyle = '#facc15';
+  ctx.beginPath(); ctx.arc(154, 138, 10, 0, Math.PI * 2); ctx.arc(194, 138, 10, 0, Math.PI * 2); ctx.fill();
+  ctx.fillStyle = '#111827';
+  ctx.beginPath(); ctx.arc(154, 138, 4, 0, Math.PI * 2); ctx.arc(194, 138, 4, 0, Math.PI * 2); ctx.fill();
+  ctx.restore();
+
+  // Bold Hand-Lettered Heading
+  ctx.fillStyle = '#111827';
+  ctx.font = 'italic bold 54px Georgia, serif';
+  ctx.fillText((title || 'Sketchbook Note').slice(0, 18), 264, 158);
+  ctx.fillStyle = '#2563eb';
+  ctx.font = 'bold 22px "Space Mono", monospace';
+  ctx.fillText('WOW!! DOODLE EDITION 2026', 268, 198);
+
+  drawEightPointStar(ctx, out.width - 126, 148, 32, '#ef4444');
+  drawEightPointStar(ctx, 114, out.height - 134, 28, '#f59e0b');
+
+  drawBespokeSlotGrid(ctx, photos, { x: 102, y: 244, w: out.width - 204, h: 1210 }, {
+    isStrip,
+    cols,
+    rows,
+    strictSlots,
+    radius: 18,
+    borderCol: '#111827',
+    borderW: 5,
+    gap: 26
+  });
+
+  // Hand-Drawn Musical Notes & Caption Footer
+  ctx.fillStyle = '#111827';
+  ctx.font = 'bold 26px "Space Mono", monospace';
+  ctx.textAlign = 'center';
+  ctx.fillText(`♫ ${watermark || 'MEOW // KANDRA SKETCH CLUB'} ♪`, out.width / 2, out.height - 110);
+  ctx.textAlign = 'left';
+}

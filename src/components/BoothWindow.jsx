@@ -316,7 +316,7 @@ export function BoothWindow({
                 id="btnOpenFramePickerTop"
                 className="win-btn"
                 onClick={() => actions.openModal('framePicker')}
-                title="Lihat & pilih desain bingkai visual (semua 24 bingkai preset gratis)"
+                title={`Lihat & pilih desain bingkai visual (semua ${PRINT_TEMPLATES.length} bingkai preset gratis)`}
               >
                 <img
                   src={frameThumbUrl}

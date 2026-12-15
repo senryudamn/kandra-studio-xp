@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react';
+import { isNewReleaseItem } from '../modules/whatsNew.js';
 import {
   PRINT_TEMPLATES,
   STRIP_TEMPLATES,
@@ -131,7 +132,7 @@ export function FramePickerModal({
             </div>
           </button>
 
-          {/* SELURUH 24 BINGKAI PRESET (100% GRATIS) */}
+          {/* SELURUH BINGKAI PRESET (100% GRATIS) */}
           {filteredTemplates.map((tpl) => {
             const isSelected = tpl.id === activeTemplateId;
             const thumbUrl = renderTemplatePreviewDataUrl(tpl.id, isStrip, rawComposite, customFrameConfig);
@@ -167,11 +168,15 @@ export function FramePickerModal({
                   <span className="absolute top-1.5 right-1.5 rounded bg-emerald-600 px-1.5 py-0.5 font-mono text-[9px] font-extrabold text-white shadow">
                     {slotCount} FOTO
                   </span>
-                  {isSelected && (
+                  {isSelected ? (
                     <span className="absolute top-1.5 left-1.5 rounded bg-[#1d4ed8] px-1.5 py-0.5 font-mono text-[9px] font-extrabold text-white shadow">
                       AKTIF
                     </span>
-                  )}
+                  ) : isNewReleaseItem('frame', tpl.id) ? (
+                    <span className="absolute top-1.5 left-1.5 rounded bg-[#dc2626] px-1.5 py-0.5 font-mono text-[9px] font-extrabold text-white shadow">
+                      BARU
+                    </span>
+                  ) : null}
                 </div>
 
                 <div className="flex flex-col gap-0.5 px-0.5">

@@ -47,6 +47,7 @@ import {
 import { LDRManager } from '../modules/ldr.js';
 import { ProManager, TRAKTEER_TIP_URL, TRAKTEER_URL } from '../modules/pro.js';
 import { StickerEditor } from '../modules/stickerEditor.js';
+import { hasUnseenRelease, markReleaseSeen } from '../modules/whatsNew.js';
 
 const STAGE_W = 1280;
 const STAGE_H = 720;
@@ -173,7 +174,7 @@ export function useBoothEngine() {
 
   const [bootState, setBootState] = useState({
     stage: 'loading', // 'loading' | 'welcome' | 'done'
-    statusText: 'Menyiapkan Kandra Studio XP & 18 filter retro...'
+    statusText: `Menyiapkan Kandra Studio XP & ${FILTERS.length} filter retro...`
   });
 
   const [windows, setWindows] = useState(() => {
@@ -196,7 +197,8 @@ export function useBoothEngine() {
     gallery: false,
     filterPicker: false,
     framePicker: false,
-    customFrameBuilder: false
+    customFrameBuilder: false,
+    whatsNew: false
   });
   const [startMenuOpen, setStartMenuOpen] = useState(false);
   const [volumeOpen, setVolumeOpen] = useState(false);
@@ -1298,7 +1300,7 @@ export function useBoothEngine() {
         }
       },
       onPinchFilter: () => {
-        // Semua 18 filter 100% GRATIS!
+        // Semua filter 100% GRATIS!
         // Saat bingkai tambahan (◇) aktif -> HANYA ganti filter bingkai tambahan; filter awal/latar TETAP!
         if (rt.current.activeFrame) {
           const curAirIdx = Math.max(
@@ -1814,6 +1816,8 @@ export function useBoothEngine() {
             autoInviteBanner: `Link undangan room ${inviteRoom} siap! Klik tombol hijau di bawah untuk nyalakan kamera & langsung gabung.`
           }));
           setModals((prev) => ({ ...prev, ldr: true }));
+        } else if (hasUnseenRelease()) {
+          setModals((prev) => ({ ...prev, whatsNew: true }));
         }
       },
       reduced ? 220 : 1480
@@ -1926,11 +1930,37 @@ export function useBoothEngine() {
       setModals((prev) => ({ ...prev, [name]: true }));
     },
     closeModal: (name) => {
+      if (name === 'whatsNew') markReleaseSeen();
       setModals((prev) => ({ ...prev, [name]: false }));
       if (name === 'result' && rt.current.phase === 'RESULT') {
         rt.current.phase = 'IDLE';
         syncHud();
       }
+    },
+    openWhatsNew: () => {
+      setStartMenuOpen(false);
+      setModals((prev) => ({ ...prev, whatsNew: true }));
+    },
+    openStudioFromWhatsNew: async () => {
+      markReleaseSeen();
+      setModals((prev) => ({ ...prev, whatsNew: false }));
+      await openBoothStudio();
+    },
+    tryReleaseFeature: async (item) => {
+      if (!item) return;
+      markReleaseSeen();
+      setStartMenuOpen(false);
+      setModals((prev) => ({ ...prev, whatsNew: false, framePicker: false }));
+      focusWindow('booth');
+      await ensureCameraStarted();
+      if (item.targetMode === 'strip' && item.stripId) {
+        actions.setStripTheme(item.stripId);
+      } else if (item.targetMode === 'frame' && item.id) {
+        actions.setPrintLayoutPreference(item.id);
+      } else if (item.targetMode === 'filter' && item.id) {
+        actions.selectFilterById(item.id);
+      }
+      showToast(`${item.name} aktif di studio — siap berpose!`);
     },
     setInputMode: async (mode) => {
       await ensureCameraStarted();
@@ -2006,7 +2036,7 @@ export function useBoothEngine() {
       broadcastSlotsFromHost();
       syncHud();
     },
-    // SEMUA 24 Tema Strip GRATIS — hanya Bingkai Kosongan Kustom yang Pro!
+    // SEMUA Tema Strip GRATIS — hanya Bingkai Kosongan Kustom yang Pro!
     setStripTheme: (themeId) => {
       if (
         isCustomBlankTemplate(themeId) &&
@@ -2026,7 +2056,7 @@ export function useBoothEngine() {
       syncHud();
       return true;
     },
-    // SEMUA 24 Bingkai Preset GRATIS — langsung tampil di layar kamera & auto-zoom slot #1!
+    // SEMUA Bingkai Preset GRATIS — langsung tampil di layar kamera & auto-zoom slot #1!
     setPrintLayoutPreference: (layoutId) => {
       if (
         isCustomBlankTemplate(layoutId) &&

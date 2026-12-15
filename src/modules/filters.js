@@ -181,6 +181,66 @@ export const FILTERS = [
     accent: '#e11d48',
     cssFilter: 'contrast(1.14) saturate(1.36) hue-rotate(-10deg) brightness(1.03)',
     effect: 'cherry'
+  },
+  {
+    id: 'paprika-dream',
+    name: 'Paprika CRT',
+    badge: 'DREAM',
+    isPro: false,
+    chromeStyle: 'arcade',
+    accent: '#ef4444',
+    cssFilter: 'contrast(1.22) saturate(1.42) brightness(1.03)',
+    effect: 'paprika'
+  },
+  {
+    id: 'bsod-crash',
+    name: 'BSOD 0x0D1',
+    badge: '0x0D1',
+    isPro: false,
+    chromeStyle: 'retro',
+    accent: '#0000aa',
+    cssFilter: 'contrast(1.22)',
+    effect: 'bsod'
+  },
+  {
+    id: 'ms-paint-16',
+    name: 'Paint 16-Color',
+    badge: '16BIT',
+    isPro: false,
+    chromeStyle: 'retro',
+    accent: '#0284c7',
+    cssFilter: 'contrast(1.16) saturate(1.22)',
+    effect: 'mspaint16'
+  },
+  {
+    id: 'y2k-clamshell',
+    name: 'Clamshell 2004',
+    badge: '2004',
+    isPro: false,
+    chromeStyle: 'retro',
+    accent: '#64748b',
+    cssFilter: 'contrast(1.08) saturate(0.88) hue-rotate(-14deg) brightness(1.06)',
+    effect: 'clamshell'
+  },
+  {
+    id: 'midnight-flash',
+    name: 'Night Flash',
+    badge: 'FLASH',
+    isPro: false,
+    chromeStyle: 'noir',
+    accent: '#1e293b',
+    cssFilter: 'contrast(1.28) saturate(0.92) brightness(0.98)',
+    effect: 'midnight-flash'
+  },
+  {
+    id: 'manga-halftone',
+    name: 'Zine Halftone',
+    badge: 'ZINE',
+    isPro: false,
+    chromeStyle: 'noir',
+    accent: '#18181b',
+    cssFilter: 'grayscale(1) contrast(1.42)',
+    effect: 'halftone-bw'
   }
 ];
 
@@ -391,6 +451,117 @@ function renderPixelOrThermal(ctx, source, x, y, w, h, mode) {
   ctx.imageSmoothingEnabled = true;
 }
 
+const PAINT_16_PALETTE = [
+  [0, 0, 0],
+  [128, 128, 128],
+  [128, 0, 0],
+  [128, 128, 0],
+  [0, 128, 0],
+  [0, 128, 128],
+  [0, 0, 128],
+  [128, 0, 128],
+  [255, 255, 255],
+  [192, 192, 192],
+  [255, 0, 0],
+  [255, 255, 0],
+  [0, 255, 0],
+  [0, 255, 255],
+  [0, 0, 255],
+  [255, 0, 255]
+];
+
+const BAYER_4X4 = [
+  [-6, 2, -4, 4],
+  [6, -2, 8, 0],
+  [-3, 5, -5, 3],
+  [7, -1, 5, -7]
+];
+
+function nearestPaint16Color(r, g, b) {
+  let best = PAINT_16_PALETTE[0];
+  let bestDist = Infinity;
+  for (let i = 0; i < PAINT_16_PALETTE.length; i += 1) {
+    const p = PAINT_16_PALETTE[i];
+    const dr = r - p[0];
+    const dg = g - p[1];
+    const db = b - p[2];
+    const dist = dr * dr + dg * dg + db * db;
+    if (dist < bestDist) {
+      bestDist = dist;
+      best = p;
+    }
+  }
+  return best;
+}
+
+function renderRetroQuantizedFilter(ctx, source, x, y, w, h, mode) {
+  const targetW = Math.max(96, Math.min(mode === 'halftone-bw' ? 220 : 192, Math.round(w * 0.42)));
+  const targetH = Math.max(72, Math.round((targetW * h) / Math.max(1, w)));
+  const scratch = getScratchCanvas(targetW, targetH);
+  const sctx = scratch.getContext('2d', { willReadFrequently: true });
+  sctx.clearRect(0, 0, targetW, targetH);
+  drawCover(sctx, source, 0, 0, targetW, targetH);
+  const img = sctx.getImageData(0, 0, targetW, targetH);
+  const data = img.data;
+
+  for (let py = 0; py < targetH; py += 1) {
+    for (let px = 0; px < targetW; px += 1) {
+      const idx = (py * targetW + px) * 4;
+      const r = data[idx];
+      const g = data[idx + 1];
+      const b = data[idx + 2];
+      const lum = (0.299 * r + 0.587 * g + 0.114 * b) / 255;
+
+      if (mode === 'bsod') {
+        const scan = py % 2 === 0 ? 0.94 : 1.05;
+        const v = Math.min(1, Math.max(0, lum * scan));
+        if (v < 0.28) {
+          data[idx] = 0;
+          data[idx + 1] = 0;
+          data[idx + 2] = 112;
+        } else if (v < 0.56) {
+          data[idx] = 0;
+          data[idx + 1] = 24;
+          data[idx + 2] = 178;
+        } else if (v < 0.78) {
+          data[idx] = 74;
+          data[idx + 1] = 144;
+          data[idx + 2] = 248;
+        } else {
+          data[idx] = 236;
+          data[idx + 1] = 244;
+          data[idx + 2] = 255;
+        }
+      } else if (mode === 'mspaint16') {
+        const d = BAYER_4X4[py & 3][px & 3] * 3.2;
+        const c = nearestPaint16Color(
+          Math.min(255, Math.max(0, r + d)),
+          Math.min(255, Math.max(0, g + d)),
+          Math.min(255, Math.max(0, b + d))
+        );
+        data[idx] = c[0];
+        data[idx + 1] = c[1];
+        data[idx + 2] = c[2];
+      } else if (mode === 'halftone-bw') {
+        const cellX = (px % 4) - 1.5;
+        const cellY = (py % 4) - 1.5;
+        const dist = Math.hypot(cellX, cellY) / 2.2;
+        const tone = Math.min(1, Math.max(0, (lum - 0.14) * 1.28));
+        const isPaper = tone > dist;
+        data[idx] = isPaper ? 248 : 18;
+        data[idx + 1] = isPaper ? 247 : 20;
+        data[idx + 2] = isPaper ? 242 : 24;
+      }
+    }
+  }
+
+  sctx.putImageData(img, 0, 0);
+  ctx.save();
+  ctx.imageSmoothingEnabled = mode !== 'mspaint16';
+  ctx.drawImage(scratch, x, y, w, h);
+  ctx.restore();
+}
+
 export function renderFilteredViewport(ctx, source, x, y, w, h, filter, timeSec = 0) {
   if (!source || w <= 0 || h <= 0) return;
   const f = filter || FILTERS[0];
@@ -402,13 +573,63 @@ export function renderFilteredViewport(ctx, source, x, y, w, h, filter, timeSec 
 
   if (f.effect === 'thermal' || f.effect === 'pixel-gb') {
     renderPixelOrThermal(ctx, source, x, y, w, h, f.effect);
+  } else if (f.effect === 'bsod' || f.effect === 'mspaint16' || f.effect === 'halftone-bw') {
+    renderRetroQuantizedFilter(ctx, source, x, y, w, h, f.effect);
   } else {
     ctx.filter = f.cssFilter || 'none';
     drawCover(ctx, source, x, y, w, h);
     ctx.filter = 'none';
   }
 
-  if (f.effect === 'vhs' || f.effect === 'crt') {
+  if (f.effect === 'paprika') {
+    if (x >= 0 && y >= 0 && w >= 12 && h >= 12) {
+      ctx.globalAlpha = 0.18;
+      ctx.drawImage(ctx.canvas, x, y, w, h, x - 3, y, w, h);
+    }
+    ctx.globalAlpha = 1;
+    ctx.fillStyle = 'rgba(220, 38, 38, 0.18)';
+    ctx.fillRect(x, y, w, h * 0.08);
+    ctx.fillStyle = 'rgba(29, 78, 216, 0.2)';
+    ctx.fillRect(x, y + h * 0.92, w, h * 0.08);
+    ctx.fillStyle = 'rgba(15, 23, 42, 0.14)';
+    for (let sy = y; sy < y + h; sy += 4) {
+      ctx.fillRect(x, sy, w, 1.5);
+    }
+  } else if (f.effect === 'clamshell') {
+    const bloom = ctx.createRadialGradient(
+      x + w * 0.5,
+      y + h * 0.38,
+      w * 0.05,
+      x + w * 0.5,
+      y + h * 0.45,
+      w * 0.72
+    );
+    bloom.addColorStop(0, 'rgba(224, 242, 254, 0.16)');
+    bloom.addColorStop(1, 'rgba(30, 41, 59, 0.18)');
+    ctx.fillStyle = bloom;
+    ctx.fillRect(x, y, w, h);
+    if (w >= 140) {
+      ctx.fillStyle = 'rgba(255, 166, 0, 0.9)';
+      ctx.font = `bold ${Math.max(10, Math.round(w * 0.032))}px "Space Mono", monospace`;
+      ctx.textAlign = 'right';
+      ctx.fillText("'04 VGA", x + w - 10, y + h - 10);
+      ctx.textAlign = 'left';
+    }
+  } else if (f.effect === 'midnight-flash') {
+    const flash = ctx.createRadialGradient(
+      x + w * 0.5,
+      y + h * 0.42,
+      w * 0.1,
+      x + w * 0.5,
+      y + h * 0.5,
+      w * 0.78
+    );
+    flash.addColorStop(0, 'rgba(255, 255, 255, 0.14)');
+    flash.addColorStop(0.55, 'rgba(15, 23, 42, 0)');
+    flash.addColorStop(1, 'rgba(2, 6, 23, 0.46)');
+    ctx.fillStyle = flash;
+    ctx.fillRect(x, y, w, h);
+  } else if (f.effect === 'vhs' || f.effect === 'crt') {
     ctx.fillStyle = f.effect === 'crt' ? 'rgba(168, 85, 247, 0.14)' : 'rgba(0, 12, 30, 0.1)';
     ctx.fillRect(x, y, w, h);
     ctx.fillStyle = 'rgba(0, 0, 0, 0.18)';
@@ -1048,6 +1269,102 @@ function resolveTemplateAirFrameTheme(templateId, customFrameConfig = null) {
     };
   }
 
+  if (id === 'ms-paint-studio' || id === 'strip-ms-paint') {
+    return {
+      variant: 'mspaint',
+      bodyFill: '#c0c0c0',
+      borderStroke: '#404040',
+      innerStroke: '#808080',
+      accentFill: '#000080',
+      textColor: '#ffffff',
+      font: 'bold 10.5px "Space Mono", monospace'
+    };
+  }
+
+  if (id === 'bsod-glitch-os' || id === 'strip-bsod-glitch') {
+    return {
+      variant: 'bsod',
+      bodyFill: '#0000aa',
+      borderStroke: '#ffffff',
+      innerStroke: '#93c5fd',
+      accentFill: '#000080',
+      textColor: '#ffffff',
+      font: 'bold 10px "Space Mono", monospace'
+    };
+  }
+
+  if (id === 'paprika-anime' || id === 'strip-paprika-anime') {
+    return {
+      variant: 'paprika',
+      bodyFill: '#1d4ed8',
+      borderStroke: '#dc2626',
+      innerStroke: '#f87171',
+      accentFill: '#dc2626',
+      textColor: '#ffffff',
+      font: 'bold 10.5px "Space Mono", monospace'
+    };
+  }
+
+  if (id === 'vinyl-polaroid-stack' || id === 'strip-vinyl-polaroid') {
+    return {
+      variant: 'polaroid',
+      bodyFill: '#f8f6f0',
+      borderStroke: '#18181b',
+      innerStroke: '#18181b',
+      accentFill: '#dc2626',
+      textColor: '#18181b',
+      font: 'bold 10.5px "Space Mono", monospace'
+    };
+  }
+
+  if (id === 'cam-eject-strip' || id === 'strip-cam-eject') {
+    return {
+      variant: 'postage',
+      bodyFill: '#f5efe6',
+      borderStroke: '#b91c1c',
+      innerStroke: '#1e3a8a',
+      accentFill: '#dc2626',
+      textColor: '#1e293b',
+      font: 'bold 10px "Space Mono", monospace'
+    };
+  }
+
+  if (id === 'crt-retro-tv' || id === 'strip-crt-tv') {
+    return {
+      variant: 'crt-tv',
+      bodyFill: '#785a40',
+      borderStroke: '#292018',
+      innerStroke: '#d6d3d1',
+      accentFill: '#44403c',
+      textColor: '#fef3c7',
+      font: 'bold 10px "Space Mono", monospace'
+    };
+  }
+
+  if (id === 'mp3-wheel-player' || id === 'strip-mp3-wheel') {
+    return {
+      variant: 'mp3-wheel',
+      bodyFill: '#e5e7eb',
+      borderStroke: '#4b5563',
+      innerStroke: '#1e293b',
+      accentFill: '#3b82f6',
+      textColor: '#0f172a',
+      font: 'bold 10px "Space Mono", monospace'
+    };
+  }
+
+  if (id === 'doodle-cat-sketch' || id === 'strip-doodle-sketch') {
+    return {
+      variant: 'wavy-doodle',
+      bodyFill: '#dbeafe',
+      borderStroke: '#111827',
+      innerStroke: '#111827',
+      accentFill: '#111827',
+      textColor: '#111827',
+      font: 'bold 10.5px "Space Mono", monospace'
+    };
+  }
+
   if (id === 'borderless') {
     return {
       variant: 'borderless',
@@ -1469,7 +1786,21 @@ export function drawQuadRetroFrameChrome(ctx, corners, filter, opts = {}) {
     }
   } else {
     // Header strip bergaya untuk Newspaper, Receipt, Theater, Cobalt, Boarding, Arcade, Y2K, Comic, Blueprint, Tarot, Postage, Magazine, Noir, Handheld, Custom
-    const useSolidBar = ['newspaper', 'boarding', 'arcade', 'comic', 'y2k', 'blueprint', 'handheld', 'custom'].includes(variant);
+    const useSolidBar = [
+      'newspaper',
+      'boarding',
+      'arcade',
+      'comic',
+      'y2k',
+      'blueprint',
+      'handheld',
+      'mspaint',
+      'bsod',
+      'paprika',
+      'crt-tv',
+      'mp3-wheel',
+      'custom'
+    ].includes(variant);
     if (useSolidBar) {
       const barQuad = [
         bilerpQuad(corners, padL * 0.65, padB * 0.45),

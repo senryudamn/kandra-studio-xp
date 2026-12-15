@@ -1,6 +1,7 @@
 import { BRAND_INFO } from '../modules/config.js';
 import { PRINT_TEMPLATES } from '../modules/renderer.js';
 import { FILTERS } from '../modules/filters.js';
+import { isNewReleaseItem } from '../modules/whatsNew.js';
 import { TRAKTEER_URL } from '../modules/pro.js';
 import { AnimatedList } from './reactbits/AnimatedList.jsx';
 import { CountUp } from './reactbits/CountUp.jsx';
@@ -308,14 +309,21 @@ export function FilterPickerModal({
                   />
                   <span className="truncate">{f.name}</span>
                 </span>
-                <span
-                  className={`shrink-0 rounded px-1.5 py-0.5 text-[9px] font-extrabold ${
-                    locked
-                      ? 'bg-[#fcd34d] text-[#1c1917]'
-                      : 'bg-slate-200 text-slate-800'
-                  }`}
-                >
-                  {locked ? 'PRO' : f.badge}
+                <span className="flex items-center gap-1 shrink-0">
+                  {isNewReleaseItem('filter', f.id) && (
+                    <span className="rounded bg-[#dc2626] px-1.5 py-0.5 text-[9px] font-extrabold text-white">
+                      BARU
+                    </span>
+                  )}
+                  <span
+                    className={`shrink-0 rounded px-1.5 py-0.5 text-[9px] font-extrabold ${
+                      locked
+                        ? 'bg-[#fcd34d] text-[#1c1917]'
+                        : 'bg-slate-200 text-slate-800'
+                    }`}
+                  >
+                    {locked ? 'PRO' : f.badge}
+                  </span>
                 </span>
               </button>
             );

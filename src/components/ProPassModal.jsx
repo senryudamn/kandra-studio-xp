@@ -1,4 +1,6 @@
 import { useState } from 'react';
+import { FILTERS } from '../modules/filters.js';
+import { PRINT_TEMPLATES, STRIP_TEMPLATES } from '../modules/renderer.js';
 import { CountUp } from './reactbits/CountUp.jsx';
 import { Stepper } from './reactbits/Stepper.jsx';
 
@@ -63,7 +65,7 @@ export function ProPassModal({
               <div className="font-mono text-sm font-bold">★ KANDRA PRO AKTIF (24 JAM)</div>
               <div className="text-xs font-semibold">{proState.remainingText}</div>
               <p className="text-[11px] leading-relaxed">
-                Seluruh <CountUp to={24} /> tema Strip, <CountUp to={126} /> stiker, Bingkai Kosongan Kustom, LDR Squad hingga{' '}
+                Seluruh <CountUp to={STRIP_TEMPLATES.length} /> tema Strip, <CountUp to={126} /> stiker, Bingkai Kosongan Kustom, LDR Squad hingga{' '}
                 <CountUp to={6} /> kamera, dan opsi hapus watermark siap digunakan.
               </p>
               <button type="button" onClick={onClose} className="xp-cta-primary mx-auto mt-1">
@@ -76,7 +78,7 @@ export function ProPassModal({
                 <div>✓ LDR Squad 3–6 Kamera (Grid 2×2 &amp; 3×2)</div>
                 <div>✓ 126 Stiker Vektor + Upload Stiker Foto</div>
                 <div>✓ <strong>Bingkai Kosongan Kustom</strong> (warna, ukuran &amp; emote bebas)</div>
-                <div>✓ Bebas Watermark (18 Filter &amp; 24 Bingkai GRATIS!)</div>
+                <div>✓ Bebas Watermark ({FILTERS.length} Filter &amp; {PRINT_TEMPLATES.length} Bingkai GRATIS!)</div>
               </div>
 
               <div className="rounded-[4px] border border-[#003c9d] bg-white p-3 text-center">

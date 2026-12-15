@@ -1,4 +1,6 @@
 import { BRAND_INFO } from '../modules/config.js';
+import { FILTERS } from '../modules/filters.js';
+import { PRINT_TEMPLATES, STRIP_TEMPLATES } from '../modules/renderer.js';
 import { CountUp } from './reactbits/CountUp.jsx';
 
 export function AboutWindow({
@@ -79,7 +81,8 @@ export function AboutWindow({
             >
               {BRAND_INFO.creatorHandle}
             </a>
-            . Bisa foto pakai gestur tangan offline, pilih 24 bingkai unik &amp; 24 tema Foto Strip, hingga foto bareng LDR real-time.
+            . Bisa foto pakai gestur tangan offline, pilih {PRINT_TEMPLATES.length} bingkai unik &amp;{' '}
+            {STRIP_TEMPLATES.length} tema Foto Strip, hingga foto bareng LDR real-time.
           </p>
         </div>
 
@@ -104,7 +107,8 @@ export function AboutWindow({
             </span>
             <h3 className="text-[13px] font-bold text-slate-900">Pilih Filter &amp; Desain Bingkai</h3>
             <p className="text-[12px] leading-relaxed text-slate-700">
-              Pilih dari <CountUp to={18} /> filter Y2K/VHS/Digicam dan lihat langsung pratinjau visual 24 bingkai &amp; 24 tema Photo Strip.
+              Pilih dari <CountUp to={FILTERS.length} /> filter Y2K/VHS/Digicam dan lihat langsung pratinjau visual{' '}
+              {PRINT_TEMPLATES.length} bingkai &amp; {STRIP_TEMPLATES.length} tema Photo Strip.
             </p>
           </div>
 

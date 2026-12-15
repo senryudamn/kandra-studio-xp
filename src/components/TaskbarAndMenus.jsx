@@ -1,5 +1,7 @@
 import { useEffect, useState } from 'react';
 import { BRAND_INFO } from '../modules/config.js';
+import { PRINT_TEMPLATES } from '../modules/renderer.js';
+import { CURRENT_RELEASE } from '../modules/whatsNew.js';
 
 export function Taskbar({
   windows,
@@ -102,6 +104,7 @@ export function StartMenu({
   isPro,
   onOpenWindow,
   onOpenModal,
+  onOpenWhatsNew,
   onOpenPro,
   onClose
 }) {
@@ -131,7 +134,7 @@ export function StartMenu({
             </svg>
             <div>
               <strong>Buka Kandra Studio</strong>
-              <span>Gestur, Strip &amp; 24 Bingkai</span>
+              <span>Gestur, Strip &amp; {PRINT_TEMPLATES.length} Bingkai</span>
             </div>
           </button>
 
@@ -186,6 +189,13 @@ export function StartMenu({
               <use href="#ico-setup" />
             </svg>
             <span>Control Panel</span>
+          </button>
+
+          <button type="button" className="start-item-sm" onClick={onOpenWhatsNew}>
+            <svg className="ico" aria-hidden="true">
+              <use href="#ico-kandra-mark" />
+            </svg>
+            <span>Update v{CURRENT_RELEASE.version} (Baru!)</span>
           </button>
 
           <button type="button" className="start-item-sm" onClick={onOpenPro}>
