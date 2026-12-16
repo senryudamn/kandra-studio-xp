@@ -1,6 +1,67 @@
 const DEFAULT_MIN_AMOUNT_IDR = 5000;
 const PRO_DURATION_MS = 24 * 60 * 60 * 1000; // 24 jam
 
+export function collectDownstreamTargets(env, supporterMessage) {
+  const targets = [];
+  const msg = String(supporterMessage || '');
+  const hasKdrCode = /\bKDR-[A-Z0-9]{6}\b/i.test(msg);
+
+  // Jangan pernah meneruskan kode sesi KDR Pro ke aplikasi lain
+  if (hasKdrCode) {
+    return targets;
+  }
+
+  const hasUraiCode = /\bURAI-[A-Z0-9]{4,8}\b/i.test(msg);
+  const hasSkrpCode = /\bSKRP-[A-Z0-9]{4,8}\b/i.test(msg);
+  const isSpecificOther = hasUraiCode || hasSkrpCode;
+
+  const uraiUrl = String(env.URAIPELAN_WEBHOOK_URL || '').trim();
+  const skripkitUrl = String(env.SKRIPKIT_WEBHOOK_URL || '').trim();
+
+  if (uraiUrl && (!isSpecificOther || hasUraiCode)) {
+    targets.push(uraiUrl);
+  }
+  if (skripkitUrl && (!isSpecificOther || hasSkrpCode)) {
+    targets.push(skripkitUrl);
+  }
+
+  const extraRaw = String(env.EXTRA_TRAKTEER_WEBHOOK_URLS || '').trim();
+  if (extraRaw) {
+    for (const part of extraRaw.split(',')) {
+      const cleaned = part.trim();
+      if (cleaned.startsWith('https://') && !targets.includes(cleaned)) {
+        targets.push(cleaned);
+      }
+    }
+  }
+
+  return targets;
+}
+
+async function forwardDownstreamWebhooks(context, rawBody, incomingToken, supporterMessage) {
+  const targets = collectDownstreamTargets(context.env || {}, supporterMessage);
+  if (targets.length === 0) return;
+
+  const jobs = Promise.allSettled(
+    targets.map((targetUrl) =>
+      fetch(targetUrl, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'X-Webhook-Token': incomingToken
+        },
+        body: rawBody
+      })
+    )
+  );
+
+  if (typeof context.waitUntil === 'function') {
+    context.waitUntil(jobs);
+  } else {
+    await jobs;
+  }
+}
+
 function jsonResponse(data, status = 200) {
   return new Response(JSON.stringify(data), {
     status,
@@ -128,8 +189,10 @@ export async function onRequestPost(context) {
 
     const codeMatch = supporterMessage.match(/\b(KDR-[A-Z0-9]{6})\b/i);
 
-    // Loloskan "Send Webhook Test" dari Trakteer dengan 200 OK tanpa mengaktifkan kode palsu
+    // Loloskan "Send Webhook Test" atau traktiran aplikasi lain (URAI-/SKRP-/umum)
+    // tanpa mengubah alur Kandra Pro
     if (!codeMatch) {
+      await forwardDownstreamWebhooks(context, rawBody, incomingToken, supporterMessage);
       return jsonResponse({
         ok: true,
         ignored: true,
