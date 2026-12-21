@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { BRAND_INFO } from '../modules/config.js';
+import { BRAND_INFO, UI_THEMES } from '../modules/config.js';
 import { PRINT_TEMPLATES } from '../modules/renderer.js';
 import { CURRENT_RELEASE } from '../modules/whatsNew.js';
 
@@ -7,11 +7,15 @@ export function Taskbar({
   windows,
   playerState,
   startMenuOpen,
+  uiTheme = 'xp',
+  themeMenuOpen = false,
   onToggleStart,
   onToggleWindow,
   onToggleVolume,
+  onToggleThemeMenu,
   onOpenSupport
 }) {
+  const activeSkinMeta = UI_THEMES.find((t) => t.id === uiTheme) || UI_THEMES[0];
   const [clock, setClock] = useState(() =>
     new Date().toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' })
   );
@@ -25,7 +29,7 @@ export function Taskbar({
 
   const taskButtons = [
     { id: 'about', label: 'Tentang', fullLabel: 'Tentang Kandra', icon: 'ico-notepad' },
-    { id: 'booth', label: 'Photobooth', fullLabel: 'Kandra Studio', icon: 'ico-kandra-mark' },
+    { id: 'booth', label: 'Studio', fullLabel: 'Kandra Studio', icon: 'ico-kandra-mark' },
     { id: 'comments', label: 'Komentar', fullLabel: 'Komentar Pengunjung', icon: 'ico-folder' },
     { id: 'player', label: 'Musik', fullLabel: 'Kandra Player', icon: 'ico-music' }
   ].filter((item) => windows[item.id]?.open);
@@ -67,6 +71,19 @@ export function Taskbar({
       </div>
 
       <div className="xp-systray">
+        <button
+          type="button"
+          className={`tray-icon-btn tray-theme-btn ${themeMenuOpen ? 'active' : ''}`}
+          onClick={onToggleThemeMenu}
+          title={`Tema Tampilan Web: ${activeSkinMeta.name}`}
+          aria-label="Ganti tema tampilan web"
+          aria-expanded={themeMenuOpen}
+        >
+          <svg className="ico" aria-hidden="true">
+            <use href="#ico-palette" />
+          </svg>
+        </button>
+
         <button
           type="button"
           className="tray-icon-btn"
@@ -252,6 +269,59 @@ export function VolumePopup({ open, playerState, onSetVolume, onToggleMute }) {
         <span className="font-mono font-bold">
           {playerState.isMuted ? 'MUTE' : `${Math.round((playerState.volume || 0) * 100)}%`}
         </span>
+      </div>
+    </div>
+  );
+}
+
+export function ThemePopup({ open, currentTheme = 'xp', onSelectTheme, onClose }) {
+  if (!open) return null;
+
+  return (
+    <div
+      id="xpThemePopup"
+      className="xp-volume-popup xp-theme-popup"
+      role="dialog"
+      aria-label="Pilih Tema Tampilan Studio"
+    >
+      <div className="flex items-center justify-between gap-2 border-b border-slate-400/50 pb-1.5">
+        <span className="text-[11px] font-bold font-mono vol-popup-title">Tema Tampilan Web</span>
+        <button type="button" className="text-[10px] font-mono underline opacity-80" onClick={onClose}>
+          Tutup
+        </button>
+      </div>
+      <div className="flex flex-col gap-1.5">
+        {UI_THEMES.map((theme) => {
+          const active = theme.id === currentTheme;
+          return (
+            <button
+              key={theme.id}
+              type="button"
+              onClick={() => {
+                onSelectTheme(theme.id);
+                onClose?.();
+              }}
+              className={`flex items-start gap-2.5 rounded-[4px] border p-2 text-left transition-colors ${
+                active
+                  ? 'border-[#2563eb] bg-[#dbeafe] text-[#0a246a]'
+                  : 'border-slate-400/60 bg-white/80 text-slate-900 hover:border-[#2563eb]'
+              }`}
+            >
+              <span
+                className="mt-0.5 h-3.5 w-3.5 shrink-0 rounded-full border border-slate-700"
+                style={{ backgroundColor: theme.swatch }}
+              />
+              <span className="min-w-0 flex-1">
+                <span className="block font-mono text-[11px] font-bold leading-tight">
+                  {theme.name} {active ? '✓' : ''}
+                </span>
+                <span className="block text-[10px] opacity-80 leading-snug mt-0.5">
+                  {theme.desc}
+                </span>
+              </span>
+            </button>
+          );
+        })}
       </div>
     </div>
   );

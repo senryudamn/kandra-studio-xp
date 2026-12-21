@@ -1,4 +1,4 @@
-import { BRAND_INFO } from '../modules/config.js';
+import { BRAND_INFO, UI_THEMES } from '../modules/config.js';
 import { PRINT_TEMPLATES } from '../modules/renderer.js';
 import { FILTERS } from '../modules/filters.js';
 import { isNewReleaseItem } from '../modules/whatsNew.js';
@@ -39,6 +39,22 @@ export function SetupModal({ open, config, onClose, onUpdateConfig, onResetConfi
 
         <div className="modal-body form-grid">
           <div className="form-group">
+            <label htmlFor="cfgUiTheme">Tema Tampilan Website</label>
+            <select
+              id="cfgUiTheme"
+              className="win-input"
+              value={config.uiTheme || 'xp'}
+              onChange={(e) => onUpdateConfig({ uiTheme: e.target.value })}
+            >
+              {UI_THEMES.map((t) => (
+                <option key={t.id} value={t.id}>
+                  {t.name}
+                </option>
+              ))}
+            </select>
+          </div>
+
+          <div className="form-group">
             <label htmlFor="cfgPrintLayout">Template Bingkai Default</label>
             <select
               id="cfgPrintLayout"
@@ -51,6 +67,19 @@ export function SetupModal({ open, config, onClose, onUpdateConfig, onResetConfi
                   {tpl.name}
                 </option>
               ))}
+            </select>
+          </div>
+
+          <div className="form-group">
+            <label htmlFor="cfgCameraFacing">Kamera HP / Lensa Aktif</label>
+            <select
+              id="cfgCameraFacing"
+              className="win-input"
+              value={config.cameraFacing === 'environment' ? 'environment' : 'user'}
+              onChange={(e) => onUpdateConfig({ cameraFacing: e.target.value })}
+            >
+              <option value="user">Kamera Depan (Selfie)</option>
+              <option value="environment">Kamera Belakang (HP / Tablet)</option>
             </select>
           </div>
 
@@ -296,20 +325,20 @@ export function FilterPickerModal({
                   const ok = onSelectFilter(f.id);
                   if (ok) onClose();
                 }}
-                className={`min-h-[54px] flex items-center justify-between gap-2 rounded-[4px] border-2 px-2.5 py-2 text-left font-mono text-[11px] font-bold transition-colors ${
+                className={`min-h-[64px] flex flex-col justify-between gap-1.5 rounded-[4px] border-2 px-2.5 py-2 text-left font-mono text-[11px] font-bold transition-colors ${
                   isSelected
                     ? 'border-[#0058e6] bg-[#dbeafe] text-[#0a246a]'
                     : 'border-[#aca899] bg-white text-slate-900 hover:border-[#2563eb]'
                 }`}
               >
-                <span className="flex items-center gap-2 min-w-0">
+                <span className="flex items-start gap-2 w-full">
                   <span
-                    className="h-3.5 w-3.5 shrink-0 rounded-full border border-slate-700"
+                    className="mt-0.5 h-3.5 w-3.5 shrink-0 rounded-full border border-slate-700"
                     style={{ backgroundColor: f.accent }}
                   />
-                  <span className="truncate">{f.name}</span>
+                  <span className="leading-snug break-words">{f.name}</span>
                 </span>
-                <span className="flex items-center gap-1 shrink-0">
+                <span className="flex items-center justify-end gap-1 w-full">
                   {isNewReleaseItem('filter', f.id) && (
                     <span className="rounded bg-[#dc2626] px-1.5 py-0.5 text-[9px] font-extrabold text-white">
                       BARU

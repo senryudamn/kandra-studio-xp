@@ -2505,3 +2505,553 @@ export function renderDoodleCatSketch(out, { photos, isStrip, cols = 2, rows = 2
   ctx.fillText(`♫ ${watermark || 'MEOW // KANDRA SKETCH CLUB'} ♪`, out.width / 2, out.height - 110);
   ctx.textAlign = 'left';
 }
+
+// 21. FRUTIGER AERO AQUA & BUBBLE WREATH (Pinterest Y2K Aero)
+export function renderFrutigerAqua(out, { photos, isStrip, cols = 1, rows = 3, title, watermark, strictSlots = false }) {
+  out.width = 1140;
+  out.height = 1660;
+  resetRecordedSlots(out);
+  const ctx = out.getContext('2d');
+
+  // Sky-cyan to sunlit lime-leaf horizon gradient
+  const sky = ctx.createLinearGradient(0, 0, 0, out.height);
+  sky.addColorStop(0, '#0284c7');
+  sky.addColorStop(0.35, '#38bdf8');
+  sky.addColorStop(0.68, '#bae6fd');
+  sky.addColorStop(0.76, '#84cc16');
+  sky.addColorStop(1, '#3f6212');
+  ctx.fillStyle = sky;
+  ctx.fillRect(0, 0, out.width, out.height);
+
+  // Soft sunlit orb top right
+  const sun = ctx.createRadialGradient(960, 170, 20, 960, 170, 340);
+  sun.addColorStop(0, 'rgba(255, 255, 255, 0.92)');
+  sun.addColorStop(0.45, 'rgba(186, 230, 253, 0.45)');
+  sun.addColorStop(1, 'rgba(56, 189, 248, 0)');
+  ctx.fillStyle = sun;
+  ctx.fillRect(0, 0, out.width, out.height);
+
+  // Rolling Aero hill silhouette near bottom
+  ctx.fillStyle = 'rgba(132, 204, 22, 0.55)';
+  ctx.beginPath();
+  ctx.moveTo(0, out.height - 340);
+  ctx.quadraticCurveTo(out.width * 0.45, out.height - 460, out.width, out.height - 290);
+  ctx.lineTo(out.width, out.height);
+  ctx.lineTo(0, out.height);
+  ctx.closePath();
+  ctx.fill();
+
+  // Translucent glossy Vista/Aero glass frame
+  const gx = 72;
+  const gy = 148;
+  const gw = out.width - 144;
+  const gh = out.height - 266;
+  ctx.save();
+  ctx.fillStyle = 'rgba(255, 255, 255, 0.46)';
+  ctx.beginPath();
+  ctx.roundRect(gx, gy, gw, gh, 36);
+  ctx.fill();
+  ctx.strokeStyle = 'rgba(255, 255, 255, 0.92)';
+  ctx.lineWidth = 4;
+  ctx.stroke();
+  ctx.restore();
+
+  // Glossy gel header pill
+  const gel = ctx.createLinearGradient(0, 52, 0, 118);
+  gel.addColorStop(0, '#7dd3fc');
+  gel.addColorStop(0.5, '#0ea5e9');
+  gel.addColorStop(1, '#0369a1');
+  ctx.fillStyle = gel;
+  ctx.beginPath();
+  ctx.roundRect(140, 52, out.width - 280, 68, 34);
+  ctx.fill();
+  ctx.strokeStyle = '#ffffff';
+  ctx.lineWidth = 3;
+  ctx.stroke();
+
+  ctx.fillStyle = '#ffffff';
+  ctx.font = 'bold 28px "Space Mono", monospace';
+  ctx.textAlign = 'center';
+  ctx.fillText((title || 'FRUTIGER AERO • 2007').slice(0, 24).toUpperCase(), out.width / 2, 96);
+
+  drawBespokeSlotGrid(ctx, photos, { x: gx + 36, y: gy + 36, w: gw - 72, h: gh - 108 }, {
+    isStrip,
+    cols,
+    rows,
+    strictSlots,
+    radius: 26,
+    borderCol: '#ffffff',
+    borderW: 5,
+    gap: 24
+  });
+
+  // Floating translucent soap bubbles with crescent highlights
+  const bubbles = [
+    { x: 112, y: 185, r: 44 },
+    { x: 1024, y: 260, r: 52 },
+    { x: 96, y: 1380, r: 38 },
+    { x: 1030, y: 1420, r: 48 },
+    { x: 175, y: 1510, r: 24 }
+  ];
+  bubbles.forEach((b) => {
+    ctx.save();
+    const bg = ctx.createRadialGradient(b.x - b.r * 0.3, b.y - b.r * 0.3, b.r * 0.1, b.x, b.y, b.r);
+    bg.addColorStop(0, 'rgba(255,255,255,0.65)');
+    bg.addColorStop(0.65, 'rgba(125,211,252,0.22)');
+    bg.addColorStop(1, 'rgba(255,255,255,0.85)');
+    ctx.fillStyle = bg;
+    ctx.beginPath();
+    ctx.arc(b.x, b.y, b.r, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = 'rgba(255,255,255,0.9)';
+    ctx.lineWidth = 2;
+    ctx.stroke();
+    ctx.restore();
+  });
+
+  ctx.fillStyle = '#ffffff';
+  ctx.font = 'bold 22px "Space Mono", monospace';
+  ctx.fillText(watermark || 'FRUTIGER AQUA EDITION • @KANDRASTUDIO.XP', out.width / 2, out.height - 64);
+  ctx.textAlign = 'left';
+}
+
+// 22. LIQUID CHROME Y2K CYBER (Pinterest Liquid Chrome Foil)
+export function renderLiquidChromeY2k(out, { photos, isStrip, cols = 1, rows = 3, title, watermark, strictSlots = false }) {
+  out.width = 1140;
+  out.height = 1660;
+  resetRecordedSlots(out);
+  const ctx = out.getContext('2d');
+
+  // Dark charcoal halftone backdrop
+  ctx.fillStyle = '#111318';
+  ctx.fillRect(0, 0, out.width, out.height);
+  ctx.fillStyle = 'rgba(226, 232, 240, 0.08)';
+  for (let gx = 16; gx < out.width; gx += 22) {
+    for (let gy = 16; gy < out.height; gy += 22) {
+      ctx.beginPath();
+      ctx.arc(gx, gy, 2.2, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  }
+
+  // Brushed chrome foil inner strip card
+  const cx = 66;
+  const cy = 66;
+  const cw = out.width - 132;
+  const ch = out.height - 132;
+  const metal = ctx.createLinearGradient(cx, cy, cx + cw, cy + ch);
+  metal.addColorStop(0, '#cbd5e1');
+  metal.addColorStop(0.28, '#f8fafc');
+  metal.addColorStop(0.55, '#94a3b8');
+  metal.addColorStop(0.82, '#e2e8f0');
+  metal.addColorStop(1, '#64748b');
+  ctx.fillStyle = metal;
+  ctx.beginPath();
+  ctx.roundRect(cx, cy, cw, ch, 26);
+  ctx.fill();
+  ctx.strokeStyle = '#ffffff';
+  ctx.lineWidth = 4;
+  ctx.stroke();
+
+  // Molten liquid chrome drips across top edge
+  ctx.save();
+  ctx.fillStyle = '#0f172a';
+  ctx.beginPath();
+  ctx.moveTo(cx + 24, cy);
+  ctx.lineTo(cx + cw - 24, cy);
+  ctx.lineTo(cx + cw - 24, cy + 92);
+  ctx.quadraticCurveTo(cx + cw * 0.84, cy + 160, cx + cw * 0.72, cy + 94);
+  ctx.quadraticCurveTo(cx + cw * 0.6, cy + 44, cx + cw * 0.5, cy + 148);
+  ctx.quadraticCurveTo(cx + cw * 0.4, cy + 44, cx + cw * 0.28, cy + 94);
+  ctx.quadraticCurveTo(cx + cw * 0.16, cy + 158, cx + 24, cy + 92);
+  ctx.closePath();
+  ctx.fill();
+  ctx.strokeStyle = '#f8fafc';
+  ctx.lineWidth = 3;
+  ctx.stroke();
+  ctx.restore();
+
+  ctx.fillStyle = '#f8fafc';
+  ctx.font = 'bold 34px "Space Mono", monospace';
+  ctx.textAlign = 'center';
+  ctx.fillText((title || 'Y2K LIQUID CHROME').slice(0, 22).toUpperCase(), out.width / 2, cy + 56);
+
+  drawEightPointStar(ctx, cx + 68, cy + 52, 24, '#f8fafc');
+  drawEightPointStar(ctx, cx + cw - 68, cy + 52, 24, '#f8fafc');
+
+  drawBespokeSlotGrid(ctx, photos, { x: cx + 44, y: cy + 162, w: cw - 88, h: ch - 310 }, {
+    isStrip,
+    cols,
+    rows,
+    strictSlots,
+    radius: 14,
+    borderCol: '#0f172a',
+    borderW: 5,
+    gap: 24
+  });
+
+  // Footer with faux SCAN HERE matrix + cyber text
+  const fy = cy + ch - 118;
+  ctx.fillStyle = '#0f172a';
+  ctx.fillRect(cx + 44, fy, cw - 88, 90);
+  drawQrMatrix(ctx, cx + 62, fy + 13, 64, '#f8fafc');
+  ctx.fillStyle = '#f8fafc';
+  ctx.font = 'bold 18px "Space Mono", monospace';
+  ctx.textAlign = 'left';
+  ctx.fillText('SCAN HERE // CHROME EDITION', cx + 144, fy + 40);
+  ctx.fillStyle = '#cbd5e1';
+  ctx.font = '15px "Space Mono", monospace';
+  ctx.fillText((watermark || 'KANDRA STUDIO XP • Y2K SERIES').slice(0, 38), cx + 144, fy + 68);
+}
+
+// 23. XP MEDIA PLAYER 10 SKIN (Pinterest Retro Media Player UI)
+export function renderAeroMediaPlayer(out, { photos, isStrip, cols = 1, rows = 3, title, watermark, strictSlots = false }) {
+  out.width = 1140;
+  out.height = 1660;
+  resetRecordedSlots(out);
+  const ctx = out.getContext('2d');
+
+  // Deep obsidian background
+  ctx.fillStyle = '#0b1120';
+  ctx.fillRect(0, 0, out.width, out.height);
+
+  // Outer metallic WMP frame
+  const fx = 52;
+  const fy = 48;
+  const fw = out.width - 104;
+  const fh = out.height - 96;
+  const chrome = ctx.createLinearGradient(0, fy, 0, fy + fh);
+  chrome.addColorStop(0, '#dbeafe');
+  chrome.addColorStop(0.14, '#3b82f6');
+  chrome.addColorStop(0.5, '#1e3a8a');
+  chrome.addColorStop(0.88, '#2563eb');
+  chrome.addColorStop(1, '#93c5fd');
+  ctx.fillStyle = chrome;
+  ctx.beginPath();
+  ctx.roundRect(fx, fy, fw, fh, 30);
+  ctx.fill();
+  ctx.strokeStyle = '#bfdbfe';
+  ctx.lineWidth = 4;
+  ctx.stroke();
+
+  // Top Media Player header bar + [_] [□] [×]
+  ctx.fillStyle = '#f8fafc';
+  ctx.font = 'bold 26px "Space Mono", monospace';
+  ctx.fillText('Windows Media Photobooth', fx + 34, fy + 52);
+  ['#60a5fa', '#60a5fa', '#ef4444'].forEach((col, i) => {
+    const bx = fx + fw - 156 + i * 44;
+    ctx.fillStyle = col;
+    ctx.beginPath();
+    ctx.roundRect(bx, fy + 22, 36, 32, 6);
+    ctx.fill();
+    ctx.strokeStyle = '#ffffff';
+    ctx.lineWidth = 2;
+    ctx.stroke();
+  });
+
+  // Obsidian media screen viewport
+  const vx = fx + 32;
+  const vy = fy + 80;
+  const vw = fw - 64;
+  const vh = fh - 252;
+  ctx.fillStyle = '#090d16';
+  ctx.beginPath();
+  ctx.roundRect(vx, vy, vw, vh, 16);
+  ctx.fill();
+  ctx.strokeStyle = '#60a5fa';
+  ctx.lineWidth = 3;
+  ctx.stroke();
+
+  drawBespokeSlotGrid(ctx, photos, { x: vx + 26, y: vy + 26, w: vw - 52, h: vh - 52 }, {
+    isStrip,
+    cols,
+    rows,
+    strictSlots,
+    radius: 10,
+    borderCol: '#38bdf8',
+    borderW: 3,
+    gap: 20
+  });
+
+  // Glowing green seekbar + circular transport controls
+  const barY = vy + vh + 26;
+  ctx.fillStyle = '#0f172a';
+  ctx.beginPath();
+  ctx.roundRect(vx, barY, vw, 18, 9);
+  ctx.fill();
+  const progGrad = ctx.createLinearGradient(vx, barY, vx + vw * 0.65, barY);
+  progGrad.addColorStop(0, '#4ade80');
+  progGrad.addColorStop(1, '#38bdf8');
+  ctx.fillStyle = progGrad;
+  ctx.beginPath();
+  ctx.roundRect(vx + 2, barY + 2, vw * 0.65, 14, 7);
+  ctx.fill();
+
+  const btnCy = barY + 86;
+  const btnX = out.width / 2;
+  [-120, 0, 120].forEach((dx, idx) => {
+    const r = idx === 1 ? 42 : 30;
+    const g = ctx.createRadialGradient(btnX + dx, btnCy - 8, 4, btnX + dx, btnCy, r);
+    g.addColorStop(0, '#f8fafc');
+    g.addColorStop(1, '#64748b');
+    ctx.fillStyle = g;
+    ctx.beginPath();
+    ctx.arc(btnX + dx, btnCy, r, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = '#1e3a8a';
+    ctx.lineWidth = 3;
+    ctx.stroke();
+  });
+  ctx.fillStyle = '#0f172a';
+  ctx.font = 'bold 28px sans-serif';
+  ctx.textAlign = 'center';
+  ctx.fillText('▶', btnX + 3, btnCy + 10);
+  ctx.font = 'bold 20px sans-serif';
+  ctx.fillText('⏮', btnX - 120, btnCy + 7);
+  ctx.fillText('⏭', btnX + 120, btnCy + 7);
+
+  ctx.fillStyle = '#e0f2fe';
+  ctx.font = 'bold 18px "Space Mono", monospace';
+  ctx.textAlign = 'left';
+  ctx.fillText((title || 'PLAYING.WMV').slice(0, 20), vx, btnCy + 6);
+  ctx.textAlign = 'right';
+  ctx.fillText(watermark ? '03:30 / HD' : 'KANDRA WMP', vx + vw, btnCy + 6);
+  ctx.textAlign = 'left';
+}
+
+// 24. SCALLOP GINGHAM COQUETTE (Pinterest Gingham Bow + Scallop Border)
+export function renderScallopGingham(out, { photos, isStrip, cols = 1, rows = 3, title, watermark, strictSlots = false }) {
+  out.width = 1140;
+  out.height = 1660;
+  resetRecordedSlots(out);
+  const ctx = out.getContext('2d');
+
+  // Pastel pink & lilac gingham check weave
+  ctx.fillStyle = '#fff5f8';
+  ctx.fillRect(0, 0, out.width, out.height);
+  const cell = 54;
+  for (let y = 0; y < out.height; y += cell) {
+    for (let x = 0; x < out.width; x += cell) {
+      const ix = (x / cell) % 2;
+      const iy = (y / cell) % 2;
+      if (ix === 0 && iy === 0) ctx.fillStyle = 'rgba(244, 114, 182, 0.24)';
+      else if (ix !== iy) ctx.fillStyle = 'rgba(216, 180, 254, 0.22)';
+      else continue;
+      ctx.fillRect(x, y, cell, cell);
+    }
+  }
+
+  // Scalloped cream paper sheet inside
+  const sx = 68;
+  const sy = 76;
+  const sw = out.width - 136;
+  const sh = out.height - 152;
+  ctx.fillStyle = '#fffdf9';
+  ctx.beginPath();
+  ctx.roundRect(sx, sy, sw, sh, 28);
+  ctx.fill();
+  drawScallopedLaceRect(ctx, sx, sy, sw, sh, '#db2777', 13);
+
+  // Satin coquette bow top center + title
+  drawDelicateBow(ctx, out.width / 2, sy + 54, 1.5, '#db2777', '#fbcfe8');
+  ctx.fillStyle = '#831843';
+  ctx.font = 'italic bold 42px Georgia, serif';
+  ctx.textAlign = 'center';
+  ctx.fillText((title || 'Sweet Memories').slice(0, 20), out.width / 2, sy + 124);
+
+  drawBespokeSlotGrid(ctx, photos, { x: sx + 48, y: sy + 158, w: sw - 96, h: sh - 252 }, {
+    isStrip,
+    cols,
+    rows,
+    strictSlots,
+    radius: 22,
+    borderCol: '#f472b6',
+    borderW: 5,
+    gap: 24
+  });
+
+  drawEightPointStar(ctx, sx + 74, sy + 72, 16, '#c084fc');
+  drawEightPointStar(ctx, sx + sw - 74, sy + 72, 16, '#f472b6');
+
+  ctx.fillStyle = '#9d174d';
+  ctx.font = 'bold 20px "Space Mono", monospace';
+  ctx.fillText(`♡ ${watermark || 'GINGHAM COQUETTE STUDIO'} ♡`, out.width / 2, sy + sh - 34);
+  ctx.textAlign = 'left';
+}
+
+// 25. PUFFY STICKER DIGICAM BEZEL (Pinterest Silver Digicam + LCD HUD)
+export function renderPuffyDigicam(out, { photos, isStrip, cols = 1, rows = 3, title, watermark, strictSlots = false }) {
+  out.width = 1140;
+  out.height = 1660;
+  resetRecordedSlots(out);
+  const ctx = out.getContext('2d');
+
+  ctx.fillStyle = '#1e293b';
+  ctx.fillRect(0, 0, out.width, out.height);
+
+  // Silver compact camera aluminum shell
+  const cx = 50;
+  const cy = 54;
+  const cw = out.width - 100;
+  const ch = out.height - 108;
+  const body = ctx.createLinearGradient(cx, cy, cx + cw, cy);
+  body.addColorStop(0, '#94a3b8');
+  body.addColorStop(0.25, '#f1f5f9');
+  body.addColorStop(0.75, '#cbd5e1');
+  body.addColorStop(1, '#64748b');
+  ctx.fillStyle = body;
+  ctx.beginPath();
+  ctx.roundRect(cx, cy, cw, ch, 48);
+  ctx.fill();
+  ctx.strokeStyle = '#334155';
+  ctx.lineWidth = 6;
+  ctx.stroke();
+
+  // Top hardware strip: optical viewfinder, flash lens & green POWER LED
+  ctx.fillStyle = '#0f172a';
+  ctx.beginPath();
+  ctx.roundRect(cx + 56, cy + 36, 128, 66, 14);
+  ctx.fill();
+  ctx.fillStyle = '#38bdf8';
+  ctx.fillRect(cx + 76, cy + 52, 88, 34);
+
+  ctx.fillStyle = '#fef3c7';
+  ctx.beginPath();
+  ctx.roundRect(cx + 210, cy + 40, 140, 58, 12);
+  ctx.fill();
+  ctx.strokeStyle = '#475569';
+  ctx.lineWidth = 3;
+  ctx.stroke();
+
+  ctx.fillStyle = '#22c55e';
+  ctx.beginPath();
+  ctx.arc(cx + cw - 92, cy + 68, 12, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = '#0f172a';
+  ctx.font = 'bold 22px "Space Mono", monospace';
+  ctx.fillText('7.2 MP // CCD', cx + 382, cy + 78);
+
+  // Dark LCD display bay
+  const lx = cx + 44;
+  const ly = cy + 132;
+  const lw = cw - 88;
+  const lh = ch - 252;
+  ctx.fillStyle = '#090d14';
+  ctx.beginPath();
+  ctx.roundRect(lx, ly, lw, lh, 22);
+  ctx.fill();
+  ctx.strokeStyle = '#1e293b';
+  ctx.lineWidth = 4;
+  ctx.stroke();
+
+  // LCD telemetry top row
+  ctx.fillStyle = '#22d3ee';
+  ctx.font = 'bold 20px "Space Mono", monospace';
+  ctx.fillText('▶ PLAY   104-0372', lx + 26, ly + 42);
+  ctx.strokeStyle = '#4ade80';
+  ctx.lineWidth = 2.5;
+  ctx.strokeRect(lx + lw - 84, ly + 22, 48, 22);
+  ctx.fillStyle = '#4ade80';
+  ctx.fillRect(lx + lw - 80, ly + 26, 34, 14);
+
+  drawBespokeSlotGrid(ctx, photos, { x: lx + 26, y: ly + 62, w: lw - 52, h: lh - 88 }, {
+    isStrip,
+    cols,
+    rows,
+    strictSlots,
+    radius: 8,
+    borderCol: '#334155',
+    borderW: 3,
+    gap: 20
+  });
+
+  // Chunky 3D puffy charms on silver bezel corners
+  drawEightPointStar(ctx, cx + 68, cy + ch - 56, 26, '#f472b6');
+  drawEightPointStar(ctx, cx + cw - 68, cy + ch - 56, 26, '#38bdf8');
+  ctx.fillStyle = '#1e293b';
+  ctx.font = 'bold 22px "Space Mono", monospace';
+  ctx.textAlign = 'center';
+  ctx.fillText((title || watermark || 'DIGICAM • CCD PUFFY STUDIO').slice(0, 32).toUpperCase(), out.width / 2, cy + ch - 48);
+  ctx.textAlign = 'left';
+}
+
+// 26. CRIMSON POSTAGE STAMP & WAX SEAL 2x2 GRID (Pinterest Tactile Stamp Ledger)
+export function renderCrimsonStampGrid(out, { photos, isStrip, cols = 2, rows = 2, title, watermark, strictSlots = false }) {
+  out.width = 1140;
+  out.height = 1660;
+  resetRecordedSlots(out);
+  const ctx = out.getContext('2d');
+
+  // Cream linen paper outer matte
+  ctx.fillStyle = '#f4efe6';
+  ctx.fillRect(0, 0, out.width, out.height);
+
+  // Crimson perforated stamp card
+  const sx = 64;
+  const sy = 64;
+  const sw = out.width - 128;
+  const sh = out.height - 128;
+  ctx.fillStyle = '#8c161e';
+  ctx.fillRect(sx, sy, sw, sh);
+
+  // Stamp tooth cutouts in outer cream color
+  ctx.fillStyle = '#f4efe6';
+  const rHole = 14;
+  const step = 42;
+  for (let px = sx + 22; px < sx + sw - 14; px += step) {
+    ctx.beginPath(); ctx.arc(px, sy, rHole, 0, Math.PI * 2); ctx.fill();
+    ctx.beginPath(); ctx.arc(px, sy + sh, rHole, 0, Math.PI * 2); ctx.fill();
+  }
+  for (let py = sy + 22; py < sy + sh - 14; py += step) {
+    ctx.beginPath(); ctx.arc(sx, py, rHole, 0, Math.PI * 2); ctx.fill();
+    ctx.beginPath(); ctx.arc(sx + sw, py, rHole, 0, Math.PI * 2); ctx.fill();
+  }
+
+  // Cream linen inner card
+  ctx.fillStyle = '#fbf7ef';
+  ctx.fillRect(sx + 38, sy + 42, sw - 76, sh - 84);
+
+  ctx.fillStyle = '#8c161e';
+  ctx.font = 'bold 40px Georgia, serif';
+  ctx.textAlign = 'center';
+  ctx.fillText((title || 'HELLO 2026 // POSTAGE').slice(0, 24).toUpperCase(), out.width / 2, sy + 114);
+  ctx.font = 'bold 17px "Space Mono", monospace';
+  ctx.fillText('AIRMAIL ARCHIVAL STAMP  •  FIRST CLASS MEMORIES', out.width / 2, sy + 148);
+
+  const effCols = isStrip ? cols : 2;
+  const effRows = isStrip ? rows : 2;
+  drawBespokeSlotGrid(ctx, photos, { x: sx + 74, y: sy + 186, w: sw - 148, h: sh - 360 }, {
+    isStrip: true,
+    cols: effCols,
+    rows: effRows,
+    strictSlots,
+    radius: 6,
+    borderCol: '#8c161e',
+    borderW: 4,
+    gap: 24
+  });
+
+  // Circular crimson wax seal bottom right
+  const wx = sx + sw - 134;
+  const wy = sy + sh - 102;
+  ctx.save();
+  ctx.fillStyle = '#991b1b';
+  ctx.beginPath();
+  ctx.arc(wx, wy, 48, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.strokeStyle = '#fca5a5';
+  ctx.lineWidth = 2.5;
+  ctx.beginPath();
+  ctx.arc(wx, wy, 36, 0, Math.PI * 2);
+  ctx.stroke();
+  ctx.fillStyle = '#fef2f2';
+  ctx.font = 'bold 16px "Space Mono", monospace';
+  ctx.textAlign = 'center';
+  ctx.fillText("KDR '26", wx, wy + 6);
+  ctx.restore();
+
+  ctx.fillStyle = '#7f1d1d';
+  ctx.font = 'bold 20px "Space Mono", monospace';
+  ctx.textAlign = 'left';
+  ctx.fillText(watermark || 'POSTMARK • YOGYAKARTA // 2026', sx + 74, sy + sh - 92);
+}

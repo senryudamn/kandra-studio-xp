@@ -1989,11 +1989,9 @@ function injectStudioStyles() {
       min-height: 0; min-width: 0; width: 100%; max-width: 100%;
     }
     .se-cat-row {
-      display: flex; flex-shrink: 0; align-items: center; gap: 6px;
-      width: 100%; max-width: 100%; overflow-x: auto; padding-bottom: 4px; min-height: 38px;
-      scrollbar-width: none;
+      display: flex; flex-wrap: wrap; flex-shrink: 0; align-items: center; gap: 6px;
+      width: 100%; max-width: 100%; padding-bottom: 4px;
     }
-    .se-cat-row::-webkit-scrollbar { display: none; }
     .se-cat-btn {
       padding: 6px 10px; min-height: 34px; border-radius: 4px; border: 1px solid #7f9db9;
       background: #ffffff; color: #0a246a; font-family: 'Space Mono', monospace;
@@ -2078,7 +2076,7 @@ export class StickerEditor {
     this.rawComposite = null;
     this.config = null;
     this.layout = 'xp-viewer';
-    this.bgPatternId = 'bliss-xp';
+    this.bgPatternId = null;
     this.hideWatermark = false;
     this.showDate = true;
     this.customTitle = '';
@@ -2097,6 +2095,7 @@ export class StickerEditor {
   open({ rawComposite, config, layout, customFrameConfig = null, customBgImage = null, targetWidth = 0, targetHeight = 0 }) {
     if (rawComposite !== this.rawComposite) {
       this.activeTab = 'stickers';
+      this.bgPatternId = null;
     }
     this.rawComposite = rawComposite;
     this.config = config;
@@ -2118,6 +2117,10 @@ export class StickerEditor {
     this.modalEl.classList.remove('hidden');
     this._renderPanel();
     this.renderPreview();
+  }
+
+  isOpen() {
+    return Boolean(this.modalEl && !this.modalEl.classList.contains('hidden'));
   }
 
   close() {
@@ -2348,8 +2351,12 @@ export class StickerEditor {
       });
     } else if (this.activeTab === 'frames') {
       tabBody.innerHTML = `
-        <div class="field-label">Pilih Pola Latar (${BG_PATTERNS.length} Latar)</div>
+        <div class="field-label">Pilih Pola Latar (${BG_PATTERNS.length + 1} Pilihan)</div>
         <div class="se-bg-grid">
+          <button type="button" class="se-bg-btn ${!this.bgPatternId ? 'active' : ''}" data-bg="">
+            <span class="se-bg-swatch" style="background:linear-gradient(135deg,#faf8f3 48%,#dbeafe 52%);"></span>
+            <span class="se-st-label">Bawaan Bingkai</span>
+          </button>
           ${BG_PATTERNS.map(
             (b) => `
               <button type="button" class="se-bg-btn ${b.id === this.bgPatternId ? 'active' : ''}" data-bg="${b.id}">
@@ -2364,7 +2371,14 @@ export class StickerEditor {
 
       tabBody.querySelectorAll('.se-bg-btn').forEach((btn) => {
         btn.addEventListener('click', () => {
-          const bg = BG_PATTERNS.find((b) => b.id === btn.dataset.bg);
+          const chosenId = btn.dataset.bg;
+          if (!chosenId) {
+            this.bgPatternId = null;
+            this._renderPanel();
+            this.renderPreview();
+            return;
+          }
+          const bg = BG_PATTERNS.find((b) => b.id === chosenId);
           if (!bg) return;
           if (bg.isPro && !this.pro.requirePro(`Latar "${bg.name}" khusus Kandra Pro (24 Jam).`)) {
             return;
@@ -2450,7 +2464,7 @@ export class StickerEditor {
     wrap.id = 'kandraStickerStudioModal';
     wrap.className = 'se-backdrop hidden';
     wrap.innerHTML = `
-      <div class="se-window" role="dialog" aria-modal="true" aria-label="Studio Stiker & Teks">
+      <div class="se-window" role="dialog" aria-modal="true" aria-label="Studio Stiker & Pola Latar">
         <div class="xp-titlebar">
           <div class="titlebar-left">
             <span class="titlebar-text">✦ Kandra Studio Editor — 126 Stiker Ilustrasi, Pola Latar & Watermark</span>

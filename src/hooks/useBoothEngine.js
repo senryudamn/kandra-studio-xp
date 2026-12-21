@@ -3,6 +3,7 @@ import QRCode from 'qrcode';
 import {
   BRAND_INFO,
   DEFAULT_CONFIG,
+  UI_THEMES,
   loadConfig,
   resetConfig as resetStoredConfig,
   saveConfig
@@ -178,15 +179,12 @@ export function useBoothEngine() {
     statusText: `Menyiapkan Kandra Studio XP & ${FILTERS.length} filter retro...`
   });
 
-  const [windows, setWindows] = useState(() => {
-    const narrowDesktop = typeof window !== 'undefined' && window.innerWidth < 1140;
-    return {
-      about: { open: true, minimized: false, z: 24 },
-      player: { open: !narrowDesktop, minimized: false, z: 26 },
-      comments: { open: false, minimized: false, z: 22 },
-      booth: { open: false, minimized: false, z: 40 }
-    };
-  });
+  const [windows, setWindows] = useState(() => ({
+    about: { open: false, minimized: false, z: 24 },
+    player: { open: false, minimized: false, z: 26 },
+    comments: { open: false, minimized: false, z: 22 },
+    booth: { open: true, minimized: false, z: 34 }
+  }));
   const windowsRef = useRef(windows);
   windowsRef.current = windows;
 
@@ -201,8 +199,17 @@ export function useBoothEngine() {
     customFrameBuilder: false,
     whatsNew: false
   });
+  const modalsRef = useRef(modals);
+  modalsRef.current = modals;
   const [startMenuOpen, setStartMenuOpen] = useState(false);
   const [volumeOpen, setVolumeOpen] = useState(false);
+  const [themeMenuOpen, setThemeMenuOpen] = useState(false);
+  const startMenuOpenRef = useRef(startMenuOpen);
+  startMenuOpenRef.current = startMenuOpen;
+  const volumeOpenRef = useRef(volumeOpen);
+  volumeOpenRef.current = volumeOpen;
+  const themeMenuOpenRef = useRef(themeMenuOpen);
+  themeMenuOpenRef.current = themeMenuOpen;
   const [toastMsg, setToastMsg] = useState('');
   const [printUrl, setPrintUrl] = useState('');
 
@@ -215,6 +222,8 @@ export function useBoothEngine() {
     remainingText: '',
     status: null
   });
+  const proOpenRef = useRef(proState.isOpen);
+  proOpenRef.current = proState.isOpen;
 
   const [customFrameConfig, setCustomFrameConfig] = useState(() => {
     try {
@@ -259,6 +268,7 @@ export function useBoothEngine() {
     showStripGuide: true,
     inputMode: 'gesture',
     isDemoMode: false,
+    cameraFacing: config.cameraFacing === 'environment' ? 'environment' : 'user',
     isLdrActive: false,
     isLdrGuest: false,
     fps: 0,
@@ -588,12 +598,19 @@ export function useBoothEngine() {
       const activeSlotAirCount = activeAirList.length;
 
       let badge = `${camera?.isDemoMode ? 'DEMO CAM' : 'WEBCAM LIVE'}${proTag}`;
+      const isCompactTouch = typeof window !== 'undefined' && window.innerWidth < 640;
       let prompt =
         activeSlotAirCount > 0
-          ? `Slot #${safeActiveSlot + 1} punya ${activeSlotAirCount} bingkai udara ◇ • Bentuk ◇ untuk tambah, [Z] hapus, atau [Space] / 🖐️ mulai foto!`
+          ? isCompactTouch
+            ? `Slot #${safeActiveSlot + 1} punya ${activeSlotAirCount} bingkai udara ◇ • Tap Foto untuk mulai!`
+            : `Slot #${safeActiveSlot + 1} punya ${activeSlotAirCount} bingkai udara ◇ • Bentuk ◇ untuk tambah, [Z] hapus, atau [Space] / 🖐️ mulai foto!`
           : filledSlotCount >= liveSlotsCount
-            ? `Semua ${liveSlotsCount} foto terisi! Klik slot untuk foto ulang / buat bingkai ◇, atau klik Selesai [Enter].`
-            : `Fokus FOTO #${safeActiveSlot + 1}/${liveSlotsCount} • Bentuk wajik ◇ / seret di slot buat bingkai udara, atau [Space] / 🖐️ langsung foto!`;
+            ? isCompactTouch
+              ? `Semua ${liveSlotsCount} foto terisi! Tap slot untuk ulang atau ketuk Selesai.`
+              : `Semua ${liveSlotsCount} foto terisi! Klik slot untuk foto ulang / buat bingkai ◇, atau klik Selesai [Enter].`
+            : isCompactTouch
+              ? `Fokus FOTO #${safeActiveSlot + 1}/${liveSlotsCount} • Seret di slot buat bingkai ◇ atau tap Foto!`
+              : `Fokus FOTO #${safeActiveSlot + 1}/${liveSlotsCount} • Bentuk wajik ◇ / seret di slot buat bingkai udara, atau [Space] / 🖐️ langsung foto!`;
 
       let frameCount = filledSlotCount;
       let maxFrames = liveSlotsCount;
@@ -622,8 +639,13 @@ export function useBoothEngine() {
         maxFrames = rh?.maxFrames ?? configRef.current.maxFrames;
         filterName = s.activeFrame ? getFilterById(s.activeFrame.filterId).name : rh?.filterName || fNow.name;
         prompt = s.activeFrame
-          ? 'Bingkai udara aktif! Geser 4 sudut jari • Jepit [F] ganti filter • Tahan [L] untuk kunci.'
-          : rh?.prompt || 'Terhubung ke Room LDR! Bentuk ◇ buat bingkai udara, atau tahan 🖐️ / [Space] untuk jepret.';
+          ? isCompactTouch
+            ? 'Bingkai udara aktif! Geser 4 sudut, ganti filter, atau ketuk Kunci ◇.'
+            : 'Bingkai udara aktif! Geser 4 sudut jari • Jepit [F] ganti filter • Tahan [L] untuk kunci.'
+          : rh?.prompt ||
+            (isCompactTouch
+              ? 'Terhubung ke Room LDR! Tap Foto untuk jepret bareng.'
+              : 'Terhubung ke Room LDR! Bentuk ◇ buat bingkai udara, atau tahan 🖐️ / [Space] untuk jepret.');
       } else if (s.phase === 'SLOT_COUNTDOWN') {
         badge = `FOTO #${safeActiveSlot + 1}/${liveSlotsCount}`;
         prompt = `Siap pose di FOTO #${safeActiveSlot + 1} (${Math.ceil(s.countdownTimerMs / 1000)}d) • Filter: ${fNow.name}`;
@@ -636,7 +658,9 @@ export function useBoothEngine() {
         badge = `BINGKAI #${s.shootingFrameIdx + 1}`;
         prompt = `Pose di dalam BINGKAI UDARA #${s.shootingFrameIdx + 1} pada Slot #${safeActiveSlot + 1} (${afName})!`;
       } else if (s.activeFrame) {
-        prompt = `Bingkai udara di Slot #${safeActiveSlot + 1}! Gerakkan 4 sudut • Jepit 🤏 / [F] ganti filter • Tahan 2d / [L] kunci • [Z] batal.`;
+        prompt = isCompactTouch
+          ? `Bingkai udara di Slot #${safeActiveSlot + 1}! Geser sudut, ganti filter, atau ketuk Kunci ◇.`
+          : `Bingkai udara di Slot #${safeActiveSlot + 1}! Gerakkan 4 sudut • Jepit 🤏 / [F] ganti filter • Tahan 2d / [L] kunci • [Z] batal.`;
       } else if (s.phase === 'RESULT') {
         badge = 'SELESAI';
         prompt = 'Foto selesai! Hias dengan 126 stiker, atur ukuran cetak, unduh PNG, atau buat QR HP.';
@@ -644,11 +668,15 @@ export function useBoothEngine() {
         const maxP = getMaxLdrParticipants();
         const total = Math.min(ldr.getParticipantCount(), maxP);
         badge = `LDR ${total}/${maxP}${proTag}`;
-        prompt = `LDR Live (${total}/${maxP}) • Fokus FOTO #${safeActiveSlot + 1}/${liveSlotsCount} • Bentuk ◇ buat bingkai udara atau [Space] foto bareng!`;
+        prompt = isCompactTouch
+          ? `LDR Live (${total}/${maxP}) • Fokus FOTO #${safeActiveSlot + 1}/${liveSlotsCount} • Tap Foto bareng!`
+          : `LDR Live (${total}/${maxP}) • Fokus FOTO #${safeActiveSlot + 1}/${liveSlotsCount} • Bentuk ◇ buat bingkai udara atau [Space] foto bareng!`;
       }
 
+      const cameraFacing =
+        camera?.facingMode || (configRef.current.cameraFacing === 'environment' ? 'environment' : 'user');
       const filledKey = slotFilledFlags.map((v) => (v ? '1' : '0')).join('');
-      const key = `${badge}|${prompt}|${baseFilterName}|${filterName}|${activeAirFilterIdx}|${frameCount}|${maxFrames}|${Boolean(s.activeFrame)}|${activeSlotAirCount}|${isShooting}|${mode}|${s.stripCols}|${s.stripRows}|${s.stripThemeId}|${configRef.current.printLayout}|${s.showStripGuide}|${s.inputMode}|${Boolean(camera?.isDemoMode)}|${Boolean(ldr?.isActive)}|${guest}|${liveFrameMode}|${s.liveZoomMode}|${safeActiveSlot}|${filledKey}`;
+      const key = `${badge}|${prompt}|${baseFilterName}|${filterName}|${activeAirFilterIdx}|${frameCount}|${maxFrames}|${Boolean(s.activeFrame)}|${activeSlotAirCount}|${isShooting}|${mode}|${s.stripCols}|${s.stripRows}|${s.stripThemeId}|${configRef.current.printLayout}|${s.showStripGuide}|${s.inputMode}|${Boolean(camera?.isDemoMode)}|${cameraFacing}|${Boolean(ldr?.isActive)}|${guest}|${liveFrameMode}|${s.liveZoomMode}|${safeActiveSlot}|${filledKey}`;
       if (key !== s.lastHudKey) {
         s.lastHudKey = key;
         setHud((prev) => ({
@@ -670,6 +698,7 @@ export function useBoothEngine() {
           showStripGuide: s.showStripGuide,
           inputMode: s.inputMode,
           isDemoMode: Boolean(camera?.isDemoMode),
+          cameraFacing,
           isLdrActive: Boolean(ldr?.isActive),
           isLdrGuest: guest,
           liveFrameMode,
@@ -1579,7 +1608,10 @@ export function useBoothEngine() {
     let fpsLastCheck = performance.now();
 
     const loop = (now) => {
-      const dtMs = Math.min(60, now - lastTime);
+      const rawGapMs = Math.max(0, now - lastTime);
+      const timerDtMs = Math.min(1200, rawGapMs);
+      const rawDtMs = Math.min(250, rawGapMs);
+      const dtMs = Math.min(60, rawGapMs);
       lastTime = now;
       const timeSec = now / 1000;
 
@@ -1598,7 +1630,8 @@ export function useBoothEngine() {
         }
 
         const rawLocalSource = camera.getSource(timeSec);
-        const mirrorLocal = !camera.isDemoMode && configRef.current.mirrorCamera;
+        const mirrorLocal =
+          !camera.isDemoMode && camera.facingMode !== 'environment' && configRef.current.mirrorCamera;
         const localSource = virtualBg.isActive()
           ? virtualBg.processFrame(rawLocalSource, { nowMs: now, mirrorLocal })
           : rawLocalSource;
@@ -1689,10 +1722,10 @@ export function useBoothEngine() {
             : null;
 
         const { mappedHands, holdProgress, spawnProgress, diamondCenter, palmProgress, palmCenter } = gesture.update({
-          dtMs,
+          dtMs: rawDtMs,
           stageW: STAGE_W,
           stageH: STAGE_H,
-          mirrorCamera: configRef.current.mirrorCamera,
+          mirrorCamera: camera.facingMode !== 'environment' && configRef.current.mirrorCamera,
           activeFrame: s.activeFrame,
           activeFrameCorners: activeScreenCorners,
           lockHoldMs: configRef.current.lockHoldMs,
@@ -1721,7 +1754,7 @@ export function useBoothEngine() {
           s.phase === 'SLOT_FRAME_COUNTDOWN';
 
         if (!guestMode && isCountdownPhase) {
-          s.countdownTimerMs -= dtMs;
+          s.countdownTimerMs -= timerDtMs;
           countdownValue = Math.max(0, Math.ceil(s.countdownTimerMs / 1000));
           if (countdownValue > 0 && countdownValue < s.lastCountdownTick) {
             s.lastCountdownTick = countdownValue;
@@ -1729,12 +1762,28 @@ export function useBoothEngine() {
             syncHud({ countdownTick: countdownValue });
           }
           if (s.countdownTimerMs <= 0) {
-            captureSnapshot(liveSourceCanvas);
+            const captureSource =
+              ldr.isActive
+                ? createComposedSourceCanvas({
+                    localSource,
+                    remoteSources,
+                    width: STAGE_W,
+                    height: STAGE_H,
+                    mirrorLocal,
+                    brightnessBoost: configRef.current.brightnessBoost,
+                    ldrActive: ldr.isActive,
+                    ldrRole: ldr.role,
+                    ldrLayout: effectiveLdrLayout,
+                    ldrRoomCode: ldr.roomCode,
+                    showHud: false
+                  })
+                : liveSourceCanvas;
+            captureSnapshot(captureSource);
           }
         }
 
         if (s.flashAlpha > 0) {
-          s.flashAlpha = Math.max(0, s.flashAlpha - dtMs * 0.0038);
+          s.flashAlpha = Math.max(0, s.flashAlpha - rawDtMs * 0.0038);
         }
 
         const ctx = stageCanvasRef.current.getContext('2d');
@@ -1810,7 +1859,7 @@ export function useBoothEngine() {
         if (inviteRoom) {
           setWindows((prev) => {
             const raised = bringWindowToFront(prev, 'booth', { forceOpen: true });
-            return { ...raised, about: { ...raised.about, minimized: true } };
+            return raised.about?.open ? { ...raised, about: { ...raised.about, minimized: true } } : raised;
           });
           setLdrState((prev) => ({
             ...prev,
@@ -1888,7 +1937,10 @@ export function useBoothEngine() {
   const ensureCameraStarted = useCallback(async () => {
     const cam = sysRef.current.camera;
     if (!cam || cam.isReady) return true;
-    const res = await cam.startWebcam();
+    const res = await cam.startWebcam({
+      facingMode: configRef.current.cameraFacing === 'environment' ? 'environment' : 'user',
+      resolution: configRef.current.cameraResolution
+    });
     if (!res.ok) {
       cam.startDemoMode();
       showToast('Webcam tidak terdeteksi / ditolak. Menggunakan Virtual Demo Cam.');
@@ -1897,19 +1949,35 @@ export function useBoothEngine() {
     return true;
   }, [syncHud, showToast]);
 
-  const openBoothStudio = useCallback(async () => {
-    const wasVisible = Boolean(windowsRef.current.booth?.open && !windowsRef.current.booth?.minimized);
-    setStartMenuOpen(false);
-    focusWindow('booth');
-    if (!wasVisible) {
-      setModals((prev) => ({ ...prev, framePicker: true }));
+  // Sinkronkan atribut tema global & nyalakan kamera studio saat selesai boot
+  useEffect(() => {
+    if (typeof document !== 'undefined') {
+      document.documentElement.dataset.uiTheme = config.uiTheme || 'xp';
     }
+  }, [config.uiTheme]);
+
+  useEffect(() => {
+    if (bootState.stage !== 'done') return;
+    const params = new URLSearchParams(window.location.search);
+    if (params.get('room')) return;
+    if (windowsRef.current.booth?.open && !windowsRef.current.booth?.minimized) {
+      void ensureCameraStarted();
+    }
+  }, [bootState.stage, ensureCameraStarted]);
+
+  const openBoothStudio = useCallback(async () => {
+    setStartMenuOpen(false);
+    setVolumeOpen(false);
+    setThemeMenuOpen(false);
+    focusWindow('booth');
     await ensureCameraStarted();
   }, [ensureCameraStarted, focusWindow]);
 
   const actions = {
     openWindow: (id) => {
       setStartMenuOpen(false);
+      setVolumeOpen(false);
+      setThemeMenuOpen(false);
       if (id === 'booth') return openBoothStudio();
       focusWindow(id);
       return Promise.resolve();
@@ -1920,15 +1988,40 @@ export function useBoothEngine() {
     toggleWindowFromTaskbar,
     toggleStartMenu: () => {
       setVolumeOpen(false);
+      setThemeMenuOpen(false);
       setStartMenuOpen((v) => !v);
     },
     closeStartMenu: () => setStartMenuOpen(false),
     toggleVolumePopup: () => {
       setStartMenuOpen(false);
+      setThemeMenuOpen(false);
       setVolumeOpen((v) => !v);
+    },
+    toggleThemeMenu: () => {
+      setStartMenuOpen(false);
+      setVolumeOpen(false);
+      setThemeMenuOpen((v) => !v);
+    },
+    closeThemeMenu: () => setThemeMenuOpen(false),
+    setUiTheme: (themeId) => {
+      const valid = UI_THEMES.find((t) => t.id === themeId) || UI_THEMES[0];
+      setThemeMenuOpen(false);
+      if (typeof document !== 'undefined') {
+        document.documentElement.dataset.uiTheme = valid.id;
+      }
+      actions.updateConfig({ uiTheme: valid.id });
+      showToast(`Tema tampilan aktif: ${valid.name}.`);
+    },
+    cycleUiTheme: () => {
+      const cur = configRef.current.uiTheme || 'xp';
+      const idx = UI_THEMES.findIndex((t) => t.id === cur);
+      const next = UI_THEMES[(idx + 1) % UI_THEMES.length];
+      actions.setUiTheme(next.id);
     },
     openModal: (name) => {
       setStartMenuOpen(false);
+      setVolumeOpen(false);
+      setThemeMenuOpen(false);
       setModals((prev) => ({ ...prev, [name]: true }));
     },
     closeModal: (name) => {
@@ -1983,16 +2076,58 @@ export function useBoothEngine() {
       const cam = sysRef.current.camera;
       if (!cam) return;
       if (cam.isDemoMode) {
-        cam.startWebcam().then((res) => {
-          if (!res.ok) showToast('Kamera asli tidak tersedia.');
-          syncHud();
-        });
+        cam
+          .startWebcam({
+            facingMode: configRef.current.cameraFacing === 'environment' ? 'environment' : 'user',
+            resolution: configRef.current.cameraResolution
+          })
+          .then((res) => {
+            if (!res.ok) showToast('Kamera asli tidak tersedia.');
+            syncHud();
+          });
       } else {
         cam.startDemoMode();
         rt.current.inputMode = 'mouse';
         showToast('Virtual Demo Cam aktif (bisa tes filter & Photo Strip langsung).');
         syncHud();
       }
+    },
+    setCameraFacing: async (nextFacing) => {
+      const wanted = nextFacing === 'environment' ? 'environment' : 'user';
+      const cam = sysRef.current.camera;
+      if (!cam) return false;
+      const res = await cam.startWebcam({
+        facingMode: wanted,
+        resolution: configRef.current.cameraResolution
+      });
+      if (!res.ok) {
+        showToast('Kamera tidak tersedia atau izin kamera ditolak.');
+        syncHud();
+        return false;
+      }
+      const actual = res.facingMode === 'environment' ? 'environment' : 'user';
+      const updated = saveConfig({ ...configRef.current, cameraFacing: actual });
+      configRef.current = updated;
+      setConfig(updated);
+      if (wanted === 'environment' && !res.matchedRequested) {
+        showToast('Kamera belakang tidak terdeteksi di perangkat ini — memakai kamera utama.');
+      } else {
+        showToast(
+          actual === 'environment'
+            ? '✓ Kamera Belakang aktif (tanpa efek cermin).'
+            : '✓ Kamera Depan (Selfie) aktif.'
+        );
+      }
+      sysRef.current.audio?.playClick?.();
+      syncHud();
+      return true;
+    },
+    toggleCameraFacing: async () => {
+      const currentFacing =
+        sysRef.current.camera?.facingMode ||
+        (configRef.current.cameraFacing === 'environment' ? 'environment' : 'user');
+      const nextFacing = currentFacing === 'environment' ? 'user' : 'environment';
+      return actions.setCameraFacing(nextFacing);
     },
     setBoothMode: (nextMode) => {
       if (isLdrGuest()) return;
@@ -2695,6 +2830,10 @@ export function useBoothEngine() {
         gestureConfidence: next.gestureConfidence,
         pinchSensitivity: next.pinchSensitivity
       });
+      if ('cameraFacing' in partial && !sysRef.current.camera?.isDemoMode) {
+        actions.setCameraFacing(next.cameraFacing);
+        return;
+      }
       syncHud();
     },
     resetConfig: () => {
@@ -3012,6 +3151,49 @@ export function useBoothEngine() {
   useEffect(() => {
     const onPointerUp = () => actionsRef.current.onStagePointerUp?.();
     const onKey = (ev) => {
+      const m = modalsRef.current || {};
+      const modalOrder = [
+        'whatsNew',
+        'customFrameBuilder',
+        'framePicker',
+        'filterPicker',
+        'support',
+        'setup',
+        'ldr',
+        'gallery',
+        'result'
+      ];
+      const topModal = modalOrder.find((name) => Boolean(m[name]));
+      const stickerOpen = Boolean(sysRef.current.stickerEditor?.isOpen?.());
+      const anyModalOpen = stickerOpen || Boolean(proOpenRef.current) || Boolean(topModal);
+
+      if (ev.key === 'Escape') {
+        if (stickerOpen) {
+          ev.preventDefault();
+          sysRef.current.stickerEditor?.close?.();
+          return;
+        }
+        if (proOpenRef.current) {
+          ev.preventDefault();
+          actionsRef.current.closeProModal?.();
+          return;
+        }
+        if (topModal) {
+          ev.preventDefault();
+          actionsRef.current.closeModal?.(topModal);
+          return;
+        }
+        if (startMenuOpenRef.current || volumeOpenRef.current || themeMenuOpenRef.current) {
+          ev.preventDefault();
+          setStartMenuOpen(false);
+          setVolumeOpen(false);
+          setThemeMenuOpen(false);
+          return;
+        }
+      }
+
+      if (anyModalOpen) return;
+
       const b = windowsRef.current.booth;
       if (!b?.open || b?.minimized) return;
       const tag = ev.target?.tagName;
@@ -3052,6 +3234,7 @@ export function useBoothEngine() {
     modals,
     startMenuOpen,
     volumeOpen,
+    themeMenuOpen,
     toastMsg,
     printUrl,
     config,

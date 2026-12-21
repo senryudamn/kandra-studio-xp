@@ -21,23 +21,24 @@ function createMemoryStorage(initial = {}) {
   };
 }
 
-test('catalog includes all 24 filters and 32 print/strip templates all marked free', () => {
-  assert.equal(FILTERS.length, 24);
-  assert.equal(PRINT_TEMPLATES.length, 32);
-  assert.equal(STRIP_TEMPLATES.length, 32);
+test('catalog includes all 30 filters and 38 print/strip templates all marked free', () => {
+  assert.equal(FILTERS.length, 30);
+  assert.equal(PRINT_TEMPLATES.length, 38);
+  assert.equal(STRIP_TEMPLATES.length, 38);
 
-  assert.equal(new Set(FILTERS.map((f) => f.id)).size, 24);
-  assert.equal(new Set(PRINT_TEMPLATES.map((t) => t.id)).size, 32);
-  assert.equal(new Set(STRIP_TEMPLATES.map((t) => t.id)).size, 32);
+  assert.equal(new Set(FILTERS.map((f) => f.id)).size, 30);
+  assert.equal(new Set(PRINT_TEMPLATES.map((t) => t.id)).size, 38);
+  assert.equal(new Set(STRIP_TEMPLATES.map((t) => t.id)).size, 38);
 
   assert.ok(FILTERS.every((f) => f.isPro === false));
   assert.ok(PRINT_TEMPLATES.every((t) => t.isPro === false));
   assert.ok(STRIP_TEMPLATES.every((t) => t.isPro === false));
 });
 
-test('CURRENT_RELEASE references valid new frame, strip, and filter IDs', () => {
-  assert.equal(CURRENT_RELEASE.frames.length, 8);
+test('CURRENT_RELEASE references valid new frame, strip, filter IDs, and feature highlights', () => {
+  assert.equal(CURRENT_RELEASE.frames.length, 6);
   assert.equal(CURRENT_RELEASE.filters.length, 6);
+  assert.ok(Array.isArray(CURRENT_RELEASE.features) && CURRENT_RELEASE.features.length >= 3);
 
   const printIds = new Set(PRINT_TEMPLATES.map((t) => t.id));
   const stripIds = new Set(STRIP_TEMPLATES.map((t) => t.id));
@@ -65,9 +66,9 @@ test('release notification state shows automatically on unseen version and persi
   assert.equal(getSeenReleaseVersion(mem), CURRENT_RELEASE.version);
   assert.equal(hasUnseenRelease(CURRENT_RELEASE, mem), false);
 
-  const olderStorage = createMemoryStorage({ [RELEASE_STORAGE_KEY]: '2.5.0' });
+  const olderStorage = createMemoryStorage({ [RELEASE_STORAGE_KEY]: '2.6.0' });
   assert.equal(hasUnseenRelease(CURRENT_RELEASE, olderStorage), true);
 
-  const futureRelease = { ...CURRENT_RELEASE, version: '2.7.0' };
+  const futureRelease = { ...CURRENT_RELEASE, version: '2.8.0' };
   assert.equal(hasUnseenRelease(futureRelease, mem), true);
 });

@@ -241,6 +241,68 @@ export const FILTERS = [
     accent: '#18181b',
     cssFilter: 'grayscale(1) contrast(1.42)',
     effect: 'halftone-bw'
+  },
+
+  // ==================== +6 FILTER PINTEREST (v2.7) ====================
+  {
+    id: 'ccd-neon-night',
+    name: 'CCD Neon Flash',
+    badge: 'NEON',
+    isPro: false,
+    chromeStyle: 'digicam',
+    accent: '#0284c7',
+    cssFilter: 'contrast(1.26) saturate(1.38) brightness(1.06)',
+    effect: 'ccd-neon'
+  },
+  {
+    id: 'tungsten-35mm',
+    name: 'Tungsten 35mm',
+    badge: '35MM',
+    isPro: false,
+    chromeStyle: 'film',
+    accent: '#d97706',
+    cssFilter: 'sepia(0.28) contrast(1.08) saturate(1.16) brightness(1.03) hue-rotate(-6deg)',
+    effect: 'tungsten'
+  },
+  {
+    id: 'cool-ccd-lcd',
+    name: 'Cool Cyan LCD',
+    badge: 'LCD',
+    isPro: false,
+    chromeStyle: 'y2k',
+    accent: '#06b6d4',
+    cssFilter: 'contrast(1.18) saturate(0.96) brightness(1.02) hue-rotate(8deg)',
+    effect: 'cool-lcd'
+  },
+  {
+    id: 'violet-booth',
+    name: 'Violet Booth 00s',
+    badge: '00s',
+    isPro: false,
+    chromeStyle: 'dreamy',
+    accent: '#a855f7',
+    cssFilter: 'brightness(1.08) contrast(0.94) saturate(1.18) hue-rotate(-14deg)',
+    effect: 'violet-booth'
+  },
+  {
+    id: 'silver-gelatin',
+    name: 'Silver Gelatin',
+    badge: 'SILVER',
+    isPro: false,
+    chromeStyle: 'classic',
+    accent: '#64748b',
+    cssFilter: 'grayscale(1) contrast(1.42) brightness(1.05)',
+    effect: 'silver-bw'
+  },
+  {
+    id: 'halation-amber',
+    name: 'Cine Halation',
+    badge: '800T',
+    isPro: false,
+    chromeStyle: 'film',
+    accent: '#ea580c',
+    cssFilter: 'contrast(1.18) saturate(1.24) brightness(1.02)',
+    effect: 'halation'
   }
 ];
 
@@ -736,6 +798,90 @@ export function renderFilteredViewport(ctx, source, x, y, w, h, filter, timeSec 
     vig.addColorStop(0, 'rgba(0,0,0,0)');
     vig.addColorStop(1, 'rgba(0,0,0,0.34)');
     ctx.fillStyle = vig;
+    ctx.fillRect(x, y, w, h);
+  } else if (f.effect === 'ccd-neon') {
+    const flash = ctx.createRadialGradient(
+      x + w * 0.5,
+      y + h * 0.44,
+      w * 0.08,
+      x + w * 0.5,
+      y + h * 0.5,
+      w * 0.78
+    );
+    flash.addColorStop(0, 'rgba(255, 244, 255, 0.16)');
+    flash.addColorStop(0.55, 'rgba(236, 72, 153, 0.09)');
+    flash.addColorStop(1, 'rgba(7, 26, 74, 0.54)');
+    ctx.fillStyle = flash;
+    ctx.fillRect(x, y, w, h);
+  } else if (f.effect === 'tungsten') {
+    ctx.fillStyle = 'rgba(251, 191, 36, 0.12)';
+    ctx.fillRect(x, y, w, h);
+    const vig = ctx.createRadialGradient(
+      x + w * 0.5,
+      y + h * 0.5,
+      Math.min(w, h) * 0.35,
+      x + w * 0.5,
+      y + h * 0.5,
+      Math.max(w, h) * 0.74
+    );
+    vig.addColorStop(0, 'rgba(28, 25, 23, 0.04)');
+    vig.addColorStop(1, 'rgba(28, 25, 23, 0.3)');
+    ctx.fillStyle = vig;
+    ctx.fillRect(x, y, w, h);
+  } else if (f.effect === 'cool-lcd') {
+    ctx.fillStyle = 'rgba(6, 182, 212, 0.14)';
+    ctx.fillRect(x, y, w, h);
+    if (w >= 160) {
+      ctx.strokeStyle = 'rgba(103, 232, 249, 0.85)';
+      ctx.lineWidth = 1.6;
+      const b = 12;
+      ctx.beginPath();
+      ctx.moveTo(x + 12, y + 12 + b);
+      ctx.lineTo(x + 12, y + 12);
+      ctx.lineTo(x + 12 + b, y + 12);
+      ctx.moveTo(x + w - 12 - b, y + h - 12);
+      ctx.lineTo(x + w - 12, y + h - 12);
+      ctx.lineTo(x + w - 12, y + h - 12 - b);
+      ctx.stroke();
+      ctx.fillStyle = 'rgba(165, 243, 252, 0.9)';
+      ctx.font = `bold ${Math.max(9, Math.round(w * 0.028))}px "Space Mono", monospace`;
+      ctx.fillText('104-0372', x + 14, y + h - 12);
+    }
+  } else if (f.effect === 'violet-booth') {
+    const halo = ctx.createRadialGradient(
+      x + w * 0.5,
+      y + h * 0.45,
+      w * 0.1,
+      x + w * 0.5,
+      y + h * 0.5,
+      w * 0.72
+    );
+    halo.addColorStop(0, 'rgba(244, 114, 182, 0.14)');
+    halo.addColorStop(1, 'rgba(126, 34, 206, 0.24)');
+    ctx.fillStyle = halo;
+    ctx.fillRect(x, y, w, h);
+    drawTinySparkle(ctx, x + w - 20, y + 20, 6, 'rgba(243, 232, 255, 0.92)');
+  } else if (f.effect === 'silver-bw') {
+    ctx.fillStyle = 'rgba(148, 163, 184, 0.08)';
+    ctx.fillRect(x, y, w, h);
+    const vig = ctx.createRadialGradient(
+      x + w * 0.5,
+      y + h * 0.5,
+      Math.min(w, h) * 0.36,
+      x + w * 0.5,
+      y + h * 0.5,
+      Math.max(w, h) * 0.72
+    );
+    vig.addColorStop(0, 'rgba(0,0,0,0)');
+    vig.addColorStop(1, 'rgba(15, 23, 42, 0.34)');
+    ctx.fillStyle = vig;
+    ctx.fillRect(x, y, w, h);
+  } else if (f.effect === 'halation') {
+    const leak = ctx.createLinearGradient(x, y, x + w * 0.42, y);
+    leak.addColorStop(0, 'rgba(234, 88, 12, 0.3)');
+    leak.addColorStop(0.55, 'rgba(249, 115, 22, 0.08)');
+    leak.addColorStop(1, 'rgba(14, 116, 144, 0.12)');
+    ctx.fillStyle = leak;
     ctx.fillRect(x, y, w, h);
   }
 
@@ -1365,6 +1511,79 @@ function resolveTemplateAirFrameTheme(templateId, customFrameConfig = null) {
     };
   }
 
+  if (id === 'frutiger-aqua' || id === 'strip-frutiger-aqua') {
+    return {
+      variant: 'aero',
+      bodyFill: '#dff6ff',
+      borderStroke: '#0284c7',
+      innerStroke: '#38bdf8',
+      accentFill: '#65a30d',
+      textColor: '#0c4a6e',
+      font: 'bold 10.5px "Space Mono", monospace'
+    };
+  }
+
+  if (id === 'liquid-chrome' || id === 'strip-liquid-chrome') {
+    return {
+      variant: 'y2k',
+      bodyFill: '#e2e8f0',
+      borderStroke: '#475569',
+      innerStroke: '#94a3b8',
+      accentFill: '#0f172a',
+      textColor: '#0f172a',
+      font: 'bold 10.5px "Space Mono", monospace'
+    };
+  }
+
+  if (id === 'aero-mediaplayer' || id === 'strip-aero-mediaplayer') {
+    return {
+      variant: 'xp',
+      bodyFill: '#dbeafe',
+      borderStroke: '#1e40af',
+      barStart: '#1d4ed8',
+      barEnd: '#60a5fa',
+      innerStroke: '#1e3a8a',
+      textColor: '#ffffff',
+      font: 'bold 10.5px "Space Mono", monospace'
+    };
+  }
+
+  if (id === 'scallop-gingham' || id === 'strip-scallop-gingham') {
+    return {
+      variant: 'coquette',
+      bodyFill: '#fdf2f8',
+      borderStroke: '#db2777',
+      innerStroke: '#f472b6',
+      accentFill: '#f472b6',
+      textColor: '#831843',
+      font: 'bold 10.5px "Space Mono", monospace'
+    };
+  }
+
+  if (id === 'puffy-digicam' || id === 'strip-puffy-digicam') {
+    return {
+      variant: 'digicam',
+      bodyFill: '#d1d5db',
+      borderStroke: '#374151',
+      innerStroke: '#06b6d4',
+      accentFill: '#0f172a',
+      textColor: '#0f172a',
+      font: 'bold 10.5px "Space Mono", monospace'
+    };
+  }
+
+  if (id === 'crimson-stamp-grid' || id === 'strip-crimson-stamp-grid') {
+    return {
+      variant: 'postage',
+      bodyFill: '#f4efe6',
+      borderStroke: '#8c161e',
+      innerStroke: '#8c161e',
+      accentFill: '#8c161e',
+      textColor: '#8c161e',
+      font: 'bold 10.5px "Space Mono", monospace'
+    };
+  }
+
   if (id === 'borderless') {
     return {
       variant: 'borderless',
@@ -1499,8 +1718,8 @@ export function drawQuadRetroFrameChrome(ctx, corners, filter, opts = {}) {
     : isActive
       ? 'rgba(56, 189, 248, 0.50)'
       : 'rgba(0, 0, 0, 0.44)';
-  ctx.shadowBlur = isShooting ? 22 : 14;
-  ctx.shadowOffsetY = 5;
+  ctx.shadowBlur = 0;
+  ctx.shadowOffsetY = 0;
 
   // 1. Gambar bodi luar poligon tangan sesuai tema bingkai
   if (variant === 'theater') {

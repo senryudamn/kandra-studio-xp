@@ -93,7 +93,7 @@ export function ResultViewerModal({
                 onClick={onOpenStickerStudio}
                 className="win-btn btn-support min-h-[40px]"
               >
-                <span>✦ Hias Stiker &amp; Teks</span>
+                <span>✦ Hias Stiker &amp; Latar</span>
               </button>
 
               <button

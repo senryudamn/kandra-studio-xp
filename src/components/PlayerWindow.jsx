@@ -56,7 +56,10 @@ export function PlayerWindow({
       <div className="player-body">
         <div className="player-lcd">
           <div className="player-lcd-top">
-            <span className="player-track-title">
+            <span
+              className="player-track-title"
+              title={playerState.trackTitle || 'XP Breeze'}
+            >
               {playerState.trackTitle || 'XP Breeze'}
             </span>
             <span className="player-track-meta">

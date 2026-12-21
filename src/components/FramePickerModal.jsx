@@ -169,7 +169,7 @@ export function FramePickerModal({
               <use href="#ico-gallery" />
             </svg>
             <span className="titlebar-text">
-              Pilih Desain Bingkai ({templates.length} Gaya GRATIS + 1 Kanvas Kosongan Pro)
+              Pilih Bingkai ({templates.length} Gratis + Kustom Pro)
             </span>
           </div>
           <button
@@ -186,12 +186,12 @@ export function FramePickerModal({
 
         {/* Sub-header info + pencarian */}
         <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#aca899] bg-[#eef4ff] px-3 py-2">
-          <div className="flex items-center gap-2">
-            <span className="rounded bg-[#15803d] px-2 py-0.5 font-mono text-[10px] font-bold text-white">
+          <div className="flex flex-wrap items-center gap-1.5 min-w-0">
+            <span className="shrink-0 rounded bg-[#15803d] px-2 py-0.5 font-mono text-[10px] font-bold text-white">
               SEMUA {templates.length} BINGKAI GRATIS!
             </span>
-            <span className="font-mono text-[10.5px] font-semibold text-[#0a246a]">
-              Pilih bingkai → langsung tampil &amp; auto-zoom per slot saat foto
+            <span className="font-mono text-[10.5px] font-semibold text-[#0a246a] leading-snug">
+              Klik bingkai → langsung tampil &amp; auto-zoom saat foto
             </span>
           </div>
           <input
@@ -211,15 +211,15 @@ export function FramePickerModal({
             className="rounded-[4px] border border-[#7f9db9] bg-[#f7f5ed] p-2.5 shadow-[inset_0_1px_0_#ffffff]"
           >
             <div className="flex flex-wrap items-center justify-between gap-2 mb-2">
-              <div className="flex flex-wrap items-center gap-2">
-                <svg className="ico text-[#0a246a]" aria-hidden="true">
+              <div className="flex flex-wrap items-center gap-1.5 min-w-0">
+                <svg className="ico shrink-0 text-[#0a246a]" aria-hidden="true">
                   <use href="#ico-music" />
                 </svg>
-                <span className="font-mono text-[11.5px] font-bold text-[#0a246a]">
+                <span className="font-mono text-[11.5px] font-bold text-[#0a246a] leading-snug">
                   Tambah Kartu Lagu &amp; QR Spotify di Bingkai
                 </span>
                 <span
-                  className={`rounded px-1.5 py-0.5 font-mono text-[9.5px] font-bold text-white ${
+                  className={`shrink-0 whitespace-nowrap rounded px-1.5 py-0.5 font-mono text-[9.5px] font-bold text-white ${
                     parsedSpotify.valid && parsedSpotify.normalizedUrl
                       ? 'bg-[#15803d]'
                       : 'bg-[#64748b]'
@@ -351,7 +351,7 @@ export function FramePickerModal({
                       : 'border-[#aca899] bg-white hover:border-[#2563eb] hover:bg-[#f8fafc]'
                   }`}
                 >
-                  <div className="relative flex h-36 w-full items-center justify-center overflow-hidden rounded-[3px] border border-slate-300 bg-[#0f172a] p-1.5">
+                  <div className="relative flex h-36 w-full items-center justify-center overflow-hidden rounded-[3px] border border-slate-300 bg-[#e2e8f0] p-1.5">
                     <img
                       src={thumbUrl}
                       alt={`Pratinjau desain ${cleanName}`}

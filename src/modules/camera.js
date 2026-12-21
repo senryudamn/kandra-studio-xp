@@ -4,6 +4,7 @@ export class CameraManager {
     this.stream = null;
     this.isDemoMode = false;
     this.isReady = false;
+    this.facingMode = 'user';
 
     this.demoCanvas = document.createElement('canvas');
     this.demoCanvas.width = 1280;
@@ -25,30 +26,41 @@ export class CameraManager {
     }
   }
 
-  async startWebcam({ deviceId = '', resolution = '720p' } = {}) {
+  async startWebcam({ deviceId = '', facingMode = this.facingMode, resolution = '720p' } = {}) {
     this.stop();
     const is1080 = resolution === '1080p';
-    const primaryConstraints = {
+    const wantedFacing = facingMode === 'environment' ? 'environment' : 'user';
+    const baseSize = {
       width: { ideal: is1080 ? 1920 : 1280 },
       height: { ideal: is1080 ? 1080 : 720 }
     };
 
+    const attempts = [];
     if (deviceId) {
-      primaryConstraints.deviceId = { exact: deviceId };
+      attempts.push({ constraint: { video: { ...baseSize, deviceId: { exact: deviceId } }, audio: false }, strictWanted: true });
     } else {
-      primaryConstraints.facingMode = 'user';
-    }
+      attempts.push({ constraint: { video: { ...baseSize, facingMode: { exact: wantedFacing } }, audio: false }, strictWanted: true });
 
-    const attempts = [
-      { video: primaryConstraints, audio: false },
-      { video: { facingMode: 'user' }, audio: false },
-      { video: true, audio: false }
-    ];
+      if (wantedFacing === 'environment') {
+        const devices = await this.listVideoDevices();
+        const rearCandidate = devices.find((d) =>
+          /back|rear|belakang|environment|traseira|wide/i.test(d.label || '')
+        );
+        if (rearCandidate?.deviceId) {
+          attempts.push({
+            constraint: { video: { ...baseSize, deviceId: { exact: rearCandidate.deviceId } }, audio: false },
+            strictWanted: true
+          });
+        }
+      }
+      attempts.push({ constraint: { video: { ...baseSize, facingMode: { ideal: wantedFacing } }, audio: false }, strictWanted: false });
+    }
+    attempts.push({ constraint: { video: true, audio: false }, strictWanted: false });
 
     let lastErr = null;
-    for (const constraint of attempts) {
+    for (const item of attempts) {
       try {
-        this.stream = await navigator.mediaDevices.getUserMedia(constraint);
+        this.stream = await navigator.mediaDevices.getUserMedia(item.constraint);
         this.video.autoplay = true;
         this.video.playsInline = true;
         this.video.muted = true;
@@ -57,9 +69,28 @@ export class CameraManager {
         this.video.setAttribute('muted', '');
         this.video.srcObject = this.stream;
         await this.video.play();
+
+        const track = this.stream.getVideoTracks()[0];
+        const settings = track?.getSettings?.() || {};
+        const label = track?.label || '';
+        let actualFacing = wantedFacing;
+        if (settings.facingMode === 'environment' || settings.facingMode === 'user') {
+          actualFacing = settings.facingMode;
+        } else if (/back|rear|belakang|environment/i.test(label)) {
+          actualFacing = 'environment';
+        } else if (!item.strictWanted) {
+          actualFacing = 'user';
+        }
+
+        this.facingMode = actualFacing;
         this.isDemoMode = false;
         this.isReady = true;
-        return { ok: true, mode: 'webcam' };
+        return {
+          ok: true,
+          mode: 'webcam',
+          facingMode: actualFacing,
+          matchedRequested: actualFacing === wantedFacing
+        };
       } catch (err) {
         lastErr = err;
       }
@@ -67,7 +98,7 @@ export class CameraManager {
 
     console.warn('Webcam tidak tersedia, beralih ke Demo Cam:', lastErr?.message);
     this.startDemoMode();
-    return { ok: false, mode: 'demo', error: lastErr?.message || 'Camera error' };
+    return { ok: false, mode: 'demo', facingMode: this.facingMode, matchedRequested: false, error: lastErr?.message || 'Camera error' };
   }
 
   startDemoMode() {
@@ -148,16 +179,6 @@ export class CameraManager {
     ctx.beginPath();
     ctx.arc(cx, cy + 12, 22, 0.15 * Math.PI, 0.85 * Math.PI);
     ctx.stroke();
-
-    const badgeW = 248;
-    const badgeX = Math.round((w - badgeW) / 2);
-    ctx.fillStyle = 'rgba(0,0,0,0.62)';
-    ctx.fillRect(badgeX, 14, badgeW, 32);
-    ctx.fillStyle = '#a7f432';
-    ctx.font = 'bold 14px "Space Mono", monospace';
-    ctx.textAlign = 'center';
-    ctx.fillText('VIRTUAL DEMO CAM • LIVE', w / 2, 35);
-    ctx.textAlign = 'left';
   }
 
   getSource(timeSec) {

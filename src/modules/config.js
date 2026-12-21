@@ -15,7 +15,15 @@ export const BRAND_INFO = {
   saweriaUrl: 'https://trakteer.id/kandrastudioxp'
 };
 
+export const UI_THEMES = [
+  { id: 'xp', name: 'XP Luna 2003', shortName: 'XP Luna', desc: 'Klasik Windows XP biru-krem ikonik', swatch: '#0058e6' },
+  { id: 'darkroom', name: 'Darkroom Studio', shortName: 'Darkroom', desc: 'Mode gelap anti-silau untuk selfie malam', swatch: '#0f172a' },
+  { id: 'coquette', name: 'Coquette Pastel', shortName: 'Coquette', desc: 'Merah muda lembut & krem pastel manis', swatch: '#db2777' },
+  { id: 'aero', name: 'Frutiger Aero', shortName: 'Aero 07', desc: 'Kaca cyan mengkilap ala 2007', swatch: '#0284c7' }
+];
+
 export const DEFAULT_CONFIG = {
+  uiTheme: 'xp', // 'xp' | 'darkroom' | 'coquette' | 'aero'
   countdownSec: 5,
   lockHoldMs: 2000,
   maxFrames: 6,
@@ -28,6 +36,7 @@ export const DEFAULT_CONFIG = {
   recordRecap: true,
   showWatermark: true,
   cameraDeviceId: '',
+  cameraFacing: 'user', // 'user' | 'environment'
   cameraResolution: '720p', // '720p' | '1080p'
   brightnessBoost: 1.0,
   gestureConfidence: 0.62,

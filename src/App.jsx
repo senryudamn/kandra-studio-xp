@@ -5,7 +5,7 @@ import { AboutWindow } from './components/AboutWindow.jsx';
 import { PlayerWindow } from './components/PlayerWindow.jsx';
 import { CommentsExplorerWindow } from './components/CommentsExplorerWindow.jsx';
 import { BoothWindow } from './components/BoothWindow.jsx';
-import { StartMenu, Taskbar, VolumePopup } from './components/TaskbarAndMenus.jsx';
+import { StartMenu, Taskbar, ThemePopup, VolumePopup } from './components/TaskbarAndMenus.jsx';
 import { ResultViewerModal } from './components/ResultViewerModal.jsx';
 import { LdrModal } from './components/LdrModal.jsx';
 import { ProPassModal } from './components/ProPassModal.jsx';
@@ -36,6 +36,7 @@ export function App() {
     modals,
     startMenuOpen,
     volumeOpen,
+    themeMenuOpen,
     toastMsg,
     printUrl,
     config,
@@ -64,7 +65,7 @@ export function App() {
 
       <BootSplash bootState={bootState} />
 
-      <main id="xpDesktop" className="xp-desktop">
+      <main id="xpDesktop" className="xp-desktop" data-ui-theme={config.uiTheme || 'xp'}>
         <DesktopWorkspace
           commentsCount={commentsState.items.length}
           galleryCount={galleryItems.length}
@@ -80,6 +81,7 @@ export function App() {
           onClearDesktopMenus={() => {
             if (startMenuOpen) actions.closeStartMenu();
             if (volumeOpen) actions.toggleVolumePopup();
+            if (themeMenuOpen) actions.closeThemeMenu();
           }}
         />
 
@@ -159,13 +161,23 @@ export function App() {
           onToggleMute={actions.toggleMute}
         />
 
+        <ThemePopup
+          open={themeMenuOpen}
+          currentTheme={config.uiTheme || 'xp'}
+          onSelectTheme={actions.setUiTheme}
+          onClose={actions.closeThemeMenu}
+        />
+
         <Taskbar
           windows={windows}
           playerState={playerState}
           startMenuOpen={startMenuOpen}
+          uiTheme={config.uiTheme || 'xp'}
+          themeMenuOpen={themeMenuOpen}
           onToggleStart={actions.toggleStartMenu}
           onToggleWindow={actions.toggleWindowFromTaskbar}
           onToggleVolume={actions.toggleVolumePopup}
+          onToggleThemeMenu={actions.toggleThemeMenu}
           onOpenSupport={() => actions.openModal('support')}
         />
       </main>
@@ -260,6 +272,8 @@ export function App() {
 
       <WhatsNewModal
         open={modals.whatsNew}
+        currentUiTheme={config.uiTheme || 'xp'}
+        onSelectUiTheme={actions.setUiTheme}
         onClose={() => actions.closeModal('whatsNew')}
         onTryItem={actions.tryReleaseFeature}
         onOpenStudio={actions.openStudioFromWhatsNew}

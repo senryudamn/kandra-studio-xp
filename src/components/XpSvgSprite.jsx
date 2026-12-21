@@ -99,6 +99,14 @@ export function XpSvgSprite() {
         <circle cx="9" cy="12" r="2.2" fill="none" stroke="currentColor" strokeWidth="1.8" />
       </symbol>
 
+      <symbol id="ico-cam-flip" viewBox="0 0 24 24">
+        <path d="M4 8.5 H8 L9.6 6 H14.4 L16 8.5 H20 V19 H4 Z" fill="none" stroke="currentColor" strokeWidth="2" strokeLinejoin="miter" />
+        <path d="M9.5 14 A3 3 0 0 1 14.2 12.2" fill="none" stroke="currentColor" strokeWidth="1.8" />
+        <polyline points="14.5,10 14.8,12.5 12.3,12.8" fill="none" stroke="currentColor" strokeWidth="1.6" />
+        <path d="M14.5 14.5 A3 3 0 0 1 9.8 16.3" fill="none" stroke="currentColor" strokeWidth="1.8" />
+        <polyline points="9.5,18.5 9.2,16 11.7,15.7" fill="none" stroke="currentColor" strokeWidth="1.6" />
+      </symbol>
+
       <symbol id="ico-ldr" viewBox="0 0 24 24">
         <rect x="2" y="5" width="8" height="14" fill="none" stroke="currentColor" strokeWidth="2" />
         <rect x="14" y="5" width="8" height="14" fill="none" stroke="currentColor" strokeWidth="2" />
@@ -233,6 +241,14 @@ export function XpSvgSprite() {
         <rect x="3" y="4" width="18" height="16" rx="1.5" fill="none" stroke="currentColor" strokeWidth="2" />
         <circle cx="8.5" cy="9.5" r="1.7" fill="currentColor" />
         <polyline points="4,17.5 9.5,12.5 13,15.5 16,12 20,17" fill="none" stroke="currentColor" strokeWidth="1.8" />
+      </symbol>
+
+      <symbol id="ico-palette" viewBox="0 0 24 24">
+        <path d="M12 3a9 9 0 1 0 0 18c1.4 0 2.3-.9 2.3-2.1 0-.6-.2-1.1-.6-1.5-.4-.4-.6-.9-.6-1.5a2 2 0 0 1 2-2h2.4A4.5 4.5 0 0 0 21 9.5C21 5.9 17 3 12 3z" fill="none" stroke="currentColor" strokeWidth="2" />
+        <circle cx="8" cy="10" r="1.2" fill="currentColor" />
+        <circle cx="11.5" cy="7.5" r="1.2" fill="currentColor" />
+        <circle cx="15.5" cy="9.5" r="1.2" fill="currentColor" />
+        <circle cx="7.5" cy="14" r="1.2" fill="currentColor" />
       </symbol>
     </svg>
   );

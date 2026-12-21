@@ -38,7 +38,13 @@ import {
   renderCamEjectStrip,
   renderCrtRetroTv,
   renderMp3WheelPlayer,
-  renderDoodleCatSketch
+  renderDoodleCatSketch,
+  renderFrutigerAqua,
+  renderLiquidChromeY2k,
+  renderAeroMediaPlayer,
+  renderScallopGingham,
+  renderPuffyDigicam,
+  renderCrimsonStampGrid
 } from './bespokeFrames.js';
 
 const BESPOKE_TEMPLATE_MAP = {
@@ -81,7 +87,19 @@ const BESPOKE_TEMPLATE_MAP = {
   'mp3-wheel-player': renderMp3WheelPlayer,
   'strip-mp3-wheel': renderMp3WheelPlayer,
   'doodle-cat-sketch': renderDoodleCatSketch,
-  'strip-doodle-sketch': renderDoodleCatSketch
+  'strip-doodle-sketch': renderDoodleCatSketch,
+  'frutiger-aqua': renderFrutigerAqua,
+  'strip-frutiger-aqua': renderFrutigerAqua,
+  'liquid-chrome': renderLiquidChromeY2k,
+  'strip-liquid-chrome': renderLiquidChromeY2k,
+  'aero-mediaplayer': renderAeroMediaPlayer,
+  'strip-aero-mediaplayer': renderAeroMediaPlayer,
+  'scallop-gingham': renderScallopGingham,
+  'strip-scallop-gingham': renderScallopGingham,
+  'puffy-digicam': renderPuffyDigicam,
+  'strip-puffy-digicam': renderPuffyDigicam,
+  'crimson-stamp-grid': renderCrimsonStampGrid,
+  'strip-crimson-stamp-grid': renderCrimsonStampGrid
 };
 
 // Area kamera 16:9 pada Mode Foto Strip (menyisakan ruang lega untuk HUD bawah & panel preview kanan)
@@ -120,7 +138,13 @@ export const PRINT_TEMPLATES = [
   { id: 'cam-eject-strip', name: 'Camera Eject Airmail', desc: 'Kamera instan atas mengeluarkan strip kertas grid', badge: 'EJECT', isPro: false },
   { id: 'crt-retro-tv', name: 'Retro Walnut TV', desc: 'Televisi tabung antika antena V & dial putar', badge: 'CH-03', isPro: false },
   { id: 'mp3-wheel-player', name: 'MP3 Click-Wheel', desc: 'Pemutar musik metalik 2005 dengan layar LCD atas', badge: 'PLAYER', isPro: false },
-  { id: 'doodle-cat-sketch', name: 'Sketchbook Kucing Ink', desc: 'Kertas catatan sky-cream dengan coretan kucing & nada', badge: 'CAT', isPro: false }
+  { id: 'doodle-cat-sketch', name: 'Sketchbook Kucing Ink', desc: 'Kertas catatan sky-cream dengan coretan kucing & nada', badge: 'CAT', isPro: false },
+  { id: 'frutiger-aqua', name: 'Frutiger Aero Aqua', desc: 'Gelombang kaca cyan-lime, buih sabun & kapsul gel 2007', badge: 'AERO', isPro: false },
+  { id: 'liquid-chrome', name: 'Liquid Chrome Y2K', desc: 'Foil perak cair Y2K, halftone mesh & mini QR cyber', badge: 'CHROME', isPro: false },
+  { id: 'aero-mediaplayer', name: 'XP Media Player 10', desc: 'Skin pemutar musik biru metalik lengkap tombol play & seekbar', badge: 'WMP10', isPro: false },
+  { id: 'scallop-gingham', name: 'Scallop Gingham Bow', desc: 'Kotak-kotak pastel lilac-pink, tepi renda & pita coquette', badge: 'GINGHAM', isPro: false },
+  { id: 'puffy-digicam', name: 'Digicam Bezel Puffy', desc: 'Bodi kamera saku titanium, jendela bidik & OSD 104-0372', badge: 'DIGICAM', isPro: false },
+  { id: 'crimson-stamp-grid', name: 'Stamp Wax Seal 2×2', desc: 'Kolase 4 foto perangko merah berlubang & segel lilin klasik', badge: 'WAX SEAL', isPro: false }
 ];
 
 // Semua 32 Tema Foto Strip Unik 100% GRATIS!
@@ -156,7 +180,13 @@ export const STRIP_TEMPLATES = [
   { id: 'strip-cam-eject', name: 'Camera Eject Airmail', desc: 'Kamera instan atas & garis pos merah-biru', isPro: false, pBg: '#f6efe2', pAcc: '#dc2626', pTxt: '#1e3a8a' },
   { id: 'strip-crt-tv', name: 'Retro Walnut TV', desc: 'Kabinet TV kayu antika & layar cembung CRT', isPro: false, pBg: '#6b4f35', pAcc: '#26211e', pTxt: '#fef3c7' },
   { id: 'strip-mp3-wheel', name: 'MP3 Click-Wheel', desc: 'Pemutar musik 2005 & tombol roda putar', isPro: false, pBg: '#e2e8f0', pAcc: '#38bdf8', pTxt: '#0f172a' },
-  { id: 'strip-doodle-sketch', name: 'Sketchbook Kucing Ink', desc: 'Kertas bergaris pastel, kucing & not balok', isPro: false, pBg: '#dbeafe', pAcc: '#111827', pTxt: '#111827' }
+  { id: 'strip-doodle-sketch', name: 'Sketchbook Kucing Ink', desc: 'Kertas bergaris pastel, kucing & not balok', isPro: false, pBg: '#dbeafe', pAcc: '#111827', pTxt: '#111827' },
+  { id: 'strip-frutiger-aqua', name: 'Frutiger Aero Aqua', desc: 'Kaca cyan-lime, gelembung & kapsul 2007', isPro: false, pBg: '#38bdf8', pAcc: '#0284c7', pTxt: '#ffffff' },
+  { id: 'strip-liquid-chrome', name: 'Liquid Chrome Y2K', desc: 'Lelehan krom perak & halftone Y2K cyber', isPro: false, pBg: '#e2e8f0', pAcc: '#0f172a', pTxt: '#0f172a' },
+  { id: 'strip-aero-mediaplayer', name: 'XP Media Player 10', desc: 'Kulit pemutar media biru metalik klasik', isPro: false, pBg: '#1e3a8a', pAcc: '#60a5fa', pTxt: '#ffffff' },
+  { id: 'strip-scallop-gingham', name: 'Scallop Gingham Bow', desc: 'Gingham pastel, tepi kerang & pita satin', isPro: false, pBg: '#fdf2f8', pAcc: '#db2777', pTxt: '#831843' },
+  { id: 'strip-puffy-digicam', name: 'Digicam Bezel Puffy', desc: 'Bodi kamera perak CCD & layar LCD retro', isPro: false, pBg: '#cbd5e1', pAcc: '#06b6d4', pTxt: '#0f172a' },
+  { id: 'strip-crimson-stamp-grid', name: 'Stamp Wax Seal', desc: 'Perangko merah bergigi & segel lilin klasik', isPro: false, pBg: '#8c161e', pAcc: '#fbf7ef', pTxt: '#8c161e' }
 ];
 
 export const BG_PATTERNS = [
@@ -179,6 +209,7 @@ export const BG_PATTERNS = [
 ];
 
 let persistentComposedCanvas = null;
+let persistentCleanComposedCanvas = null;
 
 export function getComposedSourceCanvas() {
   return persistentComposedCanvas;
@@ -308,19 +339,19 @@ export function createComposedSourceCanvas({
   ldrActive = false,
   ldrRole = null,
   ldrLayout = 'split-h',
-  ldrRoomCode = ''
+  ldrRoomCode = '',
+  showHud = true
 }) {
-  if (
-    !persistentComposedCanvas ||
-    persistentComposedCanvas.width !== width ||
-    persistentComposedCanvas.height !== height
-  ) {
-    persistentComposedCanvas = document.createElement('canvas');
-    persistentComposedCanvas.width = width;
-    persistentComposedCanvas.height = height;
+  const c = showHud
+    ? persistentComposedCanvas || (persistentComposedCanvas = document.createElement('canvas'))
+    : persistentCleanComposedCanvas ||
+      (persistentCleanComposedCanvas = document.createElement('canvas'));
+
+  if (c.width !== width || c.height !== height) {
+    c.width = width;
+    c.height = height;
   }
 
-  const c = persistentComposedCanvas;
   const ctx = c.getContext('2d');
   ctx.fillStyle = '#090d14';
   ctx.fillRect(0, 0, width, height);
@@ -372,11 +403,11 @@ export function createComposedSourceCanvas({
 
     if (ldrLayout === 'split-v') {
       drawSourceInRect(ctx, p1.src, r0.x, r0.y, r0.w, r0.h, p1.mirror, p1.boost);
-      drawSlotNameTag(ctx, r0.x, r0.y, r0.h, p1.label);
+      if (showHud) drawSlotNameTag(ctx, r0.x, r0.y, r0.h, p1.label);
 
       if (p2) {
         drawSourceInRect(ctx, p2.src, r1.x, r1.y, r1.w, r1.h, p2.mirror, p2.boost);
-        drawSlotNameTag(ctx, r1.x, r1.y, r1.h, p2.label);
+        if (showHud) drawSlotNameTag(ctx, r1.x, r1.y, r1.h, p2.label);
       } else {
         drawWaitingPartnerSlot(
           ctx,
@@ -392,15 +423,17 @@ export function createComposedSourceCanvas({
       ctx.fillRect(0, r0.h - 4, width, 8);
     } else if (ldrLayout === 'pip') {
       drawSourceInRect(ctx, p1.src, r0.x, r0.y, r0.w, r0.h, p1.mirror, p1.boost);
-      drawSlotNameTag(ctx, r0.x, r0.y, r0.h, p1.label);
+      if (showHud) drawSlotNameTag(ctx, r0.x, r0.y, r0.h, p1.label);
 
       ctx.fillStyle = '#c8c8c8';
       ctx.fillRect(r1.x - 6, r1.y - 24, r1.w + 12, r1.h + 30);
       ctx.fillStyle = '#0f766e';
       ctx.fillRect(r1.x - 4, r1.y - 22, r1.w + 8, 20);
-      ctx.fillStyle = '#ffffff';
-      ctx.font = 'bold 11px "Space Mono", monospace';
-      ctx.fillText(p2 ? 'TEMAN_1.LIVE' : 'MENUNGGU_TEMAN...', r1.x + 2, r1.y - 8);
+      if (showHud) {
+        ctx.fillStyle = '#ffffff';
+        ctx.font = 'bold 11px "Space Mono", monospace';
+        ctx.fillText(p2 ? 'TEMAN_1.LIVE' : 'MENUNGGU_TEMAN...', r1.x + 2, r1.y - 8);
+      }
 
       if (p2) {
         drawSourceInRect(ctx, p2.src, r1.x, r1.y, r1.w, r1.h, p2.mirror, p2.boost);
@@ -410,11 +443,11 @@ export function createComposedSourceCanvas({
     } else {
       // Split Kiri - Kanan berdampingan
       drawSourceInRect(ctx, p1.src, r0.x, r0.y, r0.w, r0.h, p1.mirror, p1.boost);
-      drawSlotNameTag(ctx, r0.x, r0.y, r0.h, p1.label);
+      if (showHud) drawSlotNameTag(ctx, r0.x, r0.y, r0.h, p1.label);
 
       if (p2) {
         drawSourceInRect(ctx, p2.src, r1.x, r1.y, r1.w, r1.h, p2.mirror, p2.boost);
-        drawSlotNameTag(ctx, r1.x, r1.y, r1.h, p2.label);
+        if (showHud) drawSlotNameTag(ctx, r1.x, r1.y, r1.h, p2.label);
       } else {
         drawWaitingPartnerSlot(
           ctx,
@@ -440,7 +473,7 @@ export function createComposedSourceCanvas({
       if (i < allSources.length) {
         const item = allSources[i];
         drawSourceInRect(ctx, item.src, r.x, r.y, r.w, r.h, item.mirror, item.boost);
-        drawSlotNameTag(ctx, r.x, r.y, r.h, item.label);
+        if (showHud) drawSlotNameTag(ctx, r.x, r.y, r.h, item.label);
       } else {
         drawWaitingPartnerSlot(
           ctx,
@@ -454,18 +487,6 @@ export function createComposedSourceCanvas({
       }
     }
   }
-
-  ctx.save();
-  ctx.font = 'bold 12px "Space Mono", monospace';
-  const badgeW = Math.max(178, ctx.measureText(badgeText).width + 24);
-  ctx.fillStyle = 'rgba(15, 23, 42, 0.78)';
-  ctx.fillRect(16, 16, badgeW, 26);
-  ctx.strokeStyle = '#5eead4';
-  ctx.lineWidth = 1.5;
-  ctx.strokeRect(16, 16, badgeW, 26);
-  ctx.fillStyle = '#5eead4';
-  ctx.fillText(badgeText, 26, 33);
-  ctx.restore();
 
   return c;
 }
@@ -2423,20 +2444,33 @@ export function buildFinalPrintCanvas(rawComposite, config = {}, layoutOverride,
     ctx.fillRect(padX - 4, padTop - 4, imgW + 8, imgH + 8);
     drawAndRecordPrintSlot(ctx, primaryPhoto, padX, padTop, imgW, imgH);
 
-    const darkBg = ['midnight-dark', 'starry-night', 'retro-grid', 'dark-chrome'].includes(
-      studioOptions.bgPatternId
-    );
+    const activeBg = studioOptions.bgPatternId || 'cream-paper';
+    const darkBg = ['midnight-dark', 'starry-night', 'retro-grid', 'dark-chrome'].includes(activeBg);
+    const scenicBg = activeBg === 'bliss-xp' || Boolean(studioOptions.customBgImage);
+
+    if (scenicBg) {
+      ctx.save();
+      ctx.fillStyle = 'rgba(255, 253, 248, 0.92)';
+      ctx.beginPath();
+      ctx.roundRect(padX - 20, 1020, out.width - (padX - 20) * 2, 138, 12);
+      ctx.fill();
+      ctx.strokeStyle = 'rgba(15, 23, 42, 0.14)';
+      ctx.lineWidth = 2;
+      ctx.stroke();
+      ctx.restore();
+    }
+
     ctx.fillStyle = darkBg ? '#f8fafc' : '#151922';
     ctx.font = 'bold 42px "Space Mono", monospace';
-    ctx.fillText(footerTitle, padX, 1085);
+    ctx.fillText(footerTitle, padX, 1082);
 
-    ctx.fillStyle = darkBg ? '#cbd5e1' : '#576070';
+    ctx.fillStyle = darkBg ? '#cbd5e1' : '#3f4959';
     ctx.font = '24px "Space Mono", monospace';
-    ctx.fillText(footerSub, padX, 1130);
+    ctx.fillText(footerSub, padX, 1128);
 
     if (watermarkLine) {
       ctx.textAlign = 'right';
-      ctx.fillText(watermarkLine, out.width - padX, 1130);
+      ctx.fillText(watermarkLine, out.width - padX, 1128);
       ctx.textAlign = 'left';
     }
   } else if (layout === 'coquette-ribbon') {

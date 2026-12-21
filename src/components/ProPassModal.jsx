@@ -50,7 +50,7 @@ export function ProPassModal({
 
         <div className="overflow-y-auto bg-[#ece9d8] p-3.5 flex flex-col gap-3">
           <Stepper
-            steps={['1. Salin & Traktir', '2. Cek Status', '3. Pro Aktif']}
+            steps={['Salin & Traktir', 'Cek Status', 'Pro Aktif']}
             currentStep={activeStep}
           />
 
@@ -94,9 +94,9 @@ export function ProPassModal({
                 <button
                   type="button"
                   onClick={onOpenSaweria}
-                  className="win-btn btn-support min-h-[44px] w-full text-xs font-bold"
+                  className="win-btn btn-support min-h-[44px] w-full whitespace-normal text-center leading-snug px-4 py-2.5 text-xs font-bold"
                 >
-                  ★ SALIN KODE &amp; TRAKTIR DI TRAKTEER (MIN. RP5.000)
+                  ★ SALIN KODE &amp; TRAKTIR (MIN. RP5.000)
                 </button>
 
                 <button

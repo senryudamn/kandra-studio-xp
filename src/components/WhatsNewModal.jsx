@@ -1,8 +1,16 @@
 import { useEffect, useMemo, useState } from 'react';
+import { UI_THEMES } from '../modules/config.js';
 import { CURRENT_RELEASE } from '../modules/whatsNew.js';
 import { renderFilterPreviewDataUrl, renderTemplatePreviewDataUrl } from '../modules/renderer.js';
 
-export function WhatsNewModal({ open, onClose, onTryItem, onOpenStudio }) {
+export function WhatsNewModal({
+  open,
+  currentUiTheme = 'xp',
+  onSelectUiTheme,
+  onClose,
+  onTryItem,
+  onOpenStudio
+}) {
   const [activeTab, setActiveTab] = useState('all');
 
   useEffect(() => {
@@ -29,6 +37,8 @@ export function WhatsNewModal({ open, onClose, onTryItem, onOpenStudio }) {
 
   if (!open) return null;
 
+  const features = Array.isArray(CURRENT_RELEASE.features) ? CURRENT_RELEASE.features : [];
+  const showFeatures = activeTab === 'all' || activeTab === 'features';
   const showFrames = activeTab === 'all' || activeTab === 'frames';
   const showFilters = activeTab === 'all' || activeTab === 'filters';
 
@@ -95,7 +105,16 @@ export function WhatsNewModal({ open, onClose, onTryItem, onOpenStudio }) {
               className={`win-btn ${activeTab === 'all' ? 'btn-primary active' : ''}`}
               onClick={() => setActiveTab('all')}
             >
-              Semua ({CURRENT_RELEASE.frames.length + CURRENT_RELEASE.filters.length})
+              Semua ({CURRENT_RELEASE.frames.length + CURRENT_RELEASE.filters.length + features.length})
+            </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={activeTab === 'features'}
+              className={`win-btn ${activeTab === 'features' ? 'btn-primary active' : ''}`}
+              onClick={() => setActiveTab('features')}
+            >
+              +{features.length} Fitur Baru
             </button>
             <button
               type="button"
@@ -116,6 +135,53 @@ export function WhatsNewModal({ open, onClose, onTryItem, onOpenStudio }) {
               +{CURRENT_RELEASE.filters.length} Filter Baru
             </button>
           </div>
+
+          {showFeatures && features.length > 0 && (
+            <section aria-labelledby="whatsNewFeaturesHeading" className="space-y-2">
+              <div className="flex items-center justify-between border-b border-[#aca899] pb-1">
+                <h3 id="whatsNewFeaturesHeading" className="text-[12.5px] font-mono font-bold text-[#0a246a] uppercase">
+                  Fitur &amp; Peningkatan Baru ({features.length})
+                </h3>
+                <span className="text-[11px] font-mono text-[#475569]">Langsung aktif di Studio</span>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5">
+                {features.map((feat) => (
+                  <article
+                    key={feat.id}
+                    className="bg-[#ffffff] border border-[#7f9db9] p-2.5 flex flex-col gap-1.5 shadow-[1px_1px_0_#ffffff]"
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-[10px] font-mono font-bold px-1.5 py-0.5 bg-[#0f766e] text-white">
+                        {feat.badge}
+                      </span>
+                      <span className="text-[10px] font-mono font-bold px-1.5 py-0.5 bg-[#15803d] text-white">
+                        BARU
+                      </span>
+                    </div>
+                    <h4 className="text-[12.5px] font-bold text-[#0a246a] leading-snug">{feat.name}</h4>
+                    <p className="text-[11px] text-[#334155] leading-relaxed flex-1">{feat.desc}</p>
+                    {feat.id === 'skin-switcher' && onSelectUiTheme && (
+                      <div className="flex flex-wrap gap-1 pt-1">
+                        {UI_THEMES.map((t) => (
+                          <button
+                            key={t.id}
+                            type="button"
+                            onClick={() => onSelectUiTheme(t.id)}
+                            className={`win-btn text-[10px] py-1 px-2 ${
+                              currentUiTheme === t.id ? 'btn-primary active' : ''
+                            }`}
+                          >
+                            {t.shortName}
+                          </button>
+                        ))}
+                      </div>
+                    )}
+                  </article>
+                ))}
+              </div>
+            </section>
+          )}
 
           {showFrames && (
             <section aria-labelledby="whatsNewFramesHeading" className="space-y-2.5">

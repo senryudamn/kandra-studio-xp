@@ -190,7 +190,7 @@ export function getTemplateSlotCount(templateId, { isStrip = false, cols = 2, ro
     return getCustomBlankSlotLayout(customFrameConfig).slots.length;
   }
   if (templateId === 'receipt-lyfe' || templateId === 'strip-receipt') return 5;
-  if (templateId === 'every-moment') return 4;
+  if (templateId === 'every-moment' || templateId === 'crimson-stamp-grid') return 4;
   if (templateId === 'strip-every-moment') return 6;
   if (templateId === 'newspaper-edition') return 2;
   if (templateId === 'strip-newspaper') return Math.max(2, Math.min(3, cols * rows));
@@ -224,8 +224,8 @@ export class FrameCameraFocus {
     activeSlotIdx = 0,
     zoomMode = 'focus'
   }) {
-    const safeTop = 14;
-    const safeBottom = 108;
+    const safeTop = 18;
+    const safeBottom = 22;
     const availW = Math.max(200, stageW - 44);
     const availH = Math.max(200, stageH - safeTop - safeBottom);
 
@@ -777,10 +777,10 @@ export function renderInteractiveFrameOverlay(
     ctx.fillRect(0, 0, W, H);
   }
 
-  // Gambar bingkai asli (base frame) dengan bayangan
+  // Gambar bingkai asli (base frame) dengan bayangan ringan bebas GPU/CPU blur 60fps
   ctx.save();
-  ctx.shadowColor = 'rgba(0, 0, 0, 0.58)';
-  ctx.shadowBlur = 32;
+  ctx.fillStyle = 'rgba(0, 0, 0, 0.32)';
+  ctx.fillRect(drawX + 6, drawY + 8, drawW, drawH);
   ctx.drawImage(frameCanvas, drawX, drawY, drawW, drawH);
   ctx.restore();
 

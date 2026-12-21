@@ -73,7 +73,7 @@ export function LdrModal({
 
         <div className="modal-body flex flex-col gap-3">
           <Stepper
-            steps={['1. Buat / Kode Room', '2. Kamera Aktif', '3. Foto Bareng']}
+            steps={['Buat / Kode Room', 'Kamera Aktif', 'Foto Bareng']}
             currentStep={activeStep}
           />
 

@@ -28,6 +28,11 @@ export function Dock({ items = [], className = '' }) {
               </svg>
             )}
             <span>{item.label}</span>
+            {item.kbd && (
+              <span className="hidden sm:inline font-mono text-[10px] opacity-85">
+                [{item.kbd}]
+              </span>
+            )}
           </motion.button>
         );
       })}

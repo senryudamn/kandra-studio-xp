@@ -1,5 +1,5 @@
-import { useRef } from 'react';
-import { BRAND_INFO } from '../modules/config.js';
+import { useEffect, useRef, useState } from 'react';
+import { BRAND_INFO, UI_THEMES } from '../modules/config.js';
 import { PRINT_TEMPLATES, STRIP_TEMPLATES, renderTemplatePreviewDataUrl } from '../modules/renderer.js';
 import {
   CUSTOM_BLANK_FRAME_ID,
@@ -32,8 +32,36 @@ export function BoothWindow({
 }) {
   const uploadPhotosInputRef = useRef(null);
   const uploadBgInputRef = useRef(null);
+  const toolsPopoverRef = useRef(null);
+  const [toolsMenuOpen, setToolsMenuOpen] = useState(false);
+
+  useEffect(() => {
+    if (!toolsMenuOpen) return undefined;
+    const onPointerDown = (ev) => {
+      if (toolsPopoverRef.current && !toolsPopoverRef.current.contains(ev.target)) {
+        setToolsMenuOpen(false);
+      }
+    };
+    const onKeyDown = (ev) => {
+      if (ev.key === 'Escape') setToolsMenuOpen(false);
+    };
+    window.addEventListener('pointerdown', onPointerDown);
+    window.addEventListener('keydown', onKeyDown);
+    return () => {
+      window.removeEventListener('pointerdown', onPointerDown);
+      window.removeEventListener('keydown', onKeyDown);
+    };
+  }, [toolsMenuOpen]);
 
   if (!winState.open || winState.minimized) return null;
+
+  const activeThemeMeta =
+    UI_THEMES.find((t) => t.id === (config?.uiTheme || 'xp')) || UI_THEMES[0];
+  const hasActiveAdvanceTool = Boolean(
+    customBgPreviewUrl ||
+      virtualBgState?.blurActive ||
+      (frameOutputSize?.presetId && frameOutputSize.presetId !== 'auto')
+  );
 
   const isStrip = hud.boothMode === 'strip';
   const isLiveFrame = hud.boothMode === 'frame' || hud.boothMode === 'strip';
@@ -117,7 +145,8 @@ export function BoothWindow({
           {
             id: 'undo',
             icon: 'ico-undo',
-            label: 'Batal ◇ [Z]',
+            label: 'Batal ◇',
+            kbd: 'Z',
             onClick: actions.undoLastFrame,
             disabled: hud.isShooting
           }
@@ -128,9 +157,10 @@ export function BoothWindow({
       icon: 'ico-shutter',
       label: isLiveFrame
         ? activeSlotFilled
-          ? `Foto Ulang #${activeSlotIdx + 1} [Space]`
-          : `Foto #${activeSlotIdx + 1} [Space]`
-        : 'Ambil Foto [Space]',
+          ? `Foto Ulang #${activeSlotIdx + 1}`
+          : `Foto #${activeSlotIdx + 1}`
+        : 'Ambil Foto',
+      kbd: 'Space',
       variant: 'primary',
       onClick: actions.triggerShootNow,
       disabled: hud.isShooting && !hud.isLdrGuest
@@ -257,6 +287,23 @@ export function BoothWindow({
 
           <button
             type="button"
+            className={`win-btn ${hud.cameraFacing === 'environment' && !hud.isDemoMode ? 'active' : ''}`}
+            onClick={actions.toggleCameraFacing}
+            title="Pilih Kamera Depan (Selfie) atau Kamera Belakang (HP / Tablet)"
+            aria-label={
+              hud.cameraFacing === 'environment'
+                ? 'Kamera Belakang aktif, klik untuk pindah ke Kamera Depan'
+                : 'Kamera Depan aktif, klik untuk pindah ke Kamera Belakang'
+            }
+          >
+            <svg className="ico" aria-hidden="true">
+              <use href="#ico-cam-flip" />
+            </svg>
+            <span>{hud.cameraFacing === 'environment' ? 'Belakang' : 'Depan'}</span>
+          </button>
+
+          <button
+            type="button"
             className={`win-btn ${hud.isDemoMode ? 'active' : ''}`}
             onClick={actions.toggleDemoCam}
             title="Kamera virtual untuk uji coba filter tanpa webcam"
@@ -336,115 +383,171 @@ export function BoothWindow({
                   <span>✎ Edit Kanvas Pro</span>
                 </button>
               )}
-
-              {/* Virtual Background Kamera AI (Hapus Latar Belakang Ruangan seperti Zoom!) */}
-              <button
-                type="button"
-                className={`win-btn ${customBgPreviewUrl ? 'active' : ''}`}
-                onClick={() => uploadBgInputRef.current?.click()}
-                title="Hapus latar belakang ruangan di belakang tubuhmu (seperti Zoom) & ganti dengan foto pilihanmu"
-              >
-                {customBgPreviewUrl ? (
-                  <img
-                    src={customBgPreviewUrl}
-                    alt=""
-                    className="h-4 w-4 rounded-[2px] border border-slate-400 object-cover"
-                  />
-                ) : (
-                  <svg className="ico" aria-hidden="true">
-                    <use href="#ico-image-bg" />
-                  </svg>
-                )}
-                <span>
-                  {virtualBgState?.status === 'loading' ? (
-                    'Memuat AI BG...'
-                  ) : customBgPreviewUrl ? (
-                    <>
-                      <span className="sm:hidden">Ganti BG</span>
-                      <span className="hidden sm:inline">Ganti BG Zoom</span>
-                    </>
-                  ) : (
-                    <>
-                      <span className="sm:hidden">BG Zoom</span>
-                      <span className="hidden sm:inline">BG Kamera (Zoom)</span>
-                    </>
-                  )}
-                </span>
-              </button>
-
-              <button
-                type="button"
-                className={`win-btn ${virtualBgState?.blurActive ? 'active' : ''}`}
-                onClick={actions.toggleVirtualBgBlur}
-                title="Buramkan latar belakang ruangan di belakang tubuhmu (Bokeh seperti Zoom)"
-              >
-                <span>Blur BG</span>
-              </button>
-
-              {(customBgPreviewUrl || virtualBgState?.blurActive) && (
-                <button
-                  type="button"
-                  className="win-btn btn-danger"
-                  onClick={actions.clearCustomBackground}
-                  title="Matikan latar virtual & kembali ke latar asli kamera"
-                >
-                  <span>✕ BG</span>
-                </button>
-              )}
-
-              {/* Pengatur Ukuran Output Bingkai (GRATIS untuk semua bingkai) */}
-              <label className="sr-only" htmlFor="hudFrameSizeSelect">
-                Ukuran Output Bingkai
-              </label>
-              <select
-                id="hudFrameSizeSelect"
-                className="hud-select"
-                value={frameOutputSize?.presetId || 'auto'}
-                onChange={(e) => actions.updateFrameOutputSize({ presetId: e.target.value })}
-                title="Atur ukuran hasil cetak bingkai secara bebas (Gratis)"
-              >
-                {FRAME_SIZE_PRESETS.map((p) => (
-                  <option key={p.id} value={p.id}>
-                    {p.label}
-                  </option>
-                ))}
-              </select>
-
-              {frameOutputSize?.presetId === 'custom-px' && (
-                <div className="inline-flex items-center gap-1 rounded border border-[#7f9db9] bg-white px-1.5 py-0.5 font-mono text-[10px]">
-                  <input
-                    type="number"
-                    min="360"
-                    max="3000"
-                    step="20"
-                    aria-label="Lebar bingkai px"
-                    className="w-12 border-none bg-transparent text-center font-bold text-[#0f172a] outline-none"
-                    value={frameOutputSize.width}
-                    onChange={(e) =>
-                      actions.updateFrameOutputSize({ width: Number(e.target.value) || 1200 })
-                    }
-                  />
-                  <span>×</span>
-                  <input
-                    type="number"
-                    min="360"
-                    max="3600"
-                    step="20"
-                    aria-label="Tinggi bingkai px"
-                    className="w-12 border-none bg-transparent text-center font-bold text-[#0f172a] outline-none"
-                    value={frameOutputSize.height}
-                    onChange={(e) =>
-                      actions.updateFrameOutputSize({ height: Number(e.target.value) || 1600 })
-                    }
-                  />
-                  <span className="text-slate-500">px</span>
-                </div>
-              )}
             </>
           )}
         </div>
 
         <div className="booth-toolbar-group ml-auto">
+          <div className="booth-tools-wrap" ref={toolsPopoverRef}>
+            <button
+              type="button"
+              id="btnBoothToolsPopover"
+              className={`win-btn ${toolsMenuOpen || hasActiveAdvanceTool ? 'active' : ''}`}
+              aria-expanded={toolsMenuOpen}
+              aria-haspopup="dialog"
+              onClick={() => setToolsMenuOpen((v) => !v)}
+              title="Latar Virtual Kamera (BG Zoom), Blur BG, Ukuran Output Bingkai & Pengaturan"
+            >
+              {customBgPreviewUrl ? (
+                <img
+                  src={customBgPreviewUrl}
+                  alt=""
+                  className="h-4 w-4 rounded-[2px] border border-slate-400 object-cover"
+                />
+              ) : (
+                <svg className="ico" aria-hidden="true">
+                  <use href="#ico-image-bg" />
+                </svg>
+              )}
+              <span>Alat &amp; BG</span>
+              {hasActiveAdvanceTool && (
+                <span className="ml-0.5 inline-block h-1.5 w-1.5 rounded-full bg-emerald-500" aria-hidden="true" />
+              )}
+            </button>
+
+            {toolsMenuOpen && (
+              <div className="booth-tools-popover" role="dialog" aria-label="Alat Lanjutan & Latar Virtual">
+                {!hud.isLdrGuest && (
+                  <>
+                    <div className="text-[10.5px] font-bold tracking-wide uppercase opacity-80">
+                      Latar Virtual Kamera (AI BG)
+                    </div>
+                    <div className="flex flex-wrap gap-1.5">
+                      <button
+                        type="button"
+                        className={`win-btn flex-1 ${customBgPreviewUrl ? 'active' : ''}`}
+                        onClick={() => uploadBgInputRef.current?.click()}
+                      >
+                        <svg className="ico" aria-hidden="true">
+                          <use href="#ico-image-bg" />
+                        </svg>
+                        <span>
+                          {virtualBgState?.status === 'loading'
+                            ? 'Memuat AI BG...'
+                            : customBgPreviewUrl
+                              ? 'Ganti BG Foto'
+                              : 'Pilih BG Foto'}
+                        </span>
+                      </button>
+
+                      <button
+                        type="button"
+                        className={`win-btn ${virtualBgState?.blurActive ? 'active' : ''}`}
+                        onClick={actions.toggleVirtualBgBlur}
+                      >
+                        <span>{virtualBgState?.blurActive ? '✓ Blur BG' : 'Blur BG'}</span>
+                      </button>
+
+                      {(customBgPreviewUrl || virtualBgState?.blurActive) && (
+                        <button
+                          type="button"
+                          className="win-btn btn-danger"
+                          onClick={actions.clearCustomBackground}
+                          title="Matikan latar virtual & kembali ke latar asli kamera"
+                        >
+                          <span>✕ BG</span>
+                        </button>
+                      )}
+                    </div>
+
+                    <hr className="border-t border-black/15" />
+
+                    <div className="text-[10.5px] font-bold tracking-wide uppercase opacity-80">
+                      Ukuran Output Cetak
+                    </div>
+                    <div className="flex flex-col gap-1.5">
+                      <label className="sr-only" htmlFor="hudFrameSizeSelect">
+                        Ukuran Output Bingkai
+                      </label>
+                      <select
+                        id="hudFrameSizeSelect"
+                        className="hud-select w-full"
+                        value={frameOutputSize?.presetId || 'auto'}
+                        onChange={(e) => actions.updateFrameOutputSize({ presetId: e.target.value })}
+                      >
+                        {FRAME_SIZE_PRESETS.map((p) => (
+                          <option key={p.id} value={p.id}>
+                            {p.label}
+                          </option>
+                        ))}
+                      </select>
+
+                      {frameOutputSize?.presetId === 'custom-px' && (
+                        <div className="inline-flex items-center justify-between gap-1 rounded border border-[#7f9db9] bg-white px-2 py-1 font-mono text-[10.5px] text-[#0f172a]">
+                          <input
+                            type="number"
+                            min="360"
+                            max="3000"
+                            step="20"
+                            aria-label="Lebar bingkai px"
+                            className="w-16 border-none bg-transparent text-center font-bold text-[#0f172a] outline-none"
+                            value={frameOutputSize.width}
+                            onChange={(e) =>
+                              actions.updateFrameOutputSize({ width: Number(e.target.value) || 1200 })
+                            }
+                          />
+                          <span>×</span>
+                          <input
+                            type="number"
+                            min="360"
+                            max="3600"
+                            step="20"
+                            aria-label="Tinggi bingkai px"
+                            className="w-16 border-none bg-transparent text-center font-bold text-[#0f172a] outline-none"
+                            value={frameOutputSize.height}
+                            onChange={(e) =>
+                              actions.updateFrameOutputSize({ height: Number(e.target.value) || 1600 })
+                            }
+                          />
+                          <span className="text-slate-500">px</span>
+                        </div>
+                      )}
+                    </div>
+
+                    <hr className="border-t border-black/15" />
+                  </>
+                )}
+
+                <button
+                  type="button"
+                  className="win-btn w-full justify-center"
+                  onClick={() => {
+                    setToolsMenuOpen(false);
+                    actions.openModal('setup');
+                  }}
+                >
+                  <svg className="ico" aria-hidden="true">
+                    <use href="#ico-setup" />
+                  </svg>
+                  <span>Pengaturan Kamera, Gestur &amp; Tema</span>
+                </button>
+              </div>
+            )}
+          </div>
+
+          <button
+            type="button"
+            id="btnToolbarTheme"
+            className="win-btn"
+            onClick={actions.toggleThemeMenu}
+            title={`Ganti tema tampilan studio (aktif: ${activeThemeMeta.name})`}
+          >
+            <svg className="ico" aria-hidden="true">
+              <use href="#ico-palette" />
+            </svg>
+            <span className="hidden sm:inline">{activeThemeMeta.shortName}</span>
+          </button>
+
           <button
             type="button"
             className={`win-btn btn-ldr ${hud.isLdrActive ? 'active' : ''}`}
@@ -469,18 +572,6 @@ export function BoothWindow({
 
           <button
             type="button"
-            className="win-btn"
-            onClick={() => actions.openModal('setup')}
-            aria-label="Buka Pengaturan Kamera dan Gestur"
-          >
-            <svg className="ico" aria-hidden="true">
-              <use href="#ico-setup" />
-            </svg>
-            <span className="hidden lg:inline">Atur</span>
-          </button>
-
-          <button
-            type="button"
             className={`win-btn ${isPro ? 'btn-primary' : 'btn-support'}`}
             onClick={() => actions.openProModal('')}
           >
@@ -494,16 +585,18 @@ export function BoothWindow({
 
       {/* Stage Kamera & Canvas Live 60FPS */}
       <div className="stage-wrapper">
-        <canvas
-          id="stageCanvas"
-          ref={stageCanvasRef}
-          width={1280}
-          height={720}
-          onPointerDown={actions.onStagePointerDown}
-          onPointerMove={actions.onStagePointerMove}
-          onWheel={actions.onStageWheel}
-          style={{ cursor: isLiveFrame ? 'pointer' : 'crosshair' }}
-        />
+        <div className="stage-canvas-box">
+          <canvas
+            id="stageCanvas"
+            ref={stageCanvasRef}
+            width={1280}
+            height={720}
+            onPointerDown={actions.onStagePointerDown}
+            onPointerMove={actions.onStagePointerMove}
+            onWheel={actions.onStageWheel}
+            style={{ cursor: isLiveFrame ? 'pointer' : 'crosshair' }}
+          />
+        </div>
 
         <div className="stage-hud-bottom">
           {/* Bar Navigasi Slot Bebas (Pindah Foto #1..#5 / Upload Foto / Hapus Slot) */}
@@ -559,21 +652,30 @@ export function BoothWindow({
           )}
 
           <div className="hud-guide-text" role="status" aria-live="polite">
-            <div className="flex flex-wrap items-center justify-center sm:justify-between gap-x-2 gap-y-0.5 text-[10.5px] font-mono">
-              <span className="font-bold text-[#a7f432] break-words">{hud.prompt}</span>
-              <span className="text-[#93c5fd] break-words">
-                Filter Awal: <strong>{hud.baseFilterName || hud.filterName}</strong>
+            <div className="flex flex-wrap items-center justify-center sm:justify-between gap-x-4 gap-y-1 text-[10.5px] font-mono">
+              <span className="font-bold text-[#a7f432] break-words leading-snug">{hud.prompt}</span>
+              <span className="inline-flex flex-wrap items-center gap-1 rounded-[3px] border border-slate-700 bg-slate-900/90 px-2 py-0.5 text-[#bae6fd] break-words">
+                <span>
+                  Filter: <strong className="text-white">{hud.baseFilterName || hud.filterName}</strong>
+                </span>
                 {hud.hasActiveFrame && (
                   <>
-                    {' '}
-                    | ◇: <strong className="text-[#a7f432]">{hud.filterName}</strong>
+                    <span className="opacity-50">|</span>
+                    <span>
+                      ◇: <strong className="text-[#a7f432]">{hud.filterName}</strong>
+                    </span>
                   </>
-                )}{' '}
-                | Bingkai:{' '}
-                <strong>{activeFrameMeta.name.replace(' ★', '')}</strong> |{' '}
-                {isLiveFrame
-                  ? `Slot: ${filledSlotCount}/${slotCount}`
-                  : `${hud.frameCount}/${hud.maxFrames}`}
+                )}
+                <span className="opacity-50">|</span>
+                <span>
+                  Bingkai: <strong className="text-white">{activeFrameMeta.name.replace(' ★', '')}</strong>
+                </span>
+                <span className="opacity-50">|</span>
+                <span>
+                  {isLiveFrame
+                    ? `Slot ${filledSlotCount}/${slotCount}`
+                    : `${hud.frameCount}/${hud.maxFrames}`}
+                </span>
               </span>
             </div>
           </div>
