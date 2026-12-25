@@ -16,6 +16,7 @@ import {
   clampNormCorners,
   computeReelTimeline,
   computeTargetQuadPx,
+  drawPhotoInQuad,
   extractGalleryPhotoSources,
   getAspectPreset,
   getBorderThicknessPx,
@@ -456,13 +457,31 @@ export function ReelsWindow({
       ctx.save();
       if (activeStyle.usesTargetBox) {
         const quad = computeTargetQuadPx(photos[selectedIdx], innerRect);
+        if (photos.length >= 2) {
+          const prevIdx = (selectedIdx - 1 + photos.length) % photos.length;
+          const prevPhoto = photos[prevIdx];
+          const prevImg = prevPhoto?.isVideo ? prevPhoto.video : prevPhoto?.canvas;
+          if (prevImg) {
+            ctx.save();
+            ctx.globalAlpha = 0.42;
+            drawPhotoInQuad(ctx, prevImg, quad, {
+              fitMode,
+              matteColor: frameColor,
+              refW: innerRect.w,
+              refH: innerRect.h,
+              isVideo: Boolean(prevPhoto?.isVideo),
+              steps: 6
+            });
+            ctx.restore();
+          }
+        }
         ctx.beginPath();
         ctx.moveTo(quad[0].x, quad[0].y);
         ctx.lineTo(quad[1].x, quad[1].y);
         ctx.lineTo(quad[2].x, quad[2].y);
         ctx.lineTo(quad[3].x, quad[3].y);
         ctx.closePath();
-        ctx.fillStyle = 'rgba(167, 244, 50, 0.16)';
+        ctx.fillStyle = 'rgba(167, 244, 50, 0.14)';
         ctx.fill();
         ctx.strokeStyle = '#a7f432';
         ctx.lineWidth = 4;
@@ -490,10 +509,22 @@ export function ReelsWindow({
         ctx.lineWidth = 3;
         ctx.stroke();
 
-        // 4 interactive numbered corner handles
+        // 4 interactive numbered corner handles (vertex crosshair can flush to [0, 1] edge, badge stays visible)
+        const minBadgeX = innerRect.x + 17;
+        const maxBadgeX = innerRect.x + innerRect.w - 17;
+        const minBadgeY = innerRect.y + 17;
+        const maxBadgeY = innerRect.y + innerRect.h - 17;
         quad.forEach((pt, idx) => {
+          const bx = Math.max(minBadgeX, Math.min(maxBadgeX, pt.x));
+          const by = Math.max(minBadgeY, Math.min(maxBadgeY, pt.y));
+
           ctx.beginPath();
-          ctx.arc(pt.x, pt.y, 16, 0, Math.PI * 2);
+          ctx.arc(pt.x, pt.y, 4, 0, Math.PI * 2);
+          ctx.fillStyle = '#0f172a';
+          ctx.fill();
+
+          ctx.beginPath();
+          ctx.arc(bx, by, 15, 0, Math.PI * 2);
           ctx.fillStyle = '#a7f432';
           ctx.fill();
           ctx.lineWidth = 3;
@@ -504,7 +535,7 @@ export function ReelsWindow({
           ctx.font = 'bold 14px monospace';
           ctx.textAlign = 'center';
           ctx.textBaseline = 'middle';
-          ctx.fillText(String(idx + 1), pt.x, pt.y + 1);
+          ctx.fillText(String(idx + 1), bx, by + 1);
         });
       } else {
         const fx = innerRect.x + innerRect.w * photos[selectedIdx].focusPoint.cx;
@@ -756,8 +787,8 @@ export function ReelsWindow({
     return {
       px,
       py,
-      nx: Math.max(0.02, Math.min(0.98, (px - borderPx) / innerRect.w)),
-      ny: Math.max(0.02, Math.min(0.98, (py - borderPx) / innerRect.h)),
+      nx: Math.max(0, Math.min(1, (px - borderPx) / innerRect.w)),
+      ny: Math.max(0, Math.min(1, (py - borderPx) / innerRect.h)),
       innerRect
     };
   };
@@ -868,8 +899,8 @@ export function ReelsWindow({
           const maxX = Math.max(...cur.map((c) => c.x));
           const minY = Math.min(...cur.map((c) => c.y));
           const maxY = Math.max(...cur.map((c) => c.y));
-          const clampedDx = Math.max(0.02 - minX, Math.min(0.98 - maxX, dx));
-          const clampedDy = Math.max(0.02 - minY, Math.min(0.98 - maxY, dy));
+          const clampedDx = Math.max(0 - minX, Math.min(1 - maxX, dx));
+          const clampedDy = Math.max(0 - minY, Math.min(1 - maxY, dy));
           return {
             ...p,
             targetCorners: cur.map((c) => ({ x: c.x + clampedDx, y: c.y + clampedDy }))

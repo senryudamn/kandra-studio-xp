@@ -29,6 +29,8 @@ import {
   extractGalleryPhotoSources,
   computeTargetRectPx,
   computeTargetQuadPx,
+  computeTargetQuadInQuad,
+  drawPhotoInQuad,
   computeCarouselScrollX,
   computeTileSourceSlice,
   isCarouselVideoStyle,
@@ -266,7 +268,7 @@ function createMockCtx() {
       ops.push({ type: 'strokeRect', x, y, w, h });
     },
     drawImage(img, sx, sy, sw, sh, dx, dy, dw, dh) {
-      ops.push({ type: 'drawImage', alpha: this.globalAlpha, filter: this.filter, dx, dy, dw, dh });
+      ops.push({ type: 'drawImage', alpha: this.globalAlpha, filter: this.filter, sx, sy, sw, sh, dx, dy, dw, dh });
     }
   };
 }
@@ -666,4 +668,62 @@ test('droste-pip with borderThickness none (Tanpa Bingkai) draws zero white bord
     String(s.strokeStyle).toLowerCase().includes('#fff')
   );
   assert.equal(hasWhiteStroke, false, `Tanpa Bingkai must never draw white edge borders, got ${JSON.stringify(strokes)}`);
+});
+
+test('clampNormCorners allows edge-flush [0, 1] placement without artificial margin', () => {
+  const flushCorners = [
+    { x: 0, y: 0 },
+    { x: 1, y: 0 },
+    { x: 1, y: 1 },
+    { x: 0, y: 1 }
+  ];
+  const clamped = clampNormCorners(flushCorners);
+  assert.deepEqual(clamped, flushCorners, 'Corners must reach exact [0, 1] edges');
+});
+
+test('droste-pip preserves reference frame framing (no re-crop drift) and perspective homography across nested depths', () => {
+  // Portrait innerRect 800x1000 (aspect 0.8), source image is 1600x1000 landscape (should cover-crop to sw=800, sh=1000 -> sx=400).
+  // Wide destQuad (700x250): must keep 800x1000 crop (sx=400, sw=800), NOT re-crop to 700x250 (sx=0, sw=1600)!
+  const ctx = createMockCtx();
+  const wideRectQuad = [
+    { x: 50, y: 350 },
+    { x: 750, y: 350 },
+    { x: 750, y: 600 },
+    { x: 50, y: 600 }
+  ];
+  const landscapeImg = { width: 1600, height: 1000 };
+  drawPhotoInQuad(ctx, landscapeImg, wideRectQuad, {
+    fitMode: 'cover',
+    refW: 800,
+    refH: 1000
+  });
+  const imgDraws = ctx.ops.filter((op) => op.type === 'drawImage');
+  assert.equal(imgDraws.length, 1);
+  assert.equal(imgDraws[0].sw, 800, `Expected 4:5 reference crop width 800, got ${imgDraws[0].sw} (re-crop drift bug!)`);
+  assert.equal(imgDraws[0].sx, 400, `Expected centered sx=400, got ${imgDraws[0].sx}`);
+
+  // Also test perspective homography for nested quad: center point (0.5, 0.5) inside a perspective trapezoid
+  // must lie at exact intersection of trapezoid diagonals (projective invariance), unlike bilinear midpoint!
+  const trapQuad = [
+    { x: 300, y: 100 }, // TL narrow top
+    { x: 500, y: 100 }, // TR narrow top
+    { x: 800, y: 600 }, // BR wide bottom
+    { x: 0, y: 600 }    // BL wide bottom
+  ];
+  const centerPhoto = {
+    targetCorners: [
+      { x: 0.5, y: 0.5 },
+      { x: 0.5, y: 0.5 },
+      { x: 0.5, y: 0.5 },
+      { x: 0.5, y: 0.5 }
+    ]
+  };
+  const projected = computeTargetQuadInQuad(centerPhoto, trapQuad);
+  // Diagonal intersection of (300,100)-(800,600) and (500,100)-(0,600):
+  // Top width = 200, Bottom width = 800 -> ratio 1:4 from top to bottom -> y = 100 + (500 * 1 / 5) = 200!
+  // Bilinear midpoint would give y = 350 (150px wrong!). Homography gives y = 200!
+  assert.ok(
+    Math.abs(projected[0].y - 200) < 1,
+    `Expected true perspective vanishing-point intersection y=200, got y=${projected[0].y}`
+  );
 });

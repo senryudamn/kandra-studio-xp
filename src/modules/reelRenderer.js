@@ -298,10 +298,10 @@ export function boxToNormCorners(box = {}) {
   const safe = clampNormBox(box);
   const hw = safe.scale * 0.5;
   const hh = safe.scale * 0.5;
-  const x0 = Math.max(0.02, safe.cx - hw);
-  const x1 = Math.min(0.98, safe.cx + hw);
-  const y0 = Math.max(0.02, safe.cy - hh);
-  const y1 = Math.min(0.98, safe.cy + hh);
+  const x0 = Math.max(0, safe.cx - hw);
+  const x1 = Math.min(1, safe.cx + hw);
+  const y0 = Math.max(0, safe.cy - hh);
+  const y1 = Math.min(1, safe.cy + hh);
   return [
     { x: x0, y: y0 },
     { x: x1, y: y0 },
@@ -319,8 +319,8 @@ export function clampNormCorners(corners, fallbackBox) {
     const x = Number.isFinite(Number(pt?.x)) ? Number(pt.x) : def.x;
     const y = Number.isFinite(Number(pt?.y)) ? Number(pt.y) : def.y;
     return {
-      x: Math.max(0.02, Math.min(0.98, x)),
-      y: Math.max(0.02, Math.min(0.98, y))
+      x: Math.max(0, Math.min(1, x)),
+      y: Math.max(0, Math.min(1, y))
     };
   });
 }
@@ -572,9 +572,53 @@ function bilerpPoint(quad, u, v) {
   };
 }
 
-function computeTargetQuadInQuad(photo, outerQuad) {
+function solveQuadHomography(quad) {
+  const [p0, p1, p2, p3] = quad;
+  const dx1 = p1.x - p2.x;
+  const dx2 = p3.x - p2.x;
+  const dx3 = p0.x - p1.x + p2.x - p3.x;
+  const dy1 = p1.y - p2.y;
+  const dy2 = p3.y - p2.y;
+  const dy3 = p0.y - p1.y + p2.y - p3.y;
+
+  let g = 0;
+  let h = 0;
+  if (Math.abs(dx3) > 1e-6 || Math.abs(dy3) > 1e-6) {
+    const det = dx1 * dy2 - dx2 * dy1;
+    if (Math.abs(det) < 1e-6) return null;
+    g = (dx3 * dy2 - dx2 * dy3) / det;
+    h = (dx1 * dy3 - dx3 * dy1) / det;
+  }
+
+  return {
+    a: p1.x - p0.x + g * p1.x,
+    b: p3.x - p0.x + h * p3.x,
+    c: p0.x,
+    d: p1.y - p0.y + g * p1.y,
+    e: p3.y - p0.y + h * p3.y,
+    f: p0.y,
+    g,
+    h
+  };
+}
+
+function projectQuadPoint(quad, homography, u, v) {
+  if (homography) {
+    const w = homography.g * u + homography.h * v + 1;
+    if (w > 0.05) {
+      return {
+        x: (homography.a * u + homography.b * v + homography.c) / w,
+        y: (homography.d * u + homography.e * v + homography.f) / w
+      };
+    }
+  }
+  return bilerpPoint(quad, u, v);
+}
+
+export function computeTargetQuadInQuad(photo, outerQuad) {
   const normCorners = clampNormCorners(photo?.targetCorners, photo?.targetBox);
-  return normCorners.map((pt) => bilerpPoint(outerQuad, pt.x, pt.y));
+  const homography = solveQuadHomography(outerQuad);
+  return normCorners.map((pt) => projectQuadPoint(outerQuad, homography, pt.x, pt.y));
 }
 
 function lerpQuad(quadA, quadB, t) {
@@ -690,38 +734,54 @@ export function drawPhotoInQuad(
   ctx,
   img,
   quad,
-  { fitMode = 'cover', matteColor = '#111318', filterCss = 'none', isVideo = false, steps = 5 } = {}
+  { fitMode = 'cover', matteColor = '#111318', filterCss = 'none', isVideo = false, steps = 6, refW = 0, refH = 0 } = {}
 ) {
   if (!img || !Array.isArray(quad) || quad.length !== 4) return;
   const [tl, tr, br, bl] = quad;
   const avgW = Math.max(8, (Math.hypot(tr.x - tl.x, tr.y - tl.y) + Math.hypot(br.x - bl.x, br.y - bl.y)) * 0.5);
   const avgH = Math.max(8, (Math.hypot(bl.x - tl.x, br.y - tl.y) + Math.hypot(br.x - tr.x, br.y - tr.y)) * 0.5);
+  const frameW = refW > 0 ? Math.max(8, Math.round(refW)) : Math.round(avgW);
+  const frameH = refH > 0 ? Math.max(8, Math.round(refH)) : Math.round(avgH);
 
-  if (isAxisAlignedRectQuad(quad)) {
-    drawPhotoInRect(
-      ctx,
-      img,
-      { x: tl.x, y: tl.y, w: tr.x - tl.x, h: bl.y - tl.y },
-      { fitMode, matteColor, filterCss, isVideo }
-    );
-    return;
-  }
-
-  // Use pre-filtered cached source for static photos to avoid N*N CSS shader passes per triangle
+  // Use pre-filtered source staged at exact reference canvas framing (refW x refH) so nested
+  // images never re-crop or drift when placed inside quads of different aspect ratios.
   let drawImg = img;
   let spec;
   const cachedSrc = !isVideo
-    ? getStagedSourceCanvas({ isVideo: false }, img, Math.round(avgW * 1.4), Math.round(avgH * 1.4), fitMode, filterCss, matteColor)
+    ? getStagedSourceCanvas({ isVideo: false }, img, frameW, frameH, fitMode, filterCss, matteColor)
     : null;
   if (cachedSrc) {
     drawImg = cachedSrc;
-    spec = { sx: 0, sy: 0, sw: cachedSrc.width, sh: cachedSrc.height };
+    spec = { sx: 0, sy: 0, sw: cachedSrc.width, sh: cachedSrc.height, dx: 0, dy: 0, dw: cachedSrc.width, dh: cachedSrc.height };
   } else {
     const dims = getSourceDims(img);
     spec =
       fitMode === 'contain'
-        ? computeContainRect(dims.w, dims.h, 0, 0, avgW, avgH)
-        : computeCoverRect(dims.w, dims.h, 0, 0, avgW, avgH);
+        ? computeContainRect(dims.w, dims.h, 0, 0, frameW, frameH)
+        : computeCoverRect(dims.w, dims.h, 0, 0, frameW, frameH);
+  }
+
+  if (isAxisAlignedRectQuad(quad)) {
+    const qw = Math.max(1, tr.x - tl.x);
+    const qh = Math.max(1, bl.y - tl.y);
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(tl.x, tl.y, qw, qh);
+    ctx.clip();
+    if (fitMode === 'contain' && !cachedSrc) {
+      ctx.fillStyle = matteColor;
+      ctx.fillRect(tl.x, tl.y, qw, qh);
+    }
+    if (!cachedSrc && 'filter' in ctx && filterCss !== 'none') {
+      ctx.filter = filterCss;
+    }
+    const dx = tl.x + ((spec.dx ?? 0) / frameW) * qw;
+    const dy = tl.y + ((spec.dy ?? 0) / frameH) * qh;
+    const dw = ((spec.dw ?? frameW) / frameW) * qw;
+    const dh = ((spec.dh ?? frameH) / frameH) * qh;
+    ctx.drawImage(drawImg, spec.sx, spec.sy, spec.sw, spec.sh, dx, dy, dw, dh);
+    ctx.restore();
+    return;
   }
 
   ctx.save();
@@ -740,21 +800,43 @@ export function drawPhotoInQuad(
     ctx.filter = filterCss;
   }
 
-  for (let iv = 0; iv < steps; iv += 1) {
-    const v0 = iv / steps;
-    const v1 = (iv + 1) / steps;
-    const sy0 = spec.sy + spec.sh * v0;
-    const sy1 = spec.sy + spec.sh * v1;
-    for (let iu = 0; iu < steps; iu += 1) {
-      const u0 = iu / steps;
-      const u1 = (iu + 1) / steps;
-      const sx0 = spec.sx + spec.sw * u0;
-      const sx1 = spec.sx + spec.sw * u1;
+  const targetQuad =
+    fitMode === 'contain' && !cachedSrc
+      ? [
+          { x: spec.dx / frameW, y: spec.dy / frameH },
+          { x: (spec.dx + spec.dw) / frameW, y: spec.dy / frameH },
+          { x: (spec.dx + spec.dw) / frameW, y: (spec.dy + spec.dh) / frameH },
+          { x: spec.dx / frameW, y: (spec.dy + spec.dh) / frameH }
+        ]
+      : [
+          { x: 0, y: 0 },
+          { x: 1, y: 0 },
+          { x: 1, y: 1 },
+          { x: 0, y: 1 }
+        ];
+  const homography = solveQuadHomography(quad);
 
-      const p00 = bilerpPoint(quad, u0, v0);
-      const p10 = bilerpPoint(quad, u1, v0);
-      const p11 = bilerpPoint(quad, u1, v1);
-      const p01 = bilerpPoint(quad, u0, v1);
+  for (let iv = 0; iv < steps; iv += 1) {
+    const tv0 = iv / steps;
+    const tv1 = (iv + 1) / steps;
+    const sy0 = spec.sy + spec.sh * tv0;
+    const sy1 = spec.sy + spec.sh * tv1;
+    const u0x0 = targetQuad[0].x + (targetQuad[3].x - targetQuad[0].x) * tv0;
+    const v0y0 = targetQuad[0].y + (targetQuad[3].y - targetQuad[0].y) * tv0;
+    const u1x1 = targetQuad[0].x + (targetQuad[3].x - targetQuad[0].x) * tv1;
+    const v1y1 = targetQuad[0].y + (targetQuad[3].y - targetQuad[0].y) * tv1;
+    const uw = targetQuad[1].x - targetQuad[0].x;
+    const vh = targetQuad[2].y - targetQuad[1].y;
+    for (let iu = 0; iu < steps; iu += 1) {
+      const tu0 = iu / steps;
+      const tu1 = (iu + 1) / steps;
+      const sx0 = spec.sx + spec.sw * tu0;
+      const sx1 = spec.sx + spec.sw * tu1;
+
+      const p00 = projectQuadPoint(quad, homography, u0x0 + uw * tu0, v0y0);
+      const p10 = projectQuadPoint(quad, homography, u0x0 + uw * tu1, v0y0);
+      const p11 = projectQuadPoint(quad, homography, u1x1 + uw * tu1, v1y1);
+      const p01 = projectQuadPoint(quad, homography, u1x1 + uw * tu0, v1y1);
 
       drawTexturedTriangle(ctx, drawImg, sx0, sy0, sx1, sy0, sx0, sy1, p00, p10, p01);
       drawTexturedTriangle(ctx, drawImg, sx1, sy0, sx1, sy1, sx0, sy1, p10, p11, p01);
@@ -879,10 +961,10 @@ function drawDrostePhotoWithInset(ctx, photos, idx, destQuad, opts, depth = 0) {
   drawPhotoInQuad(ctx, getSourceImage(photo), destQuad, {
     ...opts,
     isVideo: Boolean(photo?.isVideo),
-    steps: depth === 0 ? 5 : 3
+    steps: depth === 0 ? 7 : depth === 1 ? 5 : 4
   });
 
-  if (count >= 2 && depth < 2) {
+  if (count >= 2 && depth < 3) {
     const prevIdx = (safeIdx - 1 + count) % count;
     const insetQuad = computeTargetQuadInQuad(photo, destQuad);
     drawDrostePhotoWithInset(ctx, photos, prevIdx, insetQuad, opts, depth + 1);
@@ -2429,6 +2511,8 @@ export function renderReelFrame(ctx, state = {}) {
     frameColor,
     accentColor,
     borderPx,
+    refW: innerRect.w,
+    refH: innerRect.h,
     tileSizePx,
     randomSpeed,
     cutoutShape,

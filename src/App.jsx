@@ -76,6 +76,7 @@ export function App() {
           commentsCount={commentsState.items.length}
           galleryCount={galleryItems.length}
           isPro={proState.isPro}
+          uiTheme={config.uiTheme || 'xp'}
           activeEvent={activeEvent}
           onOpenBooth={() => actions.openWindow('booth')}
           onOpenReels={() => actions.openWindow('reels')}

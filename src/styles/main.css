@@ -383,6 +383,48 @@
   box-shadow: inset 0 12px 30px rgba(212, 255, 130, 0.25);
 }
 
+.xp-wallpaper {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+}
+
+.xp-bliss-sun {
+  position: absolute;
+  top: 7%;
+  right: 12%;
+  width: 210px;
+  height: 210px;
+  border-radius: 9999px;
+  pointer-events: none;
+  background: radial-gradient(circle, rgba(255, 255, 235, 0.72) 0%, rgba(255, 240, 180, 0) 70%);
+  opacity: 0.55;
+}
+
+.xp-bliss-hill-far {
+  position: absolute;
+  left: -12%;
+  right: -12%;
+  bottom: 24px;
+  height: 44%;
+  pointer-events: none;
+  border-radius: 52% 48% 0 0 / 60% 55% 0 0;
+  background: linear-gradient(180deg, #88d238 0%, #52a424 55%, #377a18 100%);
+}
+
+.xp-bliss-hill-near {
+  position: absolute;
+  left: -18%;
+  right: 8%;
+  bottom: 20px;
+  height: 34%;
+  pointer-events: none;
+  border-radius: 55% 65% 0 0 / 70% 80% 0 0;
+  background: linear-gradient(180deg, #74c42b 0%, #44961d 60%, #2a6b11 100%);
+  box-shadow: inset 0 12px 30px rgba(212, 255, 130, 0.25);
+}
+
 /* Desktop Shortcut Icons */
 .xp-desktop-icons {
   position: absolute;
@@ -2904,9 +2946,82 @@ html[data-ui-theme="event-natal"] .xp-bliss-sun {
 }
 html[data-ui-theme="event-natal"] .xp-bliss-hill-far {
   background: linear-gradient(180deg, #1e3d2b 0%, #142a1d 100%);
+  box-shadow: inset 0 10px 20px rgba(248, 250, 252, 0.36);
 }
 html[data-ui-theme="event-natal"] .xp-bliss-hill-near {
   background: linear-gradient(180deg, #275038 0%, #102418 100%);
+  box-shadow: inset 0 12px 26px rgba(248, 250, 252, 0.44);
+}
+
+.xp-natal-ornaments {
+  position: absolute;
+  inset: 0 0 32px 0;
+  pointer-events: none;
+  overflow: hidden;
+  z-index: 1;
+}
+
+.xp-natal-snow-layer {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+.xp-natal-snowflake {
+  position: absolute;
+  top: -16px;
+  border-radius: 9999px;
+  background: radial-gradient(circle, #ffffff 35%, rgba(255, 255, 255, 0.15) 100%);
+  box-shadow: 0 0 6px rgba(255, 255, 255, 0.55);
+  animation-name: xpNatalSnowFall;
+  animation-timing-function: linear;
+  animation-iteration-count: infinite;
+}
+
+@keyframes xpNatalSnowFall {
+  0% {
+    transform: translate3d(0, -10px, 0);
+  }
+  50% {
+    transform: translate3d(14px, 50vh, 0);
+  }
+  100% {
+    transform: translate3d(-10px, 102vh, 0);
+  }
+}
+
+.xp-natal-garland {
+  position: absolute;
+  top: 0;
+  right: 0;
+  width: min(520px, 58vw);
+  height: auto;
+  filter: drop-shadow(0 6px 14px rgba(0, 0, 0, 0.42));
+}
+
+.xp-natal-scene {
+  position: absolute;
+  right: clamp(16px, 3vw, 48px);
+  bottom: 4px;
+  width: clamp(240px, 28vw, 390px);
+  height: auto;
+  filter: drop-shadow(0 12px 24px rgba(0, 0, 0, 0.45));
+}
+
+.xp-natal-twinkle {
+  animation: xpNatalTwinkle 2.2s ease-in-out infinite alternate;
+}
+
+@keyframes xpNatalTwinkle {
+  0% { opacity: 0.45; }
+  100% { opacity: 1; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .xp-natal-snowflake,
+  .xp-natal-twinkle {
+    animation: none;
+  }
 }
 html[data-ui-theme="event-natal"] .xp-titlebar {
   background: linear-gradient(180deg, #991b1b 0%, #6b1318 65%, #450a0d 100%);
