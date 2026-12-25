@@ -1,8 +1,8 @@
 export const REEL_CANVAS_W = 1200;
 export const REEL_CANVAS_H = 800;
 export const MIN_REEL_PHOTOS = 2;
-export const MAX_REEL_PHOTOS = 12;
-export const MAX_REEL_DURATION_MS = 6000;
+export const MAX_REEL_PHOTOS = 24;
+export const MAX_REEL_DURATION_MS = 15000;
 export const REEL_MOSAIC_GRID = { cols: 24, rows: 30 };
 
 export const REEL_ASPECT_PRESETS = [
@@ -149,6 +149,7 @@ export const REEL_STYLES = [
       accentColor: '#E84A27',
       borderThickness: 'thick',
       slideMs: 1150,
+      drosteSteps: 7,
       fitMode: 'cover',
       randomSpeed: 0.8,
       cutoutShape: 'auto',
@@ -263,7 +264,7 @@ export const REEL_BORDER_THICKNESSES = [
 ];
 
 const STYLE_TRANSITION_RATIO = {
-  'droste-pip': 0.54,
+  'droste-pip': 0.68,
   'pixel-grid-mosaic': 0.62,
   'paper-stamp-cutout': 0.28,
   'hyperbloom-zine': 0.26
@@ -378,7 +379,7 @@ export function computeReelTimeline(photoCount, slideMs = 1100, styleId = 'drost
   }
   const ratio = STYLE_TRANSITION_RATIO[styleId] ?? 0.54;
   const rawTrans = Math.round(segmentMs * ratio);
-  const transitionMs = Math.max(200, Math.min(Math.floor(segmentMs * 0.65), rawTrans));
+  const transitionMs = Math.max(200, Math.min(Math.floor(segmentMs * 0.72), rawTrans));
   const holdMs = Math.max(150, segmentMs - transitionMs);
 
   return {
@@ -426,14 +427,17 @@ function easeInOutCubic(t) {
 }
 
 /**
- * Discrete stepped stop-motion progress ("patah-patah") for REEL 01 transitions.
+ * Discrete stepped stop-motion progress ("patah-patah" IG cadence) for REEL 01 transitions.
+ * Holds identical values inside each quantization bucket (~7-9 FPS feel) and jumps immediately
+ * onto the first shrink keyframe after hold ends.
  */
-export function computeSteppedProgress(t, steps = 6) {
+export function computeSteppedProgress(t, steps = 7) {
   const x = Math.max(0, Math.min(1, Number(t) || 0));
-  const count = Math.max(2, Math.round(Number(steps) || 6));
+  if (x <= 0) return 0;
+  if (x >= 1) return 1;
+  const count = Math.max(2, Math.round(Number(steps) || 7));
   const idx = Math.min(count - 1, Math.floor(x * count));
-  const u = idx / (count - 1);
-  return 0.65 * u + 0.35 * easeInOutCubic(u);
+  return (idx + 1) / (count + 1);
 }
 
 /**
@@ -993,7 +997,7 @@ function drawDrostePhotoWithInset(ctx, photos, idx, destQuad, opts, depth = 0) {
  * REEL 01: Locked-scale 4-corner optical Droste pull-back with persistent landed inset.
  */
 function renderDrosteTransition(ctx, photos, currIdx, nextIdx, innerRect, t, opts) {
-  const eased = computeSteppedProgress(t, 6);
+  const u = computeSteppedProgress(t, opts.drosteSteps ?? 7);
   const outerQuad = rectToQuad(innerRect);
   const nextPhoto = photos[nextIdx];
   const nextTargetQuad = computeTargetQuadInQuad(nextPhoto, outerQuad);
@@ -1003,8 +1007,9 @@ function renderDrosteTransition(ctx, photos, currIdx, nextIdx, innerRect, t, opt
     40,
     Math.hypot(nextTargetQuad[1].x - nextTargetQuad[0].x, nextTargetQuad[1].y - nextTargetQuad[0].y)
   );
-  const maxStartZoom = Math.min(2.8, Math.max(1.35, (innerRect.w / targetSpanW) * 0.55));
-  const nextZoom = maxStartZoom - (maxStartZoom - 1) * eased;
+  const targetRatio = Math.max(0.10, Math.min(0.85, targetSpanW / Math.max(1, innerRect.w)));
+  const maxStartZoom = Math.min(2.6, Math.max(1.4, (innerRect.w / targetSpanW) * 0.48));
+  const nextZoom = Math.pow(maxStartZoom, 1 - u);
 
   drawPhotoInRect(ctx, getSourceImage(nextPhoto), innerRect, {
     ...opts,
@@ -1014,18 +1019,21 @@ function renderDrosteTransition(ctx, photos, currIdx, nextIdx, innerRect, t, opt
     originY: targetCy
   });
 
+  // Exponential geometric shrink step: equal perceptual ratio per stop-motion click (~72% -> 56% -> 44% -> 34%...)
+  const currScale = Math.pow(targetRatio, u);
+  const geomLerp = (1 - currScale) / Math.max(1e-4, 1 - targetRatio);
   const zoomedTargetQuad = zoomQuadAround(nextTargetQuad, targetCx, targetCy, nextZoom);
-  const pipQuad = lerpQuad(outerQuad, zoomedTargetQuad, eased);
+  const pipQuad = lerpQuad(outerQuad, zoomedTargetQuad, geomLerp);
 
   drawDrostePhotoWithInset(ctx, photos, currIdx, pipQuad, opts, 0);
   if (opts.borderPx > 0) {
     ctx.save();
     traceQuadClip(ctx, pipQuad);
     ctx.strokeStyle = 'rgba(0,0,0,0.32)';
-    ctx.lineWidth = Math.max(4, Math.round(9 * eased));
+    ctx.lineWidth = Math.max(4, Math.round(9 * u));
     ctx.stroke();
     ctx.strokeStyle = opts.frameColor;
-    ctx.lineWidth = Math.max(2, Math.round(5 * eased));
+    ctx.lineWidth = Math.max(2, Math.round(5 * u));
     ctx.stroke();
     ctx.restore();
   } else {
@@ -2451,6 +2459,7 @@ export function renderReelFrame(ctx, state = {}) {
     zineLayout = 'auto',
     zineQueryText = 'hyperbl00m // kenangan.kdr',
     poeticNote = '',
+    drosteSteps = 7,
     slideMs = 1100,
     timeMs = 0,
     canvasW = REEL_CANVAS_W,
@@ -2521,7 +2530,8 @@ export function renderReelFrame(ctx, state = {}) {
     paperOutputMode,
     zineLayout,
     zineQueryText,
-    poeticNote
+    poeticNote,
+    drosteSteps
   };
 
   if (styleId === 'pixel-grid-mosaic') {

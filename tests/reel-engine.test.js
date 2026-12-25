@@ -45,7 +45,7 @@ test('REEL_STYLES includes 4 distinct non-overlapping styles with merged REEL 03
   assert.equal(REEL_CANVAS_W, 1200);
   assert.equal(REEL_CANVAS_H, 800);
   assert.equal(MIN_REEL_PHOTOS, 2);
-  assert.equal(MAX_REEL_PHOTOS, 12);
+  assert.equal(MAX_REEL_PHOTOS, 24);
   assert.equal(REEL_STYLES.length, 4);
   assert.deepEqual(
     REEL_STYLES.map((s) => s.id),
@@ -145,22 +145,25 @@ test('computeReelTimeline and sampleTimelineAt handle <2 photos, min 700ms, and 
   assert.equal(wrapSample.inTransition, true);
   assert.ok(wrapSample.transProgress > 0.8 && wrapSample.transProgress <= 1);
 
-  assert.equal(MAX_REEL_DURATION_MS, 6000);
-  const carouselCapped = computeReelTimeline(4, 9500, 'pixel-grid-mosaic');
-  assert.equal(carouselCapped.segmentMs, 6000, 'Carousel clip per video capped at max 6s');
-  const drosteCapped = computeReelTimeline(6, 2000, 'droste-pip');
-  assert.equal(drosteCapped.totalMs <= 6000, true, `Droste combined video capped at max 6s, got ${drosteCapped.totalMs}`);
+  assert.equal(MAX_REEL_DURATION_MS, 15000);
+  const carouselCapped = computeReelTimeline(4, 18500, 'pixel-grid-mosaic');
+  assert.equal(carouselCapped.segmentMs, 15000, 'Carousel clip per video capped at max 15s');
+  const drosteCapped = computeReelTimeline(18, 2000, 'droste-pip');
+  assert.equal(drosteCapped.totalMs <= 15000, true, `Droste combined video capped at max 15s, got ${drosteCapped.totalMs}`);
 });
 
 test('computeSteppedProgress produces discrete choppy stop-motion plateaus for REEL 01', () => {
-  assert.equal(computeSteppedProgress(0, 6), 0);
-  assert.equal(computeSteppedProgress(1, 6), 1);
+  assert.equal(computeSteppedProgress(0, 7), 0);
+  assert.equal(computeSteppedProgress(1, 7), 1);
+  // Bucket 0 must already jump to first stop-motion shrink beat (no frozen delay at t=0.05)
+  const firstBeat = computeSteppedProgress(0.05, 7);
+  assert.ok(firstBeat > 0 && firstBeat < 0.3, `Expected crisp first beat jump, got ${firstBeat}`);
   // Values within the same step bracket must stay identical (choppy stop-motion hold)
-  const a1 = computeSteppedProgress(0.20, 6);
-  const a2 = computeSteppedProgress(0.28, 6);
+  const a1 = computeSteppedProgress(0.20, 7);
+  const a2 = computeSteppedProgress(0.25, 7);
   assert.equal(a1, a2, 'Frames inside one stop-motion beat must hold steady');
   // Advancing across step boundary snaps cleanly to next plateau
-  const b1 = computeSteppedProgress(0.40, 6);
+  const b1 = computeSteppedProgress(0.45, 7);
   assert.ok(b1 > a2 && b1 < 1, `Expected discrete jump between steps, got ${a2} -> ${b1}`);
 });
 

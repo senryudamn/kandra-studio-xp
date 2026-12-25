@@ -314,6 +314,7 @@ export function ReelsWindow({
   const [accentColor, setAccentColor] = useState('#F59E0B');
   const [borderThickness, setBorderThickness] = useState('none');
   const [fitMode, setFitMode] = useState('cover');
+  const [drosteSteps, setDrosteSteps] = useState(7);
   const [slideMs, setSlideMs] = useState(1350);
 
   const [isPlaying, setIsPlaying] = useState(false);
@@ -345,6 +346,7 @@ export function ReelsWindow({
     setFrameColor(defaults.frameColor);
     setAccentColor(defaults.accentColor);
     setBorderThickness(defaults.borderThickness);
+    setDrosteSteps(defaults.drosteSteps ?? 7);
     setSlideMs(defaults.slideMs);
     setFitMode(defaults.fitMode);
     setRandomSpeed(defaults.randomSpeed ?? 0.8);
@@ -396,6 +398,7 @@ export function ReelsWindow({
         zineLayout,
         zineQueryText,
         poeticNote,
+        drosteSteps,
         slideMs,
         timeMs: 0,
         canvasW: canvasDims.width,
@@ -437,6 +440,7 @@ export function ReelsWindow({
         zineLayout,
         zineQueryText,
         poeticNote,
+        drosteSteps,
         slideMs,
         timeMs: renderTime,
         canvasW: canvasDims.width,
@@ -574,6 +578,7 @@ export function ReelsWindow({
     accentColor,
     borderThickness,
     fitMode,
+    drosteSteps,
     slideMs,
     timeMs,
     editTargetMode,
@@ -1219,8 +1224,8 @@ export function ReelsWindow({
                 </p>
                 <p className="mt-1 max-w-[360px] text-[11px] leading-relaxed text-slate-200">
                   {supportsVideo
-                    ? 'Upload 2 sampai 12 foto atau klip MP4 untuk Carousel Pixel Bleed & Grid (IG 4:5, 1:1, TikTok 9:16). Gratis tanpa watermark.'
-                    : 'Upload 2 sampai 12 foto atau impor langsung dari Galeri Foto Kandra Studio. Semua gaya gratis tanpa watermark.'}
+                    ? `Upload 2 sampai ${MAX_REEL_PHOTOS} foto atau klip MP4 untuk Carousel Pixel Bleed & Grid (IG 4:5, 1:1, TikTok 9:16). Gratis tanpa watermark.`
+                    : `Upload 2 sampai ${MAX_REEL_PHOTOS} foto atau impor langsung dari Galeri Foto Kandra Studio. Semua gaya gratis tanpa watermark.`}
                 </p>
                 <div className="mt-3 flex flex-wrap justify-center gap-2">
                   <button
@@ -1656,6 +1661,25 @@ export function ReelsWindow({
               </div>
             </div>
 
+            {activeStyle.usesTargetBox && (
+              <div className="pt-1 border-t border-slate-300/60">
+                <label htmlFor="reelsDrosteSteps" className="block font-mono text-[10.5px] font-bold mb-1">
+                  Ritme Patah-Patah (Stop-Motion Droste)
+                </label>
+                <select
+                  id="reelsDrosteSteps"
+                  className="win-input w-full"
+                  value={String(drosteSteps)}
+                  disabled={isExporting}
+                  onChange={(ev) => setDrosteSteps(Number(ev.target.value))}
+                >
+                  <option value="5">5 Langkah (Ekstra Patah &amp; Beat Berat)</option>
+                  <option value="7">7 Langkah (Patah-Patah Klasik IG)</option>
+                  <option value="9">9 Langkah (Patah-Patah Cepat)</option>
+                </select>
+              </div>
+            )}
+
             {activeStyle.usesCutoutShape && (
               <div className="grid grid-cols-1 gap-2 pt-1 border-t border-slate-300/60">
                 <div>
@@ -1745,7 +1769,9 @@ export function ReelsWindow({
                     onChange={(ev) => setPaperOutputMode(ev.target.value)}
                   >
                     <option value="carousel">Carousel Per Slide (Foto / MP4)</option>
-                    <option value="single">1 Video Reel Gabungan (Maks 6 detik)</option>
+                    <option value="single">
+                      1 Video Reel Gabungan (Maks {Math.round(MAX_REEL_DURATION_MS / 1000)} detik)
+                    </option>
                   </select>
                 </div>
 
@@ -1928,8 +1954,8 @@ export function ReelsWindow({
               <div className="flex items-center justify-between font-mono text-[10.5px] font-bold">
                 <label htmlFor="reelsSlideMs">
                   {supportsVideo
-                    ? 'Durasi per Video (Maks 6 detik)'
-                    : `Durasi per Foto (Total ${(timeline.totalMs / 1000).toFixed(1)}s / Maks 6s)`}
+                    ? `Durasi per Video (Maks ${Math.round(MAX_REEL_DURATION_MS / 1000)} detik)`
+                    : `Durasi per Foto (Total ${(timeline.totalMs / 1000).toFixed(1)}s / Maks ${Math.round(MAX_REEL_DURATION_MS / 1000)}s)`}
                 </label>
                 <span>{(slideMs / 1000).toFixed(2)} detik</span>
               </div>
