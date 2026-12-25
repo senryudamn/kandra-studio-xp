@@ -438,6 +438,7 @@
 .xp-art-pro-active { background: linear-gradient(135deg, #16a34a, #15803d); color: #ffffff; }
 .xp-art-support { background: linear-gradient(135deg, #fde68a, #f59e0b); color: #1c1917; border-color: #b45309; }
 .xp-art-saweria, .xp-art-trakteer { background: linear-gradient(135deg, #be1e2d, #991b1b); color: #ffffff; border-color: #fecdd3; }
+.xp-art-reel { background: linear-gradient(135deg, #c2410c, #ea580c); color: #ffffff; border-color: #fed7aa; }
 .xp-art-instagram { background: linear-gradient(135deg, #f58529 0%, #dd2a7b 52%, #8134af 100%); color: #ffffff; border-color: #fbcfe8; }
 .xp-art-tiktok { background: linear-gradient(135deg, #090d16 0%, #1e1b4b 100%); color: #ffffff; border-color: #22d3ee; }
 
@@ -486,6 +487,10 @@
   overflow: hidden;
 }
 
+.xp-window.hidden {
+  display: none !important;
+}
+
 .xp-titlebar {
   background: linear-gradient(
     180deg,
@@ -502,6 +507,17 @@
   gap: 8px;
   flex-wrap: nowrap;
   min-height: 33px;
+  cursor: grab;
+}
+
+.xp-titlebar:active {
+  cursor: grabbing;
+}
+
+@media (max-width: 960px) {
+  .xp-titlebar {
+    cursor: default;
+  }
 }
 
 .titlebar-left {
@@ -744,6 +760,211 @@
 
 .player-vol-row input {
   flex: 1;
+}
+
+/* Window: Kandra Reels 3:2 Maker */
+.win-reels {
+  position: absolute;
+  top: 14px;
+  left: 20px;
+  right: 20px;
+  bottom: 50px;
+  max-width: 1140px;
+  margin: 0 auto;
+  z-index: 23;
+}
+
+.reels-workspace {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1.35fr) minmax(300px, 0.95fr);
+  background: #ece9d8;
+}
+
+.reels-stage-col {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px;
+  border-right: 1px solid #aca899;
+  min-height: 0;
+  overflow-y: auto;
+}
+
+.reels-preview-box {
+  position: relative;
+  width: fit-content;
+  max-width: 100%;
+  margin-inline: auto;
+  background: #0b0e14;
+  border: 2px inset #6e6c64;
+  overflow: hidden;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.reels-preview-box.is-empty {
+  width: min(100%, 440px);
+  min-height: 260px;
+}
+
+.reels-preview-canvas {
+  display: block;
+  width: auto;
+  height: auto;
+  max-width: 100%;
+  max-height: clamp(220px, 50vh, 440px);
+}
+
+.reels-controls-col {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 10px;
+  overflow-y: auto;
+  min-height: 0;
+  background: #f5f3ea;
+}
+
+.reels-panel-box {
+  background: #ffffff;
+  border: 1px solid #aca899;
+  border-radius: 3px;
+  padding: 9px;
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+
+.reels-empty-overlay {
+  position: absolute;
+  inset: 0;
+  background: rgba(9, 13, 22, 0.86);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  padding: 16px;
+}
+
+.reels-loading-pill {
+  position: absolute;
+  bottom: 10px;
+  left: 50%;
+  transform: translateX(-50%);
+  background: rgba(9, 13, 22, 0.9);
+  color: #a7f432;
+  border: 1px solid #2563eb;
+  border-radius: 4px;
+  padding: 5px 12px;
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.reels-status-note {
+  border-radius: 3px;
+  border: 1px solid #95bdee;
+  background: #eef4ff;
+  color: #0a246a;
+  padding: 6px 10px;
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.reels-muted {
+  color: #475569;
+}
+
+.reels-thumb-card {
+  border: 1.5px solid #aca899;
+  border-radius: 3px;
+  background: #f8fafc;
+  padding: 4px;
+}
+
+.reels-thumb-card.active {
+  border-color: #0058e6;
+  background: #dbeafe;
+}
+
+.reels-mini-btn {
+  flex: 1;
+  min-height: 24px;
+  border: 1px solid #94a3b8;
+  border-radius: 2px;
+  background: #ffffff;
+  color: #0f172a;
+  font-family: var(--font-mono);
+  font-size: 10px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.reels-mini-btn:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+.reels-mini-del {
+  color: #b91c1c;
+}
+
+.reels-style-card {
+  text-align: left;
+  border: 1.5px solid #aca899;
+  border-radius: 4px;
+  background: #f8fafc;
+  color: #0f172a;
+  padding: 8px;
+  cursor: pointer;
+  transition: border-color 0.12s ease, background-color 0.12s ease;
+}
+
+.reels-style-card:hover:not(:disabled) {
+  border-color: #2563eb;
+}
+
+.reels-style-card.active {
+  border-color: #0058e6;
+  background: #dbeafe;
+  color: #0a246a;
+}
+
+.reels-style-badge {
+  font-family: var(--font-mono);
+  font-size: 9px;
+  font-weight: 800;
+  padding: 1px 5px;
+  border-radius: 2px;
+  background: #e2e8f0;
+  color: #0f172a;
+}
+
+.reels-style-card.active .reels-style-badge {
+  background: #0058e6;
+  color: #ffffff;
+}
+
+.win-reels button:focus-visible,
+.win-reels input:focus-visible,
+.win-reels select:focus-visible,
+#reelThankYouModal button:focus-visible,
+#reelThankYouModal a:focus-visible {
+  outline: 2px solid #2563eb;
+  outline-offset: 2px;
+}
+
+html[data-ui-theme="darkroom"] .win-reels button:focus-visible,
+html[data-ui-theme="darkroom"] .win-reels input:focus-visible,
+html[data-ui-theme="darkroom"] .win-reels select:focus-visible,
+html[data-ui-theme="darkroom"] #reelThankYouModal button:focus-visible,
+html[data-ui-theme="darkroom"] #reelThankYouModal a:focus-visible {
+  outline-color: #93c5fd;
 }
 
 /* Window: Folder Komentar Pengunjung (XP Explorer) */
@@ -1741,14 +1962,40 @@
     z-index: 48;
   }
 
-  /* Folder Komentar Pengunjung: 1 scroll mulus (form + komentar tidak terjepit) */
-  .win-comments {
+  /* Folder Komentar Pengunjung & Kandra Reels: 1 scroll mulus di layar HP */
+  .win-comments,
+  .win-reels {
     top: 8px;
     left: 8px;
     right: 8px;
     bottom: 44px;
     width: auto;
     height: auto;
+  }
+
+  .reels-workspace {
+    display: flex;
+    flex-direction: column;
+    overflow-y: auto;
+    -webkit-overflow-scrolling: touch;
+  }
+
+  .reels-stage-col {
+    border-right: 0;
+    border-bottom: 1px solid #aca899;
+    overflow: visible;
+    flex: 0 0 auto;
+  }
+
+  .reels-controls-col {
+    overflow: visible;
+    flex: 0 0 auto;
+  }
+
+  .reels-controls-col .win-btn,
+  .reels-stage-col .win-btn,
+  .reels-mini-btn {
+    min-height: 44px;
   }
 
   .explorer-addressbar {
@@ -2151,9 +2398,104 @@ html[data-ui-theme="darkroom"] .vol-popup-title {
 html[data-ui-theme="darkroom"] .modal-window,
 html[data-ui-theme="darkroom"] .modal-body,
 html[data-ui-theme="darkroom"] .about-body,
-html[data-ui-theme="darkroom"] .explorer-main {
+html[data-ui-theme="darkroom"] .explorer-main,
+html[data-ui-theme="darkroom"] .reels-workspace,
+html[data-ui-theme="darkroom"] .reels-controls-col {
   background: #161b24 !important;
   color: #f1f5f9;
+}
+
+html[data-ui-theme="darkroom"] .reels-stage-col {
+  border-color: #334155;
+}
+
+html[data-ui-theme="darkroom"] .reels-panel-box {
+  background: #1f2735;
+  border-color: #3b4b66;
+  color: #f1f5f9;
+}
+
+html[data-ui-theme="darkroom"] .reels-muted {
+  color: #cbd5e1;
+}
+
+html[data-ui-theme="darkroom"] .reels-status-note {
+  background: #1e293b;
+  border-color: #3b82f6;
+  color: #bfdbfe;
+}
+
+html[data-ui-theme="darkroom"] .reels-thumb-card,
+html[data-ui-theme="darkroom"] .reels-style-card {
+  background: #0f172a;
+  border-color: #475569;
+  color: #f1f5f9;
+}
+
+html[data-ui-theme="darkroom"] .reels-thumb-card.active,
+html[data-ui-theme="darkroom"] .reels-style-card.active {
+  background: #1e3a8a;
+  border-color: #60a5fa;
+  color: #ffffff;
+}
+
+html[data-ui-theme="darkroom"] .reels-style-badge {
+  background: #334155;
+  color: #e2e8f0;
+}
+
+html[data-ui-theme="darkroom"] .reels-mini-btn {
+  background: #1e293b;
+  border-color: #475569;
+  color: #f1f5f9;
+}
+
+html[data-ui-theme="darkroom"] .reels-mini-del {
+  color: #fca5a5;
+}
+
+html[data-ui-theme="coquette"] .reels-workspace,
+html[data-ui-theme="coquette"] .reels-controls-col {
+  background: #fdf2f8;
+}
+
+html[data-ui-theme="coquette"] .reels-panel-box {
+  background: #ffffff;
+  border-color: #f472b6;
+}
+
+html[data-ui-theme="coquette"] .reels-style-card.active,
+html[data-ui-theme="coquette"] .reels-thumb-card.active {
+  background: #fce7f3;
+  border-color: #be185d;
+  color: #500724;
+}
+
+html[data-ui-theme="coquette"] .reels-style-card.active .reels-style-badge {
+  background: #be185d;
+  color: #ffffff;
+}
+
+html[data-ui-theme="aero"] .reels-workspace,
+html[data-ui-theme="aero"] .reels-controls-col {
+  background: #e0f2fe;
+}
+
+html[data-ui-theme="aero"] .reels-panel-box {
+  background: #ffffff;
+  border-color: #7dd3fc;
+}
+
+html[data-ui-theme="aero"] .reels-style-card.active,
+html[data-ui-theme="aero"] .reels-thumb-card.active {
+  background: #e0f2fe;
+  border-color: #0284c7;
+  color: #0c4a6e;
+}
+
+html[data-ui-theme="aero"] .reels-style-card.active .reels-style-badge {
+  background: #0284c7;
+  color: #ffffff;
 }
 
 html[data-ui-theme="darkroom"] .modal-window .bg-\[\#ece9d8\],
@@ -2323,4 +2665,457 @@ html[data-ui-theme="aero"] .xp-taskbar {
 html[data-ui-theme="aero"] .xp-systray {
   background: linear-gradient(180deg, #0ea5e9 0%, #0369a1 100%);
   border-left-color: #7dd3fc;
+}
+
+/* ==================== DESKTOP EVENT BADGE, TASKBAR CLOCK & CALENDAR WINDOW ==================== */
+
+.xp-art-calendar {
+  position: relative;
+  background: linear-gradient(135deg, #fff7ed 0%, #fed7aa 100%);
+  color: #9a3412;
+  border-color: #ea580c;
+}
+
+.desktop-event-dot {
+  position: absolute;
+  top: -3px;
+  right: -3px;
+  width: 11px;
+  height: 11px;
+  border-radius: 999px;
+  border: 2px solid #ffffff;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.45);
+}
+
+.tray-clock-btn {
+  background: transparent;
+  border: 0;
+  color: inherit;
+  cursor: pointer;
+  padding: 2px 6px;
+  border-radius: 3px;
+}
+
+.tray-clock-btn:hover {
+  background: rgba(255, 255, 255, 0.16);
+}
+
+.tray-event-pill {
+  padding: 2px 7px;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.72);
+  color: #ffffff;
+  font-family: 'Space Mono', monospace;
+  font-size: 9.5px;
+  font-weight: 800;
+  letter-spacing: 0.03em;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.win-calendar {
+  position: absolute;
+  top: 22px;
+  left: min(92px, 6vw);
+  width: min(900px, calc(100vw - 24px));
+  height: min(615px, calc(100dvh - 68px));
+  z-index: 32;
+  display: flex;
+  flex-direction: column;
+}
+
+.calendar-workspace {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px;
+  background: #ece9d8;
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+}
+
+.calendar-status-banner {
+  background: #ffffff;
+  border: 1px solid #94a3b8;
+  border-left: 4px solid #0058e6;
+  border-radius: 3px;
+  padding: 8px 10px;
+}
+
+.calendar-body-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.35fr) minmax(260px, 1fr);
+  gap: 10px;
+  flex: 1;
+  min-height: 0;
+}
+
+@media (max-width: 760px) {
+  .calendar-body-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+.calendar-grid-panel {
+  background: #ffffff;
+  border: 1px solid #aca899;
+  border-radius: 3px;
+  padding: 8px;
+  display: flex;
+  flex-direction: column;
+}
+
+.calendar-weekdays {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 3px;
+  margin-bottom: 4px;
+}
+
+.calendar-weekday {
+  text-align: center;
+  font-family: 'Space Mono', monospace;
+  font-size: 10.5px;
+  font-weight: 700;
+  color: #334155;
+  padding: 3px 0;
+}
+
+.calendar-weekday.is-sun {
+  color: #b91c1c;
+}
+
+.calendar-cells {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 3px;
+  flex: 1;
+}
+
+.calendar-day-btn {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: space-between;
+  min-height: 46px;
+  padding: 4px;
+  border: 1px solid #cbd5e1;
+  border-radius: 3px;
+  background: #ffffff;
+  cursor: pointer;
+  text-align: left;
+  transition: border-color 120ms ease, background-color 120ms ease;
+}
+
+.calendar-day-btn.out-month {
+  background: #f8fafc;
+  opacity: 0.55;
+}
+
+.calendar-day-btn.in-event-window {
+  background: color-mix(in srgb, var(--ev-color, #2563eb) 10%, #ffffff);
+  border-color: color-mix(in srgb, var(--ev-color, #2563eb) 45%, #cbd5e1);
+}
+
+.calendar-day-btn.is-today {
+  border-width: 2px;
+  border-color: #0058e6;
+  box-shadow: inset 0 0 0 1px rgba(0, 88, 230, 0.25);
+}
+
+.calendar-day-btn.is-selected {
+  background: #dbeafe;
+  border-color: #1d4ed8;
+}
+
+.calendar-day-num {
+  font-family: 'Space Mono', monospace;
+  font-size: 11px;
+  font-weight: 700;
+  color: #0f172a;
+}
+
+.calendar-day-btn.is-sunday .calendar-day-num {
+  color: #b91c1c;
+}
+
+.calendar-day-pill {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  padding: 1px 4px;
+  border-radius: 2px;
+  font-family: 'Space Mono', monospace;
+  font-size: 8px;
+  font-weight: 800;
+  color: #ffffff;
+}
+
+.calendar-side-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-height: 0;
+}
+
+.calendar-agenda-list {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  max-height: 220px;
+  overflow-y: auto;
+}
+
+.calendar-agenda-item {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  width: 100%;
+  padding: 5px 6px;
+  border: 1px solid #cbd5e1;
+  border-radius: 3px;
+  background: #f8fafc;
+  font-size: 11px;
+  text-align: left;
+  cursor: pointer;
+}
+
+.calendar-agenda-item:hover {
+  border-color: #2563eb;
+  background: #eff6ff;
+}
+
+.calendar-agenda-item.is-live {
+  border-color: #15803d;
+  background: #dcfce7;
+}
+
+/* ==================== 7 TEMA WEBSITE EVENT NASIONAL & ISLAMI (PINTEREST) ==================== */
+
+/* 1. NATAL VINTAGE COZY (Burgundy Velvet, Cemara & Emas Antik) */
+html[data-ui-theme="event-natal"] .xp-desktop {
+  background: radial-gradient(circle at 50% 18%, #7f1d1d 0%, #3a0b10 72%);
+}
+html[data-ui-theme="event-natal"] .xp-bliss-sun {
+  background: radial-gradient(circle, #fef08a 0%, #c9a45c 45%, rgba(201, 164, 92, 0) 75%);
+  opacity: 0.72;
+}
+html[data-ui-theme="event-natal"] .xp-bliss-hill-far {
+  background: linear-gradient(180deg, #1e3d2b 0%, #142a1d 100%);
+}
+html[data-ui-theme="event-natal"] .xp-bliss-hill-near {
+  background: linear-gradient(180deg, #275038 0%, #102418 100%);
+}
+html[data-ui-theme="event-natal"] .xp-titlebar {
+  background: linear-gradient(180deg, #991b1b 0%, #6b1318 65%, #450a0d 100%);
+  border-bottom: 1px solid #c9a45c;
+}
+html[data-ui-theme="event-natal"] .xp-window {
+  border-color: #8b1e24;
+  background: #f5ecd8;
+}
+html[data-ui-theme="event-natal"] .xp-taskbar {
+  background: linear-gradient(180deg, #6b1318 0%, #3f0a0d 100%);
+  border-top-color: #c9a45c;
+}
+html[data-ui-theme="event-natal"] .xp-systray {
+  background: #1e3d2b;
+  border-left-color: #c9a45c;
+}
+html[data-ui-theme="event-natal"] .win-btn.btn-primary {
+  background: linear-gradient(180deg, #991b1b 0%, #6b1318 100%);
+  border-color: #c9a45c;
+}
+
+/* 2. TAHUN BARU MIDNIGHT GOLD (Obsidian Kembang Api & Emas Champagne) */
+html[data-ui-theme="event-tahun-baru"] .xp-desktop {
+  background: radial-gradient(circle at 50% 20%, #1e2438 0%, #090b12 72%);
+}
+html[data-ui-theme="event-tahun-baru"] .xp-bliss-sun {
+  background: radial-gradient(circle, #fef08a 0%, #d4af37 40%, rgba(212, 175, 55, 0) 75%);
+  opacity: 0.78;
+}
+html[data-ui-theme="event-tahun-baru"] .xp-bliss-hill-far {
+  background: #151927;
+}
+html[data-ui-theme="event-tahun-baru"] .xp-bliss-hill-near {
+  background: #0d101b;
+}
+html[data-ui-theme="event-tahun-baru"] .xp-titlebar {
+  background: linear-gradient(180deg, #27272a 0%, #121216 100%);
+  color: #fef08a;
+  border-bottom: 1px solid #d4af37;
+}
+html[data-ui-theme="event-tahun-baru"] .xp-window {
+  border-color: #b48a28;
+  background: #f6f2e9;
+}
+html[data-ui-theme="event-tahun-baru"] .xp-taskbar {
+  background: linear-gradient(180deg, #18181b 0%, #09090b 100%);
+  border-top-color: #d4af37;
+}
+html[data-ui-theme="event-tahun-baru"] .xp-systray {
+  background: #272011;
+  border-left-color: #d4af37;
+  color: #fef08a;
+}
+html[data-ui-theme="event-tahun-baru"] .win-btn.btn-primary {
+  background: linear-gradient(180deg, #d4af37 0%, #a17c17 100%);
+  color: #121216;
+}
+
+/* 3. RAMADHAN KAREEM SAGE (Ivory Hangat, Sage Lentera & Brass Gold) */
+html[data-ui-theme="event-ramadhan"] .xp-desktop {
+  background: linear-gradient(180deg, #d9e6dc 0%, #f5efe2 62%, #d7c7a5 100%);
+}
+html[data-ui-theme="event-ramadhan"] .xp-bliss-hill-far {
+  background: linear-gradient(180deg, #6e8f7b 0%, #3d6b58 100%);
+}
+html[data-ui-theme="event-ramadhan"] .xp-bliss-hill-near {
+  background: linear-gradient(180deg, #2e6b5e 0%, #1b433b 100%);
+}
+html[data-ui-theme="event-ramadhan"] .xp-titlebar {
+  background: linear-gradient(180deg, #3c7d6e 0%, #2e6b5e 100%);
+  border-bottom: 1px solid #c5a04e;
+}
+html[data-ui-theme="event-ramadhan"] .xp-window {
+  border-color: #2e6b5e;
+  background: #f5efe2;
+}
+html[data-ui-theme="event-ramadhan"] .xp-taskbar {
+  background: linear-gradient(180deg, #2e6b5e 0%, #1b433b 100%);
+  border-top-color: #c5a04e;
+}
+html[data-ui-theme="event-ramadhan"] .xp-systray {
+  background: #7c5f24;
+  border-left-color: #fde68a;
+}
+html[data-ui-theme="event-ramadhan"] .win-btn.btn-primary {
+  background: linear-gradient(180deg, #2e6b5e 0%, #1f4f45 100%);
+}
+
+/* 4. IDUL FITRI KETUPAT ZAMRUD (Emerald Zamrud, Janur Lime & Krem Suci) */
+html[data-ui-theme="event-idul-fitri"] .xp-desktop {
+  background: linear-gradient(180deg, #dcfce7 0%, #a7f3d0 55%, #16a34a 100%);
+}
+html[data-ui-theme="event-idul-fitri"] .xp-bliss-hill-far {
+  background: linear-gradient(180deg, #65a30d 0%, #3f6212 100%);
+}
+html[data-ui-theme="event-idul-fitri"] .xp-bliss-hill-near {
+  background: linear-gradient(180deg, #16a34a 0%, #14532d 100%);
+}
+html[data-ui-theme="event-idul-fitri"] .xp-titlebar {
+  background: linear-gradient(180deg, #16a34a 0%, #14532d 100%);
+  border-bottom: 1px solid #a3e635;
+}
+html[data-ui-theme="event-idul-fitri"] .xp-window {
+  border-color: #15803d;
+  background: #fbf6eb;
+}
+html[data-ui-theme="event-idul-fitri"] .xp-taskbar {
+  background: linear-gradient(180deg, #15803d 0%, #14532d 100%);
+  border-top-color: #a3e635;
+}
+html[data-ui-theme="event-idul-fitri"] .xp-systray {
+  background: #3f6212;
+  border-left-color: #bef264;
+}
+html[data-ui-theme="event-idul-fitri"] .win-btn.btn-primary {
+  background: linear-gradient(180deg, #16a34a 0%, #15803d 100%);
+}
+
+/* 5. IDUL ADHA MUBARAK (Teal Gurun, Tembaga & Sandstone) */
+html[data-ui-theme="event-idul-adha"] .xp-desktop {
+  background: linear-gradient(180deg, #fef3c7 0%, #d6b888 55%, #0f3d3e 100%);
+}
+html[data-ui-theme="event-idul-adha"] .xp-bliss-hill-far {
+  background: #0f5254;
+}
+html[data-ui-theme="event-idul-adha"] .xp-bliss-hill-near {
+  background: #0f3d3e;
+}
+html[data-ui-theme="event-idul-adha"] .xp-titlebar {
+  background: linear-gradient(180deg, #134e4a 0%, #0f3d3e 100%);
+  border-bottom: 1px solid #f59e0b;
+}
+html[data-ui-theme="event-idul-adha"] .xp-window {
+  border-color: #0f3d3e;
+  background: #faf3e0;
+}
+html[data-ui-theme="event-idul-adha"] .xp-taskbar {
+  background: linear-gradient(180deg, #0f3d3e 0%, #072728 100%);
+  border-top-color: #d97706;
+}
+html[data-ui-theme="event-idul-adha"] .xp-systray {
+  background: #92400e;
+  border-left-color: #fbbf24;
+}
+html[data-ui-theme="event-idul-adha"] .win-btn.btn-primary {
+  background: linear-gradient(180deg, #d97706 0%, #b45309 100%);
+}
+
+/* 6. HUT RI 17 AGUSTUS (Merah Merdeka & Krem Kertas Nusantara) */
+html[data-ui-theme="event-hut-ri"] .xp-desktop {
+  background: linear-gradient(180deg, #fee2e2 0%, #efe5cf 54%, #a91d22 100%);
+}
+html[data-ui-theme="event-hut-ri"] .xp-bliss-hill-far {
+  background: #991b1b;
+}
+html[data-ui-theme="event-hut-ri"] .xp-bliss-hill-near {
+  background: #7f1d1d;
+}
+html[data-ui-theme="event-hut-ri"] .xp-titlebar {
+  background: linear-gradient(180deg, #dc2626 0%, #991b1b 100%);
+  border-bottom: 1px solid #fde047;
+}
+html[data-ui-theme="event-hut-ri"] .xp-window {
+  border-color: #991b1b;
+  background: #f6eedb;
+}
+html[data-ui-theme="event-hut-ri"] .xp-taskbar {
+  background: linear-gradient(180deg, #991b1b 0%, #641111 100%);
+  border-top-color: #fef3c7;
+}
+html[data-ui-theme="event-hut-ri"] .xp-systray {
+  background: #b91c1c;
+  border-left-color: #f6eedb;
+}
+html[data-ui-theme="event-hut-ri"] .win-btn.btn-primary {
+  background: linear-gradient(180deg, #dc2626 0%, #991b1b 100%);
+}
+
+/* 7. HALLOWEEN SPOOKY RETRO (Pitch Obsidian & Oranye Labu) */
+html[data-ui-theme="event-halloween"] .xp-desktop {
+  background: radial-gradient(circle at 50% 18%, #2a140c 0%, #0d0d10 74%);
+}
+html[data-ui-theme="event-halloween"] .xp-bliss-sun {
+  background: radial-gradient(circle, #fef3c7 0%, #f97316 45%, rgba(249, 115, 22, 0) 75%);
+  opacity: 0.75;
+}
+html[data-ui-theme="event-halloween"] .xp-bliss-hill-far {
+  background: #1c1210;
+}
+html[data-ui-theme="event-halloween"] .xp-bliss-hill-near {
+  background: #0d0908;
+}
+html[data-ui-theme="event-halloween"] .xp-titlebar {
+  background: linear-gradient(180deg, #ea580c 0%, #9a3412 100%);
+  border-bottom: 1px solid #f2ede0;
+}
+html[data-ui-theme="event-halloween"] .xp-window {
+  border-color: #9a3412;
+  background: #f2ede0;
+}
+html[data-ui-theme="event-halloween"] .xp-taskbar {
+  background: linear-gradient(180deg, #27150d 0%, #0d0d10 100%);
+  border-top-color: #e86a17;
+}
+html[data-ui-theme="event-halloween"] .xp-systray {
+  background: #9a3412;
+  border-left-color: #fed7aa;
+}
+html[data-ui-theme="event-halloween"] .win-btn.btn-primary {
+  background: linear-gradient(180deg, #ea580c 0%, #c2410c 100%);
 }

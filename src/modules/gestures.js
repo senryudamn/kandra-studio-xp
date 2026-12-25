@@ -248,6 +248,7 @@ export class GestureController {
     allowBasePinch = true,
     enablePalmShutter = true,
     allowGestures = true,
+    filterLocked = false,
     tileRect = null,
     clampRect = null,
     sourceAspect = 16 / 9
@@ -358,6 +359,7 @@ export class GestureController {
       camHands.length === 1 &&
       pinchingCount === 1;
     const allowPinchNow =
+      !filterLocked &&
       !isDiamondPose &&
       !bothHandsClose &&
       this.palmHoldMs <= 100 &&

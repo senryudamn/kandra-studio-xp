@@ -130,7 +130,7 @@ function drawQrMatrix(ctx, x, y, size, color = '#111827') {
   ctx.restore();
 }
 
-function drawEightPointStar(ctx, cx, cy, outerR, color = '#ffffff') {
+export function drawEightPointStar(ctx, cx, cy, outerR, color = '#ffffff') {
   ctx.save();
   ctx.fillStyle = color;
   ctx.beginPath();
@@ -1554,7 +1554,7 @@ export function renderRadDoodleYellow(out, { photos, isStrip, cols = 2, rows = 2
   ctx.textAlign = 'left';
 }
 
-function drawBespokeSlotGrid(
+export function drawBespokeSlotGrid(
   ctx,
   photos,
   box,

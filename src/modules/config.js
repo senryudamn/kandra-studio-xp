@@ -16,14 +16,24 @@ export const BRAND_INFO = {
 };
 
 export const UI_THEMES = [
-  { id: 'xp', name: 'XP Luna 2003', shortName: 'XP Luna', desc: 'Klasik Windows XP biru-krem ikonik', swatch: '#0058e6' },
-  { id: 'darkroom', name: 'Darkroom Studio', shortName: 'Darkroom', desc: 'Mode gelap anti-silau untuk selfie malam', swatch: '#0f172a' },
-  { id: 'coquette', name: 'Coquette Pastel', shortName: 'Coquette', desc: 'Merah muda lembut & krem pastel manis', swatch: '#db2777' },
-  { id: 'aero', name: 'Frutiger Aero', shortName: 'Aero 07', desc: 'Kaca cyan mengkilap ala 2007', swatch: '#0284c7' }
+  { id: 'xp', name: 'XP Luna 2003', shortName: 'XP Luna', desc: 'Klasik Windows XP biru-krem ikonik', swatch: '#0058e6', isEventTheme: false },
+  { id: 'darkroom', name: 'Darkroom Studio', shortName: 'Darkroom', desc: 'Mode gelap anti-silau untuk selfie malam', swatch: '#0f172a', isEventTheme: false },
+  { id: 'coquette', name: 'Coquette Pastel', shortName: 'Coquette', desc: 'Merah muda lembut & krem pastel manis', swatch: '#db2777', isEventTheme: false },
+  { id: 'aero', name: 'Frutiger Aero', shortName: 'Aero 07', desc: 'Kaca cyan mengkilap ala 2007', swatch: '#0284c7', isEventTheme: false },
+  { id: 'event-natal', name: 'Natal Vintage Cozy', shortName: 'Tema Natal', desc: 'Tema musiman Hari Raya Natal (burgundy-cemara & emas)', swatch: '#8b1e24', isEventTheme: true, eventId: 'natal' },
+  { id: 'event-tahun-baru', name: 'Tahun Baru Midnight Gold', shortName: 'Tahun Baru', desc: 'Tema musiman malam Tahun Baru obsidian & emas', swatch: '#d4af37', isEventTheme: true, eventId: 'tahun-baru' },
+  { id: 'event-ramadhan', name: 'Ramadhan Kareem Sage', shortName: 'Ramadhan', desc: 'Tema musiman Ramadhan sage-gading & lentera', swatch: '#2e6b5e', isEventTheme: true, eventId: 'ramadhan' },
+  { id: 'event-idul-fitri', name: 'Idul Fitri Ketupat Zamrud', shortName: 'Idul Fitri', desc: 'Tema musiman Lebaran hijau ketupat & emas', swatch: '#15803d', isEventTheme: true, eventId: 'idul-fitri' },
+  { id: 'event-idul-adha', name: 'Idul Adha Mubarak Teal', shortName: 'Idul Adha', desc: 'Tema musiman Idul Adha teal-tembaga', swatch: '#d97706', isEventTheme: true, eventId: 'idul-adha' },
+  { id: 'event-hut-ri', name: 'HUT RI 17 Agustus', shortName: 'HUT RI', desc: 'Tema musiman Kemerdekaan Merah Putih Nusantara', swatch: '#a91d22', isEventTheme: true, eventId: 'hut-ri' },
+  { id: 'event-halloween', name: 'Halloween Spooky Night', shortName: 'Halloween', desc: 'Tema musiman Halloween gelap & oranye labu', swatch: '#e86a17', isEventTheme: true, eventId: 'halloween' }
 ];
 
 export const DEFAULT_CONFIG = {
-  uiTheme: 'xp', // 'xp' | 'darkroom' | 'coquette' | 'aero'
+  uiTheme: 'xp', // 'xp' | 'darkroom' | 'coquette' | 'aero' | 'event-*'
+  preferredBaseTheme: 'xp',
+  lastAutoEventKey: '',
+  dismissedEventKey: '',
   countdownSec: 5,
   lockHoldMs: 2000,
   maxFrames: 6,

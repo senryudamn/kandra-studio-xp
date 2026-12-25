@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { useWindowDrag } from '../hooks/useWindowDrag.js';
 import { AnimatedList } from './reactbits/AnimatedList.jsx';
 import { CountUp } from './reactbits/CountUp.jsx';
 
@@ -16,6 +17,7 @@ export function CommentsExplorerWindow({
   const [message, setMessage] = useState('');
   const [errorMsg, setErrorMsg] = useState('');
   const [submitting, setSubmitting] = useState(false);
+  const { windowRef, dragStyle, handleTitlebarPointerDown } = useWindowDrag({ onFocus });
 
   if (!winState.open || winState.minimized) return null;
 
@@ -44,19 +46,24 @@ export function CommentsExplorerWindow({
   return (
     <section
       id="winComments"
+      ref={windowRef}
       className="xp-window win-comments"
-      style={{ zIndex: winState.z }}
+      style={{ zIndex: winState.z, ...dragStyle }}
       onMouseDown={onFocus}
       aria-label="Folder Komentar Pengunjung"
     >
-      <div className="xp-titlebar">
+      <div className="xp-titlebar" onPointerDown={handleTitlebarPointerDown}>
         <div className="titlebar-left">
           <svg className="ico" aria-hidden="true">
             <use href="#ico-folder" />
           </svg>
           <span className="titlebar-text">C:\Kandra_Studio\Komentar_Pengunjung\</span>
         </div>
-        <div className="titlebar-controls">
+        <div
+          className="titlebar-controls"
+          onPointerDown={(e) => e.stopPropagation()}
+          onMouseDown={(e) => e.stopPropagation()}
+        >
           <button
             type="button"
             className="xp-ctrl-btn"

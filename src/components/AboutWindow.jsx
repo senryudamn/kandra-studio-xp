@@ -1,3 +1,4 @@
+import { useWindowDrag } from '../hooks/useWindowDrag.js';
 import { BRAND_INFO } from '../modules/config.js';
 import { FILTERS } from '../modules/filters.js';
 import { PRINT_TEMPLATES, STRIP_TEMPLATES } from '../modules/renderer.js';
@@ -14,24 +15,30 @@ export function AboutWindow({
   onOpenPro,
   onOpenSupport
 }) {
+  const { windowRef, dragStyle, handleTitlebarPointerDown } = useWindowDrag({ onFocus });
   if (!winState.open || winState.minimized) return null;
 
   return (
     <section
       id="winAbout"
+      ref={windowRef}
       className="xp-window win-about"
-      style={{ zIndex: winState.z }}
+      style={{ zIndex: winState.z, ...dragStyle }}
       onMouseDown={onFocus}
       aria-label="Tentang Kandra Studio"
     >
-      <div className="xp-titlebar">
+      <div className="xp-titlebar" onPointerDown={handleTitlebarPointerDown}>
         <div className="titlebar-left">
           <svg className="ico" aria-hidden="true">
             <use href="#ico-notepad" />
           </svg>
           <span className="titlebar-text">Tentang_Kandra.txt - Notepad</span>
         </div>
-        <div className="titlebar-controls">
+        <div
+          className="titlebar-controls"
+          onPointerDown={(e) => e.stopPropagation()}
+          onMouseDown={(e) => e.stopPropagation()}
+        >
           <button
             type="button"
             className="xp-ctrl-btn"

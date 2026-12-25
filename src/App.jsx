@@ -1,9 +1,13 @@
+import { useState } from 'react';
 import { XpSvgSprite } from './components/XpSvgSprite.jsx';
 import { BootSplash } from './components/BootSplash.jsx';
 import { DesktopWorkspace } from './components/DesktopWorkspace.jsx';
 import { AboutWindow } from './components/AboutWindow.jsx';
 import { PlayerWindow } from './components/PlayerWindow.jsx';
 import { CommentsExplorerWindow } from './components/CommentsExplorerWindow.jsx';
+import { ReelsWindow } from './components/ReelsWindow.jsx';
+import { CalendarWindow } from './components/CalendarWindow.jsx';
+import { ReelThankYouModal } from './components/ReelThankYouModal.jsx';
 import { BoothWindow } from './components/BoothWindow.jsx';
 import { StartMenu, Taskbar, ThemePopup, VolumePopup } from './components/TaskbarAndMenus.jsx';
 import { ResultViewerModal } from './components/ResultViewerModal.jsx';
@@ -29,6 +33,7 @@ function triggerDownloadUrl(dataUrl, filename) {
 }
 
 export function App() {
+  const [reelExportResult, setReelExportResult] = useState(null);
   const {
     refs,
     bootState,
@@ -52,6 +57,7 @@ export function App() {
     frameOutputSize,
     customBgPreviewUrl,
     virtualBgState,
+    activeEvent,
     actions
   } = useBoothEngine();
 
@@ -70,7 +76,10 @@ export function App() {
           commentsCount={commentsState.items.length}
           galleryCount={galleryItems.length}
           isPro={proState.isPro}
+          activeEvent={activeEvent}
           onOpenBooth={() => actions.openWindow('booth')}
+          onOpenReels={() => actions.openWindow('reels')}
+          onOpenCalendar={() => actions.openWindow('calendar')}
           onOpenAbout={() => actions.openWindow('about')}
           onOpenComments={() => actions.openWindow('comments')}
           onOpenPlayer={() => actions.openWindow('player')}
@@ -134,6 +143,36 @@ export function App() {
           actions={actions}
         />
 
+        <ReelsWindow
+          winState={windows.reels}
+          galleryItems={galleryItems}
+          onFocus={() => actions.focusWindow('reels')}
+          onMinimize={() => actions.minimizeWindow('reels')}
+          onClose={() => actions.closeWindow('reels')}
+          onExportComplete={(res) => {
+            setReelExportResult((prev) => {
+              if (prev?.slides?.length) {
+                prev.slides.forEach((s) => {
+                  try { URL.revokeObjectURL(s.url); } catch {}
+                });
+              } else if (prev?.url) {
+                try { URL.revokeObjectURL(prev.url); } catch {}
+              }
+              return res;
+            });
+            actions.openModal('reelThankYou');
+          }}
+        />
+
+        <CalendarWindow
+          winState={windows.calendar}
+          currentUiTheme={config.uiTheme || 'xp'}
+          onFocus={() => actions.focusWindow('calendar')}
+          onMinimize={() => actions.minimizeWindow('calendar')}
+          onClose={() => actions.closeWindow('calendar')}
+          onActivateEventBundle={actions.activateEventBundle}
+        />
+
         {toastMsg && (
           <div
             role="status"
@@ -165,6 +204,7 @@ export function App() {
           open={themeMenuOpen}
           currentTheme={config.uiTheme || 'xp'}
           onSelectTheme={actions.setUiTheme}
+          onOpenCalendar={() => actions.openWindow('calendar')}
           onClose={actions.closeThemeMenu}
         />
 
@@ -173,9 +213,11 @@ export function App() {
           playerState={playerState}
           startMenuOpen={startMenuOpen}
           uiTheme={config.uiTheme || 'xp'}
+          activeEvent={activeEvent}
           themeMenuOpen={themeMenuOpen}
           onToggleStart={actions.toggleStartMenu}
           onToggleWindow={actions.toggleWindowFromTaskbar}
+          onOpenCalendar={() => actions.openWindow('calendar')}
           onToggleVolume={actions.toggleVolumePopup}
           onToggleThemeMenu={actions.toggleThemeMenu}
           onOpenSupport={() => actions.openModal('support')}
@@ -235,6 +277,8 @@ export function App() {
         activeFilterIndex={hud.filterIndex}
         isEditingAirFrame={hud.hasActiveFrame}
         baseFilterName={hud.baseFilterName}
+        filterLocked={hud.filterLocked}
+        onToggleFilterLock={actions.toggleFilterLock}
         isPro={proState.isPro}
         onSelectFilter={actions.selectFilterById}
         onClose={() => actions.closeModal('filterPicker')}
@@ -277,6 +321,8 @@ export function App() {
         onClose={() => actions.closeModal('whatsNew')}
         onTryItem={actions.tryReleaseFeature}
         onOpenStudio={actions.openStudioFromWhatsNew}
+        onOpenReels={() => actions.openWindow('reels')}
+        onOpenCalendar={() => actions.openWindow('calendar')}
       />
 
       <GalleryModal
@@ -293,6 +339,13 @@ export function App() {
         onCheckPayment={actions.proCheckPayment}
         onClaimCode={actions.proClaimCode}
         onClaimPromo={actions.proClaimPromo}
+      />
+
+      <ReelThankYouModal
+        open={modals.reelThankYou}
+        exportResult={reelExportResult}
+        saweriaQrUrl={saweriaQrUrl}
+        onClose={() => actions.closeModal('reelThankYou')}
       />
 
       <div id="printArea" className="print-only">

@@ -21,14 +21,14 @@ function createMemoryStorage(initial = {}) {
   };
 }
 
-test('catalog includes all 30 filters and 38 print/strip templates all marked free', () => {
-  assert.equal(FILTERS.length, 30);
-  assert.equal(PRINT_TEMPLATES.length, 38);
-  assert.equal(STRIP_TEMPLATES.length, 38);
+test('catalog includes all 31 filters and 45 print/strip templates all marked free', () => {
+  assert.equal(FILTERS.length, 31);
+  assert.equal(PRINT_TEMPLATES.length, 45);
+  assert.equal(STRIP_TEMPLATES.length, 45);
 
-  assert.equal(new Set(FILTERS.map((f) => f.id)).size, 30);
-  assert.equal(new Set(PRINT_TEMPLATES.map((t) => t.id)).size, 38);
-  assert.equal(new Set(STRIP_TEMPLATES.map((t) => t.id)).size, 38);
+  assert.equal(new Set(FILTERS.map((f) => f.id)).size, 31);
+  assert.equal(new Set(PRINT_TEMPLATES.map((t) => t.id)).size, 45);
+  assert.equal(new Set(STRIP_TEMPLATES.map((t) => t.id)).size, 45);
 
   assert.ok(FILTERS.every((f) => f.isPro === false));
   assert.ok(PRINT_TEMPLATES.every((t) => t.isPro === false));
@@ -36,7 +36,8 @@ test('catalog includes all 30 filters and 38 print/strip templates all marked fr
 });
 
 test('CURRENT_RELEASE references valid new frame, strip, filter IDs, and feature highlights', () => {
-  assert.equal(CURRENT_RELEASE.frames.length, 6);
+  assert.equal(CURRENT_RELEASE.version, '2.8.0');
+  assert.equal(CURRENT_RELEASE.frames.length, 7);
   assert.equal(CURRENT_RELEASE.filters.length, 6);
   assert.ok(Array.isArray(CURRENT_RELEASE.features) && CURRENT_RELEASE.features.length >= 3);
 
@@ -69,6 +70,6 @@ test('release notification state shows automatically on unseen version and persi
   const olderStorage = createMemoryStorage({ [RELEASE_STORAGE_KEY]: '2.6.0' });
   assert.equal(hasUnseenRelease(CURRENT_RELEASE, olderStorage), true);
 
-  const futureRelease = { ...CURRENT_RELEASE, version: '2.8.0' };
+  const futureRelease = { ...CURRENT_RELEASE, version: '2.9.0' };
   assert.equal(hasUnseenRelease(futureRelease, mem), true);
 });

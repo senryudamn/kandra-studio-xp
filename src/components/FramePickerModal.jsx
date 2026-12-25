@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { isNewReleaseItem } from '../modules/whatsNew.js';
+import { isTemplateAvailableForDate } from '../modules/eventCalendar.js';
 import {
   PRINT_TEMPLATES,
   STRIP_TEMPLATES,
@@ -325,9 +326,12 @@ export function FramePickerModal({
               </div>
             </button>
 
-            {/* SELURUH BINGKAI PRESET (100% GRATIS) */}
+            {/* SELURUH BINGKAI PRESET (TERMASUK BINGKAI EKSKLUSIF EVENT) */}
             {filteredTemplates.map((tpl) => {
               const isSelected = tpl.id === activeTemplateId;
+              const eventAvail = isTemplateAvailableForDate(tpl.id, new Date());
+              const isEventFrame = Boolean(tpl.eventId);
+              const isLockedEvent = isEventFrame && !eventAvail.unlocked;
               const thumbUrl = renderTemplatePreviewDataUrl(tpl.id, isStrip, rawComposite, customFrameConfig);
               const cleanName = tpl.name.replace(/\s*★/g, '');
               const slotCount = getTemplateSlotCount(tpl.id, {
@@ -341,29 +345,50 @@ export function FramePickerModal({
                 <button
                   key={tpl.id}
                   type="button"
+                  disabled={isLockedEvent}
                   onClick={() => {
+                    if (isLockedEvent) return;
                     const ok = onSelectTemplate(tpl.id);
                     if (ok !== false) onClose();
                   }}
+                  title={
+                    isLockedEvent
+                      ? `Terkunci — hanya tersedia saat ${eventAvail.event?.name || 'periode event'}`
+                      : cleanName
+                  }
                   className={`group relative flex flex-col gap-2 rounded-[5px] border-2 p-2 text-left transition-all ${
-                    isSelected
-                      ? 'border-[#0058e6] bg-[#dbeafe] shadow-md'
-                      : 'border-[#aca899] bg-white hover:border-[#2563eb] hover:bg-[#f8fafc]'
+                    isLockedEvent
+                      ? 'border-slate-300 bg-slate-100/90 opacity-65 cursor-not-allowed'
+                      : isSelected
+                        ? 'border-[#0058e6] bg-[#dbeafe] shadow-md'
+                        : isEventFrame
+                          ? 'border-amber-500 bg-amber-50/70 hover:border-[#0058e6]'
+                          : 'border-[#aca899] bg-white hover:border-[#2563eb] hover:bg-[#f8fafc]'
                   }`}
                 >
                   <div className="relative flex h-36 w-full items-center justify-center overflow-hidden rounded-[3px] border border-slate-300 bg-[#e2e8f0] p-1.5">
                     <img
                       src={thumbUrl}
                       alt={`Pratinjau desain ${cleanName}`}
-                      className="max-h-full max-w-full object-contain transition-transform duration-200 group-hover:scale-[1.03]"
+                      className={`max-h-full max-w-full object-contain transition-transform duration-200 ${
+                        isLockedEvent ? 'grayscale opacity-50' : 'group-hover:scale-[1.03]'
+                      }`}
                       loading="lazy"
                     />
                     <span className="absolute top-1.5 right-1.5 rounded bg-emerald-600 px-1.5 py-0.5 font-mono text-[9px] font-extrabold text-white shadow">
                       {slotCount} FOTO
                     </span>
-                    {isSelected ? (
+                    {isLockedEvent ? (
+                      <span className="absolute top-1.5 left-1.5 rounded bg-slate-800 px-1.5 py-0.5 font-mono text-[9px] font-extrabold text-amber-300 shadow">
+                        TERKUNCI ({eventAvail.event?.badge || 'EVENT'})
+                      </span>
+                    ) : isSelected ? (
                       <span className="absolute top-1.5 left-1.5 rounded bg-[#1d4ed8] px-1.5 py-0.5 font-mono text-[9px] font-extrabold text-white shadow">
                         AKTIF
+                      </span>
+                    ) : isEventFrame ? (
+                      <span className="absolute top-1.5 left-1.5 rounded bg-[#b45309] px-1.5 py-0.5 font-mono text-[9px] font-extrabold text-white shadow">
+                        EVENT AKTIF
                       </span>
                     ) : isNewReleaseItem('frame', tpl.id) ? (
                       <span className="absolute top-1.5 left-1.5 rounded bg-[#dc2626] px-1.5 py-0.5 font-mono text-[9px] font-extrabold text-white shadow">
@@ -378,7 +403,9 @@ export function FramePickerModal({
                     </span>
                     {tpl.desc && (
                       <span className="text-[10.5px] leading-snug text-slate-600">
-                        {tpl.desc}
+                        {isLockedEvent
+                          ? `Terkunci — aktif kembali saat ${eventAvail.event?.name || 'event'}.`
+                          : tpl.desc}
                       </span>
                     )}
                   </div>

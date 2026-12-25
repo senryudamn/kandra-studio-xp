@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { BRAND_INFO, UI_THEMES } from '../modules/config.js';
 import { PRINT_TEMPLATES } from '../modules/renderer.js';
+import { isThemeUnlockedForDate } from '../modules/eventCalendar.js';
 import { CURRENT_RELEASE } from '../modules/whatsNew.js';
 
 export function Taskbar({
@@ -8,9 +9,11 @@ export function Taskbar({
   playerState,
   startMenuOpen,
   uiTheme = 'xp',
+  activeEvent = null,
   themeMenuOpen = false,
   onToggleStart,
   onToggleWindow,
+  onOpenCalendar,
   onToggleVolume,
   onToggleThemeMenu,
   onOpenSupport
@@ -30,6 +33,8 @@ export function Taskbar({
   const taskButtons = [
     { id: 'about', label: 'Tentang', fullLabel: 'Tentang Kandra', icon: 'ico-notepad' },
     { id: 'booth', label: 'Studio', fullLabel: 'Kandra Studio', icon: 'ico-kandra-mark' },
+    { id: 'reels', label: 'Reels', fullLabel: 'Kandra Reels (IG & TikTok)', icon: 'ico-reel' },
+    { id: 'calendar', label: 'Kalender', fullLabel: 'Kalender Event Nasional', icon: 'ico-calendar' },
     { id: 'comments', label: 'Komentar', fullLabel: 'Komentar Pengunjung', icon: 'ico-folder' },
     { id: 'player', label: 'Musik', fullLabel: 'Kandra Player', icon: 'ico-music' }
   ].filter((item) => windows[item.id]?.open);
@@ -108,9 +113,27 @@ export function Taskbar({
           </svg>
         </button>
 
-        <time className="tray-clock" dateTime={clock}>
-          {clock}
-        </time>
+        {activeEvent && (
+          <button
+            type="button"
+            className="tray-event-pill"
+            style={{ backgroundColor: activeEvent.accentHex }}
+            onClick={onOpenCalendar}
+            title={`Event Aktif: ${activeEvent.name} (Klik untuk buka Kalender)`}
+          >
+            {activeEvent.badge}
+          </button>
+        )}
+
+        <button
+          type="button"
+          className="tray-clock tray-clock-btn"
+          onClick={onOpenCalendar}
+          title="Buka Kalender Event Nasional & Islami"
+          aria-label="Buka Kalender Event Kandra"
+        >
+          <time dateTime={clock}>{clock}</time>
+        </button>
       </div>
     </footer>
   );
@@ -152,6 +175,26 @@ export function StartMenu({
             <div>
               <strong>Buka Kandra Studio</strong>
               <span>Gestur, Strip &amp; {PRINT_TEMPLATES.length} Bingkai</span>
+            </div>
+          </button>
+
+          <button type="button" className="start-item" onClick={() => onOpenWindow('reels')}>
+            <svg className="ico" aria-hidden="true">
+              <use href="#ico-reel" />
+            </svg>
+            <div>
+              <strong>Buka Kandra Reels</strong>
+              <span>Carousel IG, TikTok &amp; Video (Gratis)</span>
+            </div>
+          </button>
+
+          <button type="button" className="start-item" onClick={() => onOpenWindow('calendar')}>
+            <svg className="ico" aria-hidden="true">
+              <use href="#ico-calendar" />
+            </svg>
+            <div>
+              <strong>Kalender Event Nasional</strong>
+              <span>Penanda hari besar &amp; tema otomatis</span>
             </div>
           </button>
 
@@ -274,8 +317,12 @@ export function VolumePopup({ open, playerState, onSetVolume, onToggleMute }) {
   );
 }
 
-export function ThemePopup({ open, currentTheme = 'xp', onSelectTheme, onClose }) {
+export function ThemePopup({ open, currentTheme = 'xp', onSelectTheme, onOpenCalendar, onClose }) {
   if (!open) return null;
+  const now = new Date();
+  const visibleThemes = UI_THEMES.filter(
+    (t) => !t.isEventTheme || isThemeUnlockedForDate(t.id, now) || t.id === currentTheme
+  );
 
   return (
     <div
@@ -290,21 +337,26 @@ export function ThemePopup({ open, currentTheme = 'xp', onSelectTheme, onClose }
           Tutup
         </button>
       </div>
-      <div className="flex flex-col gap-1.5">
-        {UI_THEMES.map((theme) => {
+      <div className="flex flex-col gap-1.5 max-h-[55dvh] overflow-y-auto">
+        {visibleThemes.map((theme) => {
           const active = theme.id === currentTheme;
+          const unlocked = isThemeUnlockedForDate(theme.id, now);
           return (
             <button
               key={theme.id}
               type="button"
+              disabled={!unlocked}
               onClick={() => {
+                if (!unlocked) return;
                 onSelectTheme(theme.id);
                 onClose?.();
               }}
               className={`flex items-start gap-2.5 rounded-[4px] border p-2 text-left transition-colors ${
-                active
-                  ? 'border-[#2563eb] bg-[#dbeafe] text-[#0a246a]'
-                  : 'border-slate-400/60 bg-white/80 text-slate-900 hover:border-[#2563eb]'
+                !unlocked
+                  ? 'border-slate-300 bg-slate-100/75 text-slate-500 cursor-not-allowed'
+                  : active
+                    ? 'border-[#2563eb] bg-[#dbeafe] text-[#0a246a]'
+                    : 'border-slate-400/60 bg-white/80 text-slate-900 hover:border-[#2563eb]'
               }`}
             >
               <span
@@ -313,7 +365,7 @@ export function ThemePopup({ open, currentTheme = 'xp', onSelectTheme, onClose }
               />
               <span className="min-w-0 flex-1">
                 <span className="block font-mono text-[11px] font-bold leading-tight">
-                  {theme.name} {active ? '✓' : ''}
+                  {theme.name} {active ? '✓' : ''}{theme.isEventTheme ? ' (EVENT)' : ''}
                 </span>
                 <span className="block text-[10px] opacity-80 leading-snug mt-0.5">
                   {theme.desc}
@@ -323,6 +375,16 @@ export function ThemePopup({ open, currentTheme = 'xp', onSelectTheme, onClose }
           );
         })}
       </div>
+      <button
+        type="button"
+        onClick={() => {
+          onClose?.();
+          onOpenCalendar?.();
+        }}
+        className="win-btn w-full justify-center text-[10.5px] mt-1"
+      >
+        Lihat Jadwal Event di Kalender
+      </button>
     </div>
   );
 }

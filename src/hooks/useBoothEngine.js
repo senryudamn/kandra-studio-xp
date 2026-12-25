@@ -50,6 +50,12 @@ import { ProManager, TRAKTEER_TIP_URL, TRAKTEER_URL } from '../modules/pro.js';
 import { StickerEditor } from '../modules/stickerEditor.js';
 import { hasUnseenRelease, markReleaseSeen } from '../modules/whatsNew.js';
 import { parseSpotifyUrl } from '../modules/spotifyQr.js';
+import {
+  getActiveEventForDate,
+  isTemplateAvailableForDate,
+  isThemeUnlockedForDate,
+  resolveAutoEventTheme
+} from '../modules/eventCalendar.js';
 
 const STAGE_W = 1280;
 const STAGE_H = 720;
@@ -183,13 +189,17 @@ export function useBoothEngine() {
     about: { open: false, minimized: false, z: 24 },
     player: { open: false, minimized: false, z: 26 },
     comments: { open: false, minimized: false, z: 22 },
+    reels: { open: false, minimized: false, z: 23 },
+    calendar: { open: false, minimized: false, z: 25 },
     booth: { open: true, minimized: false, z: 34 }
   }));
+  const [activeEvent, setActiveEvent] = useState(() => getActiveEventForDate(new Date()));
   const windowsRef = useRef(windows);
   windowsRef.current = windows;
 
   const [modals, setModals] = useState({
     result: false,
+    reelThankYou: false,
     ldr: false,
     setup: false,
     support: false,
@@ -278,7 +288,8 @@ export function useBoothEngine() {
     slotCount: 1,
     slotFilledFlags: [false],
     filledSlotCount: 0,
-    activeSlotAirCount: 0
+    activeSlotAirCount: 0,
+    filterLocked: false
   });
 
   const [playerState, setPlayerState] = useState({
@@ -351,6 +362,8 @@ export function useBoothEngine() {
     inputMode: 'gesture',
     filterIndex: 0,
     airFrameFilterIndex: 1,
+    filterLocked: false,
+    lastFilterLockToastAt: 0,
     frames: [],
     activeFrame: null,
     remoteActiveFrames: {},
@@ -676,7 +689,7 @@ export function useBoothEngine() {
       const cameraFacing =
         camera?.facingMode || (configRef.current.cameraFacing === 'environment' ? 'environment' : 'user');
       const filledKey = slotFilledFlags.map((v) => (v ? '1' : '0')).join('');
-      const key = `${badge}|${prompt}|${baseFilterName}|${filterName}|${activeAirFilterIdx}|${frameCount}|${maxFrames}|${Boolean(s.activeFrame)}|${activeSlotAirCount}|${isShooting}|${mode}|${s.stripCols}|${s.stripRows}|${s.stripThemeId}|${configRef.current.printLayout}|${s.showStripGuide}|${s.inputMode}|${Boolean(camera?.isDemoMode)}|${cameraFacing}|${Boolean(ldr?.isActive)}|${guest}|${liveFrameMode}|${s.liveZoomMode}|${safeActiveSlot}|${filledKey}`;
+      const key = `${badge}|${prompt}|${baseFilterName}|${filterName}|${activeAirFilterIdx}|${Boolean(s.filterLocked)}|${frameCount}|${maxFrames}|${Boolean(s.activeFrame)}|${activeSlotAirCount}|${isShooting}|${mode}|${s.stripCols}|${s.stripRows}|${s.stripThemeId}|${configRef.current.printLayout}|${s.showStripGuide}|${s.inputMode}|${Boolean(camera?.isDemoMode)}|${cameraFacing}|${Boolean(ldr?.isActive)}|${guest}|${liveFrameMode}|${s.liveZoomMode}|${safeActiveSlot}|${filledKey}`;
       if (key !== s.lastHudKey) {
         s.lastHudKey = key;
         setHud((prev) => ({
@@ -701,6 +714,7 @@ export function useBoothEngine() {
           cameraFacing,
           isLdrActive: Boolean(ldr?.isActive),
           isLdrGuest: guest,
+          filterLocked: Boolean(s.filterLocked),
           liveFrameMode,
           liveZoomMode: s.liveZoomMode,
           activeSlotIdx: safeActiveSlot,
@@ -1331,6 +1345,14 @@ export function useBoothEngine() {
         }
       },
       onPinchFilter: () => {
+        if (rt.current.filterLocked) {
+          const nowMs = performance.now();
+          if (nowMs - (rt.current.lastFilterLockToastAt || 0) > 2500) {
+            rt.current.lastFilterLockToastAt = nowMs;
+            showToast('Filter terkunci! Matikan Kunci Filter jika ingin ganti lewat gestur.');
+          }
+          return;
+        }
         // Semua filter 100% GRATIS!
         // Saat bingkai tambahan (◇) aktif -> HANYA ganti filter bingkai tambahan; filter awal/latar TETAP!
         if (rt.current.activeFrame) {
@@ -1731,9 +1753,10 @@ export function useBoothEngine() {
           lockHoldMs: configRef.current.lockHoldMs,
           palmHoldMs: 1250,
           canSpawnAirFrame: curSlotAir.length < 6,
-          allowBasePinch: curSlotAir.length === 0,
+          allowBasePinch: curSlotAir.length === 0 && !s.filterLocked,
           enablePalmShutter: true,
           allowGestures,
+          filterLocked: Boolean(s.filterLocked),
           tileRect,
           clampRect,
           sourceAspect
@@ -1949,6 +1972,62 @@ export function useBoothEngine() {
     return true;
   }, [syncHud, showToast]);
 
+  // Sinkronkan tema event otomatis sesuai kalender nasional/Islami & matikan tema/bingkai kadaluarsa
+  useEffect(() => {
+    const syncEventCalendar = () => {
+      const now = new Date();
+      const curCfg = configRef.current;
+      const resolution = resolveAutoEventTheme({
+        now,
+        currentUiTheme: curCfg.uiTheme || 'xp',
+        preferredBaseTheme: curCfg.preferredBaseTheme || 'xp',
+        lastAutoEventKey: curCfg.lastAutoEventKey || '',
+        dismissedEventKey: curCfg.dismissedEventKey || ''
+      });
+      setActiveEvent(resolution.activeEvent || null);
+
+      const patch = {};
+      if (resolution.uiTheme !== curCfg.uiTheme) {
+        patch.uiTheme = resolution.uiTheme;
+      }
+      if (resolution.lastAutoEventKey !== (curCfg.lastAutoEventKey || '')) {
+        patch.lastAutoEventKey = resolution.lastAutoEventKey;
+      }
+      if (!resolution.activeEvent && curCfg.dismissedEventKey) {
+        patch.dismissedEventKey = '';
+      }
+
+      // Kunci & reset bingkai eksklusif jika event telah lewat
+      if (curCfg.printLayout && !isTemplateAvailableForDate(curCfg.printLayout, now).unlocked) {
+        patch.printLayout = 'xp-viewer';
+      }
+      if (rt.current.stripThemeId && !isTemplateAvailableForDate(rt.current.stripThemeId, now).unlocked) {
+        rt.current.stripThemeId = 'strip-xp';
+        rt.current.liveFrameBaseKey = '';
+      }
+
+      if (Object.keys(patch).length > 0) {
+        const next = saveConfig({ ...curCfg, ...patch });
+        configRef.current = next;
+        setConfig(next);
+        if (typeof document !== 'undefined' && patch.uiTheme) {
+          document.documentElement.dataset.uiTheme = patch.uiTheme;
+        }
+        if (resolution.autoActivated && resolution.activeEvent) {
+          showToast(
+            `Mode Event Aktif: ${resolution.activeEvent.name} — tema & bingkai eksklusif terbuka!`
+          );
+        } else if (resolution.expiredChanged) {
+          showToast('Periode event berakhir — tema & bingkai eksklusif otomatis dinonaktifkan.');
+        }
+      }
+    };
+
+    syncEventCalendar();
+    const id = window.setInterval(syncEventCalendar, 60000);
+    return () => window.clearInterval(id);
+  }, [showToast]);
+
   // Sinkronkan atribut tema global & nyalakan kamera studio saat selesai boot
   useEffect(() => {
     if (typeof document !== 'undefined') {
@@ -2005,18 +2084,51 @@ export function useBoothEngine() {
     closeThemeMenu: () => setThemeMenuOpen(false),
     setUiTheme: (themeId) => {
       const valid = UI_THEMES.find((t) => t.id === themeId) || UI_THEMES[0];
+      const now = new Date();
+      if (!isThemeUnlockedForDate(valid.id, now)) {
+        setThemeMenuOpen(false);
+        showToast(`Tema ${valid.name} hanya aktif saat periode event berlangsung.`);
+        return false;
+      }
       setThemeMenuOpen(false);
       if (typeof document !== 'undefined') {
         document.documentElement.dataset.uiTheme = valid.id;
       }
-      actions.updateConfig({ uiTheme: valid.id });
+      const curActive = getActiveEventForDate(now);
+      const patch = { uiTheme: valid.id };
+      if (!valid.isEventTheme) {
+        patch.preferredBaseTheme = valid.id;
+        patch.dismissedEventKey = curActive?.instanceKey || '';
+      } else {
+        patch.dismissedEventKey = '';
+      }
+      actions.updateConfig(patch);
       showToast(`Tema tampilan aktif: ${valid.name}.`);
+      return true;
     },
     cycleUiTheme: () => {
+      const unlocked = UI_THEMES.filter((t) => isThemeUnlockedForDate(t.id, new Date()));
       const cur = configRef.current.uiTheme || 'xp';
-      const idx = UI_THEMES.findIndex((t) => t.id === cur);
-      const next = UI_THEMES[(idx + 1) % UI_THEMES.length];
+      const idx = unlocked.findIndex((t) => t.id === cur);
+      const next = unlocked[(idx + 1) % Math.max(1, unlocked.length)] || UI_THEMES[0];
       actions.setUiTheme(next.id);
+    },
+    activateEventBundle: (ev) => {
+      if (!ev) return;
+      const now = new Date();
+      const active = getActiveEventForDate(now);
+      if (!active || active.id !== ev.id) {
+        showToast(`Event ${ev.name} sedang di luar periode aktifnya.`);
+        return;
+      }
+      actions.setUiTheme(ev.themeId);
+      if (rt.current.boothMode === 'strip' && ev.stripId) {
+        actions.setStripTheme(ev.stripId);
+      } else if (ev.frameId) {
+        actions.setPrintLayoutPreference(ev.frameId);
+      }
+      actions.openWindow('booth');
+      showToast(`Tema & bingkai eksklusif ${ev.name} aktif di studio!`);
     },
     openModal: (name) => {
       setStartMenuOpen(false);
@@ -2173,8 +2285,15 @@ export function useBoothEngine() {
       broadcastSlotsFromHost();
       syncHud();
     },
-    // SEMUA Tema Strip GRATIS — hanya Bingkai Kosongan Kustom yang Pro!
+    // SEMUA Tema Strip GRATIS — hanya Bingkai Kosongan Kustom yang Pro, & Bingkai Event mengikuti Kalender!
     setStripTheme: (themeId) => {
+      const eventAvail = isTemplateAvailableForDate(themeId, new Date());
+      if (!eventAvail.unlocked) {
+        showToast(
+          `Bingkai eksklusif ${eventAvail.event?.name || 'event'} terkunci (hanya tersedia saat periode event).`
+        );
+        return false;
+      }
       if (
         isCustomBlankTemplate(themeId) &&
         !sysRef.current.pro?.requirePro(
@@ -2195,6 +2314,13 @@ export function useBoothEngine() {
     },
     // SEMUA Bingkai Preset GRATIS — langsung tampil di layar kamera & auto-zoom slot #1!
     setPrintLayoutPreference: (layoutId) => {
+      const eventAvail = isTemplateAvailableForDate(layoutId, new Date());
+      if (!eventAvail.unlocked) {
+        showToast(
+          `Bingkai eksklusif ${eventAvail.event?.name || 'event'} terkunci (hanya tersedia saat periode event).`
+        );
+        return false;
+      }
       if (
         isCustomBlankTemplate(layoutId) &&
         !sysRef.current.pro?.requirePro(
@@ -2413,6 +2539,18 @@ export function useBoothEngine() {
       }
       const nextIdx = (rt.current.filterIndex + 1) % FILTERS.length;
       return actions.selectFilterById(FILTERS[nextIdx].id);
+    },
+    toggleFilterLock: () => {
+      const nextLocked = !rt.current.filterLocked;
+      rt.current.filterLocked = nextLocked;
+      sysRef.current.audio?.playPinch?.();
+      showToast(
+        nextLocked
+          ? 'Filter dikunci. Gestur tangan orang lain tidak akan mengganti filter.'
+          : 'Kunci filter dibuka. Gestur jepit kembali aktif.'
+      );
+      syncHud();
+      return nextLocked;
     },
     lockActiveFrame: () => {
       const s = rt.current;
@@ -3153,6 +3291,7 @@ export function useBoothEngine() {
     const onKey = (ev) => {
       const m = modalsRef.current || {};
       const modalOrder = [
+        'reelThankYou',
         'whatsNew',
         'customFrameBuilder',
         'framePicker',
@@ -3195,7 +3334,9 @@ export function useBoothEngine() {
       if (anyModalOpen) return;
 
       const b = windowsRef.current.booth;
+      const r = windowsRef.current.reels;
       if (!b?.open || b?.minimized) return;
+      if (r?.open && !r?.minimized && (r.z || 0) > (b.z || 0)) return;
       const tag = ev.target?.tagName;
       if (tag === 'INPUT' || tag === 'SELECT' || tag === 'TEXTAREA') return;
       const key = ev.key.toLowerCase();
@@ -3250,6 +3391,7 @@ export function useBoothEngine() {
     frameOutputSize,
     customBgPreviewUrl,
     virtualBgState,
+    activeEvent,
     rawCompositeCanvas: rt.current.rawCompositeCanvas,
     actions
   };

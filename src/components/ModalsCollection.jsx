@@ -1,6 +1,6 @@
 import { BRAND_INFO, UI_THEMES } from '../modules/config.js';
 import { PRINT_TEMPLATES } from '../modules/renderer.js';
-import { FILTERS } from '../modules/filters.js';
+import { FILTERS, getFilterThumbnailDataUrl } from '../modules/filters.js';
 import { isNewReleaseItem } from '../modules/whatsNew.js';
 import { TRAKTEER_URL } from '../modules/pro.js';
 import { AnimatedList } from './reactbits/AnimatedList.jsx';
@@ -254,6 +254,8 @@ export function FilterPickerModal({
   activeFilterIndex,
   isEditingAirFrame = false,
   baseFilterName = '',
+  filterLocked = false,
+  onToggleFilterLock,
   isPro,
   onSelectFilter,
   onClose
@@ -261,6 +263,7 @@ export function FilterPickerModal({
   if (!open) return null;
 
   const activeFilter = FILTERS[activeFilterIndex] || FILTERS[0];
+  const activeThumbUrl = getFilterThumbnailDataUrl(activeFilter);
 
   return (
     <div
@@ -270,7 +273,7 @@ export function FilterPickerModal({
       aria-modal="true"
       aria-label="Pilih Filter Kandra Studio"
     >
-      <div className="xp-window w-full max-w-[660px] max-h-[88dvh] flex flex-col">
+      <div className="xp-window w-full max-w-[700px] max-h-[88dvh] flex flex-col">
         <div className="xp-titlebar">
           <div className="titlebar-left">
             <svg className="ico" aria-hidden="true">
@@ -294,29 +297,58 @@ export function FilterPickerModal({
           </button>
         </div>
 
-        <div className="border-b border-[#aca899] bg-[#eef4ff] px-3 py-2 flex items-center justify-between gap-2">
+        <div className="border-b border-[#aca899] bg-[#eef4ff] px-3 py-2 flex flex-wrap items-center justify-between gap-2">
           <PixelTransition triggerKey={activeFilter.id} pixelColor={activeFilter.accent} gridSize={6} durationMs={220}>
             <div className="flex items-center gap-2 rounded bg-white px-2.5 py-1 border border-slate-300">
-              <span
-                className="inline-block h-3.5 w-3.5 rounded-full border border-slate-700"
-                style={{ backgroundColor: activeFilter.accent }}
-              />
+              {activeThumbUrl ? (
+                <img
+                  src={activeThumbUrl}
+                  alt=""
+                  className="h-7 w-11 rounded-[2px] border border-slate-400 object-cover"
+                />
+              ) : (
+                <span
+                  className="inline-block h-4 w-4 rounded-full border border-slate-700"
+                  style={{ backgroundColor: activeFilter.accent }}
+                />
+              )}
               <span className="font-mono text-xs font-bold text-[#0a246a]">
                 {isEditingAirFrame
                   ? `Bingkai ◇: ${activeFilter.name} (Filter Awal "${baseFilterName}" tetap)`
-                  : `Filter Awal: ${activeFilter.name} (${activeFilter.badge})`}
+                  : `Aktif: ${activeFilter.name} (${activeFilter.badge})`}
               </span>
             </div>
           </PixelTransition>
-          <span className="rounded bg-[#15803d] px-2 py-0.5 font-mono text-[10px] font-bold text-white">
-            SEMUA {FILTERS.length} FILTER GRATIS!
-          </span>
+
+          <div className="flex items-center gap-2">
+            {typeof onToggleFilterLock === 'function' && (
+              <button
+                type="button"
+                id="btnModalFilterLock"
+                aria-pressed={Boolean(filterLocked)}
+                onClick={onToggleFilterLock}
+                className={`win-btn min-h-[34px] px-2.5 font-mono text-[10.5px] font-bold ${
+                  filterLocked ? 'btn-primary' : ''
+                }`}
+                title="Kunci filter agar tidak berubah saat kamera menangkap gestur tangan orang lain"
+              >
+                <svg className="ico" aria-hidden="true">
+                  <use href="#ico-lock" />
+                </svg>
+                <span>{filterLocked ? 'Filter Terkunci' : 'Kunci Filter'}</span>
+              </button>
+            )}
+            <span className="rounded bg-[#15803d] px-2 py-1 font-mono text-[10px] font-bold text-white">
+              SEMUA {FILTERS.length} GRATIS
+            </span>
+          </div>
         </div>
 
         <div className="overflow-y-auto p-3 grid grid-cols-2 sm:grid-cols-3 gap-2 bg-[#ece9d8]">
           {FILTERS.map((f, idx) => {
             const isSelected = idx === activeFilterIndex;
             const locked = f.isPro && !isPro;
+            const thumbUrl = getFilterThumbnailDataUrl(f);
             return (
               <button
                 key={f.id}
@@ -325,35 +357,43 @@ export function FilterPickerModal({
                   const ok = onSelectFilter(f.id);
                   if (ok) onClose();
                 }}
-                className={`min-h-[64px] flex flex-col justify-between gap-1.5 rounded-[4px] border-2 px-2.5 py-2 text-left font-mono text-[11px] font-bold transition-colors ${
+                className={`flex flex-col justify-between gap-1.5 rounded-[4px] border-2 p-2 text-left font-mono text-[11px] font-bold transition-colors ${
                   isSelected
                     ? 'border-[#0058e6] bg-[#dbeafe] text-[#0a246a]'
                     : 'border-[#aca899] bg-white text-slate-900 hover:border-[#2563eb]'
                 }`}
               >
-                <span className="flex items-start gap-2 w-full">
-                  <span
-                    className="mt-0.5 h-3.5 w-3.5 shrink-0 rounded-full border border-slate-700"
+                {thumbUrl ? (
+                  <img
+                    src={thumbUrl}
+                    alt={`Contoh efek filter ${f.name}`}
+                    className="h-16 w-full rounded-[2px] border border-slate-400 object-cover bg-slate-900"
+                  />
+                ) : (
+                  <div
+                    className="h-16 w-full rounded-[2px] border border-slate-400"
                     style={{ backgroundColor: f.accent }}
                   />
-                  <span className="leading-snug break-words">{f.name}</span>
-                </span>
-                <span className="flex items-center justify-end gap-1 w-full">
-                  {isNewReleaseItem('filter', f.id) && (
-                    <span className="rounded bg-[#dc2626] px-1.5 py-0.5 text-[9px] font-extrabold text-white">
-                      BARU
+                )}
+                <div className="flex items-center justify-between gap-1 w-full">
+                  <span className="leading-snug truncate">{f.name}</span>
+                  <span className="flex items-center gap-1 shrink-0">
+                    {isNewReleaseItem('filter', f.id) && (
+                      <span className="rounded bg-[#dc2626] px-1.5 py-0.5 text-[9px] font-extrabold text-white">
+                        BARU
+                      </span>
+                    )}
+                    <span
+                      className={`rounded px-1.5 py-0.5 text-[9px] font-extrabold ${
+                        locked
+                          ? 'bg-[#fcd34d] text-[#1c1917]'
+                          : 'bg-slate-200 text-slate-800'
+                      }`}
+                    >
+                      {locked ? 'PRO' : f.badge}
                     </span>
-                  )}
-                  <span
-                    className={`shrink-0 rounded px-1.5 py-0.5 text-[9px] font-extrabold ${
-                      locked
-                        ? 'bg-[#fcd34d] text-[#1c1917]'
-                        : 'bg-slate-200 text-slate-800'
-                    }`}
-                  >
-                    {locked ? 'PRO' : f.badge}
                   </span>
-                </span>
+                </div>
               </button>
             );
           })}

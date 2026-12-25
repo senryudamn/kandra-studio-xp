@@ -303,6 +303,16 @@ export const FILTERS = [
     accent: '#ea580c',
     cssFilter: 'contrast(1.18) saturate(1.24) brightness(1.02)',
     effect: 'halation'
+  },
+  {
+    id: 'word-mosaic',
+    name: 'Word Mosaic 99',
+    badge: 'TYPE',
+    isPro: false,
+    chromeStyle: 'noir',
+    accent: '#f472b6',
+    cssFilter: 'contrast(1.14) saturate(0.95)',
+    effect: 'word-mosaic'
   }
 ];
 
@@ -624,6 +634,225 @@ function renderRetroQuantizedFilter(ctx, source, x, y, w, h, mode) {
   ctx.restore();
 }
 
+const WORD_MOSAIC_TOKENS = [
+  'kisah',
+  'senyap',
+  'dalam',
+  'cahaya',
+  'bayang',
+  'wajah',
+  'rindu',
+  'pelan',
+  'waktu',
+  'tinta',
+  'garis',
+  'jejak',
+  'diam',
+  'nyata',
+  'malam',
+  'rasa',
+  'sunyi',
+  'hening',
+  'aksara',
+  'lalu',
+  'kata',
+  'tatap',
+  'mimpi',
+  'ruang'
+];
+
+function sampleNormLuminanceGrid(source, cols, rows) {
+  const count = cols * rows;
+  const lumGrid = new Float32Array(count);
+
+  if (typeof document === 'undefined') {
+    for (let r = 0; r < rows; r += 1) {
+      for (let c = 0; c < cols; c += 1) {
+        const nx = (c + 0.5) / cols;
+        const ny = (r + 0.5) / rows;
+        const headDist = Math.hypot((nx - 0.5) * 1.45, ny - 0.44);
+        lumGrid[r * cols + c] = headDist < 0.28 ? 0.14 : 0.9;
+      }
+    }
+    return lumGrid;
+  }
+
+  const scratch = getScratchCanvas(cols, rows);
+  const sctx = scratch.getContext('2d', { willReadFrequently: true });
+  if (!sctx) {
+    lumGrid.fill(0.5);
+    return lumGrid;
+  }
+  sctx.clearRect(0, 0, cols, rows);
+  drawCover(sctx, source, 0, 0, cols, rows);
+  const pixelData = sctx.getImageData(0, 0, cols, rows).data;
+
+  // Adaptive 4th-96th percentile luminance normalization so silhouettes separate cleanly in any lighting
+  const hist = new Uint32Array(256);
+  for (let i = 0; i < count; i += 1) {
+    const p = i * 4;
+    const raw = Math.round(0.299 * pixelData[p] + 0.587 * pixelData[p + 1] + 0.114 * pixelData[p + 2]);
+    const clamped = raw < 0 ? 0 : raw > 255 ? 255 : raw;
+    lumGrid[i] = clamped;
+    hist[clamped] += 1;
+  }
+
+  const loTarget = Math.max(1, Math.floor(count * 0.04));
+  const hiTarget = Math.max(loTarget + 1, Math.floor(count * 0.96));
+  let cum = 0;
+  let loVal = 20;
+  let hiVal = 235;
+  let foundLo = false;
+  for (let b = 0; b < 256; b += 1) {
+    cum += hist[b];
+    if (!foundLo && cum >= loTarget) {
+      loVal = b;
+      foundLo = true;
+    }
+    if (cum >= hiTarget) {
+      hiVal = b;
+      break;
+    }
+  }
+  const span = Math.max(28, hiVal - loVal);
+
+  const normalized = new Float32Array(count);
+  for (let i = 0; i < count; i += 1) {
+    const t = Math.max(0, Math.min(1, (lumGrid[i] - loVal) / span));
+    const s = t * t * (3 - 2 * t);
+    normalized[i] = s * 0.65 + t * 0.35;
+  }
+
+  // Emphasize local silhouette contours (hairline, eyes, jaw, collar)
+  for (let r = 0; r < rows; r += 1) {
+    for (let c = 0; c < cols; c += 1) {
+      const idx = r * cols + c;
+      const center = normalized[idx];
+      const right = c + 1 < cols ? normalized[idx + 1] : center;
+      const down = r + 1 < rows ? normalized[idx + cols] : center;
+      const edge = Math.min(0.28, Math.max(Math.abs(center - right), Math.abs(center - down)) * 0.72);
+      lumGrid[idx] = Math.max(0, Math.min(1, center - edge));
+    }
+  }
+  return lumGrid;
+}
+
+function renderWordMosaicFilter(ctx, source, x, y, w, h) {
+  const sampleCols = Math.max(36, Math.min(84, Math.round(w / 8)));
+  const sampleRows = Math.max(24, Math.min(64, Math.round(h / 9)));
+  const lumGrid = sampleNormLuminanceGrid(source, sampleCols, sampleRows);
+
+  ctx.save();
+  // Clean warm archival paper backdrop (silhouette formed purely by ink weight & typography)
+  ctx.fillStyle = '#f7f4eb';
+  ctx.fillRect(x, y, w, h);
+
+  const padX = Math.max(4, w * 0.025);
+  const topHeaderH = h >= 110 ? Math.max(11, Math.min(18, h * 0.042)) : 0;
+  if (topHeaderH > 0) {
+    const hdrFontPx = Math.max(6, Math.round(topHeaderH * 0.56));
+    ctx.font = `italic 500 ${hdrFontPx}px "Georgia", "Times New Roman", serif`;
+    ctx.fillStyle = '#2d3138';
+    ctx.globalAlpha = 0.56;
+    ctx.textAlign = 'left';
+    ctx.textBaseline = 'middle';
+    ctx.fillText('Potret Aksara', x + padX, y + topHeaderH * 0.52);
+    ctx.textAlign = 'right';
+    ctx.font = `600 ${Math.max(5.5, hdrFontPx - 0.5)}px "Courier New", monospace`;
+    ctx.fillText('KANDRA 99', x + w - padX, y + topHeaderH * 0.52);
+  }
+
+  const contentTop = y + topHeaderH + Math.max(2, h * 0.01);
+  const contentBottom = y + h - Math.max(3, h * 0.015);
+  const usableH = Math.max(16, contentBottom - contentTop);
+  const usableW = Math.max(20, w - padX * 2);
+
+  const lineCount = Math.max(12, Math.min(42, Math.round(usableH / Math.max(6.2, h >= 180 ? 11.5 : 6.4))));
+  const lineH = usableH / lineCount;
+  const baseFontPx = Math.max(5.4, Math.min(15.5, lineH * 0.88));
+  const avgCharW = baseFontPx * 0.47;
+
+  const sampleAtNorm = (nx, ny) => {
+    const c = Math.max(0, Math.min(sampleCols - 1, Math.floor(nx * sampleCols)));
+    const r = Math.max(0, Math.min(sampleRows - 1, Math.floor(ny * sampleRows)));
+    return lumGrid[r * sampleCols + c];
+  };
+
+  ctx.textAlign = 'left';
+  ctx.textBaseline = 'middle';
+
+  let tokenCursor = 0;
+  for (let row = 0; row < lineCount; row += 1) {
+    const cy = contentTop + (row + 0.5) * lineH;
+    const ny = (cy - y) / Math.max(1, h);
+    let cursorX = x + padX + ((row % 3) - 1) * (baseFontPx * 0.25);
+    const maxX = x + w - padX;
+    let iterGuard = 0;
+
+    while (cursorX < maxX - baseFontPx * 0.4 && iterGuard < 140) {
+      iterGuard += 1;
+      const word = WORD_MOSAIC_TOKENS[(tokenCursor + row * 5) % WORD_MOSAIC_TOKENS.length];
+      tokenCursor += 1;
+      const estW = word.length * avgCharW;
+      const wordSpan = Math.max(estW, baseFontPx * 1.2);
+
+      const nxStart = Math.max(0, Math.min(1, (cursorX - x) / Math.max(1, w)));
+      const nxMid = Math.max(0, Math.min(1, (cursorX + wordSpan * 0.5 - x) / Math.max(1, w)));
+      const nxEnd = Math.max(0, Math.min(1, (cursorX + wordSpan - x) / Math.max(1, w)));
+      const l1 = sampleAtNorm(nxStart, ny);
+      const l2 = sampleAtNorm(nxMid, ny);
+      const l3 = sampleAtNorm(nxEnd, ny);
+      const lum = Math.min(l2, (l1 + l2 * 2 + l3) * 0.25);
+      const darkness = Math.max(0, Math.min(1, 1 - lum));
+
+      let weight = 400;
+      let inkHex = '#2a2e36';
+      let alpha = 0.14 + darkness * 0.36;
+      let fontScale = 0.96;
+
+      if (darkness >= 0.58) {
+        weight = darkness >= 0.78 ? 800 : 700;
+        inkHex = '#090b10';
+        alpha = Math.min(0.98, 0.72 + (darkness - 0.58) * 0.65);
+        fontScale = 1.06 + (darkness - 0.58) * 0.24;
+      } else if (darkness >= 0.28) {
+        weight = 600;
+        inkHex = '#14171f';
+        alpha = 0.34 + ((darkness - 0.28) / 0.3) * 0.36;
+        fontScale = 1.02;
+      }
+
+      const fontPx = Math.max(5, Math.round(baseFontPx * fontScale * 10) / 10);
+      ctx.font = `italic ${weight} ${fontPx}px "Georgia", "Times New Roman", serif`;
+      ctx.fillStyle = inkHex;
+      ctx.globalAlpha = alpha;
+
+      const measuredW = typeof ctx.measureText === 'function'
+        ? ctx.measureText(word).width
+        : word.length * fontPx * 0.46;
+      const drawW = Math.min(maxX - cursorX, measuredW);
+      if (drawW <= baseFontPx * 0.5) break;
+
+      ctx.fillText(word, cursorX, cy, Math.max(4, maxX - cursorX));
+
+      // Double-strike deep shadow ink pass for hair, eyes, eyebrows & lips
+      if (darkness >= 0.72) {
+        ctx.globalAlpha = Math.min(0.75, alpha * 0.62);
+        ctx.fillText(word, cursorX + 0.55, cy + 0.35, Math.max(4, maxX - cursorX));
+      }
+
+      cursorX += measuredW + Math.max(1.8, avgCharW * 0.42);
+    }
+  }
+
+  if (usableW > 140) {
+    ctx.globalAlpha = 0.14;
+    ctx.fillStyle = '#1e293b';
+    ctx.fillRect(x + padX, y + h - 4, usableW, 1);
+  }
+  ctx.restore();
+}
+
 export function renderFilteredViewport(ctx, source, x, y, w, h, filter, timeSec = 0) {
   if (!source || w <= 0 || h <= 0) return;
   const f = filter || FILTERS[0];
@@ -637,6 +866,8 @@ export function renderFilteredViewport(ctx, source, x, y, w, h, filter, timeSec 
     renderPixelOrThermal(ctx, source, x, y, w, h, f.effect);
   } else if (f.effect === 'bsod' || f.effect === 'mspaint16' || f.effect === 'halftone-bw') {
     renderRetroQuantizedFilter(ctx, source, x, y, w, h, f.effect);
+  } else if (f.effect === 'word-mosaic') {
+    renderWordMosaicFilter(ctx, source, x, y, w, h);
   } else {
     ctx.filter = f.cssFilter || 'none';
     drawCover(ctx, source, x, y, w, h);
@@ -2127,4 +2358,100 @@ export function drawRetroFrameChrome(ctx, w, h, filter, opts = {}) {
   ];
   const { bounds } = drawQuadRetroFrameChrome(ctx, corners, filter, opts);
   return { ix: bounds.x, iy: bounds.y, iw: bounds.w, ih: bounds.h };
+}
+
+/**
+ * Draws a bright balanced studio portrait + color scene onto a canvas context
+ * so every filter preview clearly shows skin tones, sky, shadows, and highlights.
+ */
+export function drawFilterPreviewSampleScene(ctx, w = 120, h = 78) {
+  ctx.save();
+  const sky = ctx.createLinearGradient(0, 0, w, h);
+  sky.addColorStop(0, '#38bdf8');
+  sky.addColorStop(0.58, '#fde68a');
+  sky.addColorStop(1, '#1e293b');
+  ctx.fillStyle = sky;
+  ctx.fillRect(0, 0, w, h);
+
+  // Studio sun / bokeh highlight
+  ctx.fillStyle = 'rgba(255, 250, 230, 0.85)';
+  ctx.beginPath();
+  ctx.arc(w * 0.8, h * 0.24, Math.min(w, h) * 0.14, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Foreground hill / studio backdrop
+  ctx.fillStyle = '#0f766e';
+  ctx.beginPath();
+  ctx.moveTo(0, h * 0.72);
+  ctx.lineTo(w * 0.42, h * 0.52);
+  ctx.lineTo(w, h * 0.68);
+  ctx.lineTo(w, h);
+  ctx.lineTo(0, h);
+  ctx.closePath();
+  ctx.fill();
+
+  // Silhouette + portrait shoulders & face for natural skin-tone & contrast check
+  ctx.fillStyle = '#1e1b4b';
+  ctx.beginPath();
+  ctx.arc(w * 0.46, h * 0.96, w * 0.24, Math.PI, 0);
+  ctx.fill();
+
+  // Coral blazer accent + pastel collar
+  ctx.fillStyle = '#e84a27';
+  ctx.beginPath();
+  ctx.arc(w * 0.46, h * 0.98, w * 0.18, Math.PI, 0);
+  ctx.fill();
+
+  // Hair shadow & warm skin-tone face
+  ctx.fillStyle = '#171717';
+  ctx.beginPath();
+  ctx.arc(w * 0.46, h * 0.43, Math.min(w, h) * 0.185, 0, Math.PI * 2);
+  ctx.fill();
+
+  ctx.fillStyle = '#f3bfa0';
+  ctx.beginPath();
+  ctx.arc(w * 0.46, h * 0.47, Math.min(w, h) * 0.145, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Color reference chips at bottom-left for neon/mono/warm check
+  const chips = ['#ef4444', '#facc15', '#22c55e', '#3b82f6'];
+  const cw = Math.max(6, Math.round(w * 0.065));
+  chips.forEach((col, i) => {
+    ctx.fillStyle = col;
+    ctx.fillRect(6 + i * (cw + 2), h - cw - 5, cw, cw);
+  });
+  ctx.restore();
+}
+
+export function renderFilterThumbnailToCtx(ctx, source, w = 120, h = 78, filter) {
+  renderFilteredViewport(ctx, source, 0, 0, w, h, filter || FILTERS[0], 0.35);
+}
+
+let cachedSampleCanvas = null;
+const cachedFilterThumbs = new Map();
+
+export function getFilterThumbnailDataUrl(filter, w = 120, h = 78) {
+  if (typeof document === 'undefined') return '';
+  const f = filter || FILTERS[0];
+  const key = `${f.id}:${w}x${h}`;
+  if (cachedFilterThumbs.has(key)) return cachedFilterThumbs.get(key);
+
+  if (!cachedSampleCanvas || cachedSampleCanvas.width !== w || cachedSampleCanvas.height !== h) {
+    cachedSampleCanvas = document.createElement('canvas');
+    cachedSampleCanvas.width = w;
+    cachedSampleCanvas.height = h;
+    const sCtx = cachedSampleCanvas.getContext('2d');
+    if (sCtx) drawFilterPreviewSampleScene(sCtx, w, h);
+  }
+
+  const out = document.createElement('canvas');
+  out.width = w;
+  out.height = h;
+  const oCtx = out.getContext('2d');
+  if (oCtx) {
+    renderFilterThumbnailToCtx(oCtx, cachedSampleCanvas, w, h, f);
+  }
+  const url = out.toDataURL('image/jpeg', 0.82);
+  cachedFilterThumbs.set(key, url);
+  return url;
 }

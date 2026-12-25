@@ -5,7 +5,10 @@ export function DesktopWorkspace({
   commentsCount,
   galleryCount,
   isPro,
+  activeEvent = null,
   onOpenBooth,
+  onOpenReels,
+  onOpenCalendar,
   onOpenAbout,
   onOpenComments,
   onOpenPlayer,
@@ -34,6 +37,31 @@ export function DesktopWorkspace({
             </svg>
           </span>
           <span className="xp-shortcut-label">Kandra Studio</span>
+        </button>
+
+        <button type="button" className="xp-shortcut" onClick={onOpenReels}>
+          <span className="xp-shortcut-art xp-art-reel" aria-hidden="true">
+            <svg className="ico ico-desktop">
+              <use href="#ico-reel" />
+            </svg>
+          </span>
+          <span className="xp-shortcut-label">Kandra Reels</span>
+        </button>
+
+        <button type="button" className="xp-shortcut" onClick={onOpenCalendar}>
+          <span className="xp-shortcut-art xp-art-calendar" aria-hidden="true">
+            <svg className="ico ico-desktop">
+              <use href="#ico-calendar" />
+            </svg>
+            {activeEvent && (
+              <span
+                className="desktop-event-dot"
+                style={{ backgroundColor: activeEvent.accentHex }}
+                title={`Event aktif: ${activeEvent.name}`}
+              />
+            )}
+          </span>
+          <span className="xp-shortcut-label">Kalender</span>
         </button>
 
         <button type="button" className="xp-shortcut" onClick={onOpenAbout}>

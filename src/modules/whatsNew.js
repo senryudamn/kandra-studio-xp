@@ -1,79 +1,93 @@
 export const RELEASE_STORAGE_KEY = 'kandra_release_seen_version_v1';
 
 export const CURRENT_RELEASE = {
-  version: '2.7.0',
-  dateLabel: 'Desember 2026',
-  title: 'Update Studio v2.7: Ganti Tema OS, +6 Bingkai, +6 Filter & Kamera Belakang',
+  version: '2.8.0',
+  dateLabel: '26 Desember 2026',
+  title: 'Update v2.8: Kalender Event Otomatis, +7 Tema & Bingkai Musiman, Kandra Reels v2',
   subtitle:
-    'Semua pembaruan terbaru kini tergabung: 4 tema tampilan web (XP / Darkroom / Coquette / Aero), +6 bingkai Pinterest, +6 filter kamera, kontrol studio lebih ringkas, serta kamera belakang HP.',
+    'Kini dilengkapi Kalender Event Nasional & Islami yang otomatis mengaktifkan tema website & bingkai eksklusif saat mendekati hari besar (dan otomatis terkunci saat berakhir), plus gabungan Kandra Reels 13 bentuk piksel Pinterest, filter Potret Aksara Word Mosaic 99, & perbaikan Tanpa Bingkai.',
   features: [
     {
-      id: 'skin-switcher',
-      badge: '4 TEMA WEB',
-      name: 'Ganti Tema Tampilan (XP / Darkroom / Coquette / Aero)',
-      desc: 'Ubah suasana web kapan saja! Pilih Darkroom Mode saat foto di tempat redup agar wajah tak tersilaukan layar, Coquette Pastel, Frutiger Aero, atau XP Luna klasik.'
+      id: 'event-calendar-auto',
+      badge: 'KALENDER EVENT',
+      name: 'Kalender Hari Besar + Tema & Bingkai Otomatis',
+      desc: 'Website otomatis memakai tema musiman saat mendekati Natal, Tahun Baru, Ramadhan, Idul Fitri, Idul Adha, HUT RI, atau Halloween, lalu otomatis nonaktif beserta bingkai eksklusifnya setelah event lewat.'
     },
     {
-      id: 'rear-camera',
-      badge: 'KAMERA HP',
-      name: 'Pilih Kamera Depan / Belakang',
-      desc: 'Tukar ke kamera belakang langsung dari toolbar studio atau menu Pengaturan — otomatis tanpa efek cermin.'
+      id: 'reels-merged-zine',
+      badge: 'KANDRA REELS',
+      name: 'Cutout Scrapbook 13 Pola Pinterest + Hyperbloom Zine',
+      desc: 'Gabungan REEL 03 & REEL 05 dengan 13 bentuk piksel (termasuk Kucing Piksel, Kupu-Kupu, Bulan Sabit, Lubang Kunci, Karcis, Puzzle), dukungan MP4 carousel, Zine Hyperbloom, serta fix tepi putih Tanpa Bingkai.'
     },
     {
-      id: 'ui-clean-capture',
-      badge: 'STUDIO RINGKAS',
-      name: 'Masuk Studio Lebih Cepat + Hasil Foto Bersih',
-      desc: 'Website langsung membuka photobooth, toolbar atas lebih ringkas & nyaman di HP, hasil jepretan murni bebas label HUD, serta Escape menutup modal.'
+      id: 'word-mosaic-calligram',
+      badge: 'FILTER BARU',
+      name: 'Potret Aksara Word Mosaic 99 + Kunci Filter',
+      desc: 'Filter Word Mosaic 99 kini membentuk siluet wajah manusia langsung dari ketebalan teks pada kertas buku vintage, lengkap dengan pengunci filter anti-gestur nyasar.'
+    },
+    {
+      id: 'zero-border-fix',
+      badge: 'PERBAIKAN',
+      name: 'Perbaikan Tepi Putih Mode Tanpa Bingkai',
+      desc: 'Memperbaiki garis batas putih yang muncul di mode Droste PiP saat memilih Ketebalan Tanpa Bingkai agar foto tampil penuh tanpa bingkai.'
     }
   ],
   frames: [
     {
       kind: 'frame',
-      id: 'frutiger-aqua',
-      stripId: 'strip-frutiger-aqua',
-      name: 'Frutiger Aero Aqua',
-      badge: 'AERO',
-      desc: 'Gradasi kaca cyan-lime 2007 lengkap buih sabun & kapsul gel mengkilap.'
+      id: 'event-natal-plaid',
+      stripId: 'strip-event-natal',
+      name: 'Tartan Cozy Natal (Event)',
+      badge: 'NATAL',
+      desc: 'Plaid burgundy-cemara hangat, ranting pinus holly & renda emas Natal.'
     },
     {
       kind: 'frame',
-      id: 'liquid-chrome',
-      stripId: 'strip-liquid-chrome',
-      name: 'Liquid Chrome Y2K',
-      badge: 'CHROME',
-      desc: 'Foil perak metalik cair Y2K, halftone dot mesh & mini QR cyber.'
+      id: 'event-tahun-baru-fireworks',
+      stripId: 'strip-event-tahun-baru',
+      name: 'Midnight Fireworks Tahun Baru (Event)',
+      badge: 'NEW YEAR',
+      desc: 'Langit malam kembang api emas & Polaroid bertape Tahun Baru.'
     },
     {
       kind: 'frame',
-      id: 'aero-mediaplayer',
-      stripId: 'strip-aero-mediaplayer',
-      name: 'XP Media Player 10',
-      badge: 'WMP10',
-      desc: 'Skin pemutar video klasik biru metalik lengkap tombol play & seekbar.'
+      id: 'event-ramadhan-arch',
+      stripId: 'strip-event-ramadhan',
+      name: 'Lentera Fanous Ramadhan (Event)',
+      badge: 'RAMADHAN',
+      desc: 'Lengkung ogee sage-emas & lentera gantung bercahaya Ramadhan.'
     },
     {
       kind: 'frame',
-      id: 'scallop-gingham',
-      stripId: 'strip-scallop-gingham',
-      name: 'Scallop Gingham Bow',
-      badge: 'GINGHAM',
-      desc: 'Pola kotak gingham lilac-pink lembut, tepi renda & pita satin coquette.'
+      id: 'event-idul-fitri-ketupat',
+      stripId: 'strip-event-idul-fitri',
+      name: 'Ketupat Heritage Lebaran (Event)',
+      badge: 'LEBARAN',
+      desc: 'Anyaman ketupat zamrud berlian & renda suci Idul Fitri.'
     },
     {
       kind: 'frame',
-      id: 'puffy-digicam',
-      stripId: 'strip-puffy-digicam',
-      name: 'Digicam Bezel Puffy',
-      badge: 'DIGICAM',
-      desc: 'Bodi kamera saku titanium, jendela bidik & OSD layar LCD 104-0372.'
+      id: 'event-idul-adha-mubarak',
+      stripId: 'strip-event-idul-adha',
+      name: 'Mozaik Lentera Idul Adha (Event)',
+      badge: 'IDUL ADHA',
+      desc: 'Bingkai mozaik teal tembaga & lentera gantung Idul Adha.'
     },
     {
       kind: 'frame',
-      id: 'crimson-stamp-grid',
-      stripId: 'strip-crimson-stamp-grid',
-      name: 'Stamp Wax Seal 2×2',
-      badge: 'WAX SEAL',
-      desc: 'Kolase 4 foto perangko merah bergigi berhias segel lilin klasik.'
+      id: 'event-hut-ri-merdeka',
+      stripId: 'strip-event-hut-ri',
+      name: 'Sinar Poster HUT RI (Event)',
+      badge: '17 AGS',
+      desc: 'Sinar mentari Merah Putih vintage, awan mega & stempel Merdeka.'
+    },
+    {
+      kind: 'frame',
+      id: 'event-halloween-spooky',
+      stripId: 'strip-event-halloween',
+      name: 'Spooky Polaroid Halloween (Event)',
+      badge: 'SPOOKY',
+      desc: 'Checker gelap oranye, jaring laba-laba sudut & labu Halloween.'
     }
   ],
   filters: [

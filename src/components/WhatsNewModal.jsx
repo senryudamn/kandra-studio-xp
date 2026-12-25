@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { UI_THEMES } from '../modules/config.js';
+import { isTemplateAvailableForDate } from '../modules/eventCalendar.js';
 import { CURRENT_RELEASE } from '../modules/whatsNew.js';
 import { renderFilterPreviewDataUrl, renderTemplatePreviewDataUrl } from '../modules/renderer.js';
 
@@ -9,7 +10,9 @@ export function WhatsNewModal({
   onSelectUiTheme,
   onClose,
   onTryItem,
-  onOpenStudio
+  onOpenStudio,
+  onOpenReels,
+  onOpenCalendar
 }) {
   const [activeTab, setActiveTab] = useState('all');
 
@@ -177,6 +180,36 @@ export function WhatsNewModal({
                         ))}
                       </div>
                     )}
+                    {feat.id === 'kandra-reels-app' || feat.id === 'reels-merged-zine' ? (
+                      onOpenReels && (
+                        <div className="pt-1">
+                          <button
+                            type="button"
+                            onClick={() => {
+                              onClose();
+                              onOpenReels();
+                            }}
+                            className="win-btn btn-primary text-[10.5px] py-1 px-2.5 font-bold"
+                          >
+                            Buka Kandra Reels
+                          </button>
+                        </div>
+                      )
+                    ) : null}
+                    {feat.id === 'event-calendar-auto' && onOpenCalendar && (
+                      <div className="pt-1">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            onClose();
+                            onOpenCalendar();
+                          }}
+                          className="win-btn btn-primary text-[10.5px] py-1 px-2.5 font-bold"
+                        >
+                          Buka Kalender Event
+                        </button>
+                      </div>
+                    )}
                   </article>
                 ))}
               </div>
@@ -227,20 +260,41 @@ export function WhatsNewModal({
                     </div>
 
                     <div className="grid grid-cols-2 gap-1.5 pt-1">
-                      <button
-                        type="button"
-                        className="win-btn justify-center text-[11px]"
-                        onClick={() => onTryItem({ ...item, targetMode: 'frame' })}
-                      >
-                        Bingkai
-                      </button>
-                      <button
-                        type="button"
-                        className="win-btn btn-primary active justify-center text-[11px]"
-                        onClick={() => onTryItem({ ...item, targetMode: 'strip' })}
-                      >
-                        Strip
-                      </button>
+                      {(() => {
+                        const avail = isTemplateAvailableForDate(item.id, new Date());
+                        if (!avail.unlocked) {
+                          return (
+                            <button
+                              type="button"
+                              className="win-btn col-span-2 justify-center text-[10.5px]"
+                              onClick={() => {
+                                onClose();
+                                onOpenCalendar?.();
+                              }}
+                            >
+                              Terkunci (Cek Kalender Event)
+                            </button>
+                          );
+                        }
+                        return (
+                          <>
+                            <button
+                              type="button"
+                              className="win-btn justify-center text-[11px]"
+                              onClick={() => onTryItem({ ...item, targetMode: 'frame' })}
+                            >
+                              Bingkai
+                            </button>
+                            <button
+                              type="button"
+                              className="win-btn btn-primary active justify-center text-[11px]"
+                              onClick={() => onTryItem({ ...item, targetMode: 'strip' })}
+                            >
+                              Strip
+                            </button>
+                          </>
+                        );
+                      })()}
                     </div>
                   </article>
                 ))}

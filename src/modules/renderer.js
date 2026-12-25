@@ -46,6 +46,15 @@ import {
   renderPuffyDigicam,
   renderCrimsonStampGrid
 } from './bespokeFrames.js';
+import {
+  renderEventNatalPlaid,
+  renderEventTahunBaruFireworks,
+  renderEventRamadhanArch,
+  renderEventIdulFitriKetupat,
+  renderEventIdulAdhaMubarak,
+  renderEventHutRiMerdeka,
+  renderEventHalloweenSpooky
+} from './seasonalFrames.js';
 
 const BESPOKE_TEMPLATE_MAP = {
   'newspaper-edition': renderNewspaperEditorial,
@@ -99,7 +108,21 @@ const BESPOKE_TEMPLATE_MAP = {
   'puffy-digicam': renderPuffyDigicam,
   'strip-puffy-digicam': renderPuffyDigicam,
   'crimson-stamp-grid': renderCrimsonStampGrid,
-  'strip-crimson-stamp-grid': renderCrimsonStampGrid
+  'strip-crimson-stamp-grid': renderCrimsonStampGrid,
+  'event-natal-plaid': renderEventNatalPlaid,
+  'strip-event-natal': renderEventNatalPlaid,
+  'event-tahun-baru-fireworks': renderEventTahunBaruFireworks,
+  'strip-event-tahun-baru': renderEventTahunBaruFireworks,
+  'event-ramadhan-arch': renderEventRamadhanArch,
+  'strip-event-ramadhan': renderEventRamadhanArch,
+  'event-idul-fitri-ketupat': renderEventIdulFitriKetupat,
+  'strip-event-idul-fitri': renderEventIdulFitriKetupat,
+  'event-idul-adha-mubarak': renderEventIdulAdhaMubarak,
+  'strip-event-idul-adha': renderEventIdulAdhaMubarak,
+  'event-hut-ri-merdeka': renderEventHutRiMerdeka,
+  'strip-event-hut-ri': renderEventHutRiMerdeka,
+  'event-halloween-spooky': renderEventHalloweenSpooky,
+  'strip-event-halloween': renderEventHalloweenSpooky
 };
 
 // Area kamera 16:9 pada Mode Foto Strip (menyisakan ruang lega untuk HUD bawah & panel preview kanan)
@@ -144,7 +167,14 @@ export const PRINT_TEMPLATES = [
   { id: 'aero-mediaplayer', name: 'XP Media Player 10', desc: 'Skin pemutar musik biru metalik lengkap tombol play & seekbar', badge: 'WMP10', isPro: false },
   { id: 'scallop-gingham', name: 'Scallop Gingham Bow', desc: 'Kotak-kotak pastel lilac-pink, tepi renda & pita coquette', badge: 'GINGHAM', isPro: false },
   { id: 'puffy-digicam', name: 'Digicam Bezel Puffy', desc: 'Bodi kamera saku titanium, jendela bidik & OSD 104-0372', badge: 'DIGICAM', isPro: false },
-  { id: 'crimson-stamp-grid', name: 'Stamp Wax Seal 2×2', desc: 'Kolase 4 foto perangko merah berlubang & segel lilin klasik', badge: 'WAX SEAL', isPro: false }
+  { id: 'crimson-stamp-grid', name: 'Stamp Wax Seal 2×2', desc: 'Kolase 4 foto perangko merah berlubang & segel lilin klasik', badge: 'WAX SEAL', isPro: false },
+  { id: 'event-natal-plaid', name: 'Tartan Cozy Natal', desc: 'Eksklusif Natal: plaid burgundy-cemara, holly berry & renda emas', badge: 'EVENT NATAL', isPro: false, eventId: 'natal' },
+  { id: 'event-tahun-baru-fireworks', name: 'Midnight Fireworks Tahun Baru', desc: 'Eksklusif Tahun Baru: kembang api emas, selotip Polaroid & kilau', badge: 'EVENT NY', isPro: false, eventId: 'tahun-baru' },
+  { id: 'event-ramadhan-arch', name: 'Lentera Fanous Ramadhan', desc: 'Eksklusif Ramadhan: lengkung ogee sage emas & lentera hangat', badge: 'EVENT RAMADHAN', isPro: false, eventId: 'ramadhan' },
+  { id: 'event-idul-fitri-ketupat', name: 'Ketupat Heritage Lebaran', desc: 'Eksklusif Idul Fitri: anyaman ketupat zamrud & renda suci', badge: 'EVENT LEBARAN', isPro: false, eventId: 'idul-fitri' },
+  { id: 'event-idul-adha-mubarak', name: 'Mozaik Lentera Idul Adha', desc: 'Eksklusif Idul Adha: ubin maroko teal-tembaga & kaligrafi emas', badge: 'EVENT ADHA', isPro: false, eventId: 'idul-adha' },
+  { id: 'event-hut-ri-merdeka', name: 'Sinar Poster HUT RI', desc: 'Eksklusif 17 Agustus: sinar mentari Merah Putih & awan Nusantara', badge: 'EVENT HUT RI', isPro: false, eventId: 'hut-ri' },
+  { id: 'event-halloween-spooky', name: 'Spooky Polaroid Halloween', desc: 'Eksklusif Halloween: jaring laba-laba sudut, labu & checker', badge: 'EVENT SPOOKY', isPro: false, eventId: 'halloween' }
 ];
 
 // Semua 32 Tema Foto Strip Unik 100% GRATIS!
@@ -186,7 +216,14 @@ export const STRIP_TEMPLATES = [
   { id: 'strip-aero-mediaplayer', name: 'XP Media Player 10', desc: 'Kulit pemutar media biru metalik klasik', isPro: false, pBg: '#1e3a8a', pAcc: '#60a5fa', pTxt: '#ffffff' },
   { id: 'strip-scallop-gingham', name: 'Scallop Gingham Bow', desc: 'Gingham pastel, tepi kerang & pita satin', isPro: false, pBg: '#fdf2f8', pAcc: '#db2777', pTxt: '#831843' },
   { id: 'strip-puffy-digicam', name: 'Digicam Bezel Puffy', desc: 'Bodi kamera perak CCD & layar LCD retro', isPro: false, pBg: '#cbd5e1', pAcc: '#06b6d4', pTxt: '#0f172a' },
-  { id: 'strip-crimson-stamp-grid', name: 'Stamp Wax Seal', desc: 'Perangko merah bergigi & segel lilin klasik', isPro: false, pBg: '#8c161e', pAcc: '#fbf7ef', pTxt: '#8c161e' }
+  { id: 'strip-crimson-stamp-grid', name: 'Stamp Wax Seal', desc: 'Perangko merah bergigi & segel lilin klasik', isPro: false, pBg: '#8c161e', pAcc: '#fbf7ef', pTxt: '#8c161e' },
+  { id: 'strip-event-natal', name: 'Tartan Cozy Natal', desc: 'Strip Natal burgundy-cemara & renda emas', isPro: false, eventId: 'natal', pBg: '#6b1318', pAcc: '#c9a45c', pTxt: '#f4ead6' },
+  { id: 'strip-event-tahun-baru', name: 'Midnight Fireworks Tahun Baru', desc: 'Strip kembang api emas tengah malam', isPro: false, eventId: 'tahun-baru', pBg: '#090b12', pAcc: '#d4af37', pTxt: '#fef08a' },
+  { id: 'strip-event-ramadhan', name: 'Lentera Fanous Ramadhan', desc: 'Strip lengkung ogee sage & lentera Fanous', isPro: false, eventId: 'ramadhan', pBg: '#f5efe2', pAcc: '#2e6b5e', pTxt: '#2e6b5e' },
+  { id: 'strip-event-idul-fitri', name: 'Ketupat Heritage Lebaran', desc: 'Strip zamrud anyaman ketupat Idul Fitri', isPro: false, eventId: 'idul-fitri', pBg: '#14532d', pAcc: '#84cc16', pTxt: '#fbf6eb' },
+  { id: 'strip-event-idul-adha', name: 'Mozaik Lentera Idul Adha', desc: 'Strip mozaik teal tembaga Idul Adha', isPro: false, eventId: 'idul-adha', pBg: '#0f3d3e', pAcc: '#d97706', pTxt: '#faf3e0' },
+  { id: 'strip-event-hut-ri', name: 'Sinar Poster HUT RI', desc: 'Strip Merah Putih sinar merdeka 17 Agustus', isPro: false, eventId: 'hut-ri', pBg: '#a91d22', pAcc: '#efe5cf', pTxt: '#a91d22' },
+  { id: 'strip-event-halloween', name: 'Spooky Polaroid Halloween', desc: 'Strip checker gelap jaring laba-laba Halloween', isPro: false, eventId: 'halloween', pBg: '#0d0d10', pAcc: '#e86a17', pTxt: '#f2ede0' }
 ];
 
 export const BG_PATTERNS = [

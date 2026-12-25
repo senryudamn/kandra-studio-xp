@@ -1,3 +1,5 @@
+import { useWindowDrag } from '../hooks/useWindowDrag.js';
+
 export function PlayerWindow({
   winState,
   playerState,
@@ -9,25 +11,31 @@ export function PlayerWindow({
   onNext,
   onPrev
 }) {
-  const hidden = !winState.open || winState.minimized;
+  const hidden = !winState?.open || winState?.minimized;
   const volPercent = playerState.isMuted ? 'MUTE' : `${Math.round((playerState.volume ?? 0.6) * 100)}%`;
+  const { windowRef, dragStyle, handleTitlebarPointerDown } = useWindowDrag({ onFocus });
 
   return (
     <section
       id="winPlayer"
+      ref={windowRef}
       className={`xp-window win-player ${hidden ? 'hidden' : ''}`}
-      style={{ zIndex: winState.z }}
+      style={{ zIndex: winState?.z || 26, ...dragStyle }}
       onMouseDown={onFocus}
       aria-label="Pemutar Musik Kandra Player"
     >
-      <div className="xp-titlebar">
+      <div className="xp-titlebar" onPointerDown={handleTitlebarPointerDown}>
         <div className="titlebar-left">
           <svg className="ico" aria-hidden="true">
             <use href="#ico-music" />
           </svg>
           <span className="titlebar-text">Kandra_Player.exe</span>
         </div>
-        <div className="titlebar-controls">
+        <div
+          className="titlebar-controls"
+          onPointerDown={(e) => e.stopPropagation()}
+          onMouseDown={(e) => e.stopPropagation()}
+        >
           <button
             type="button"
             className="xp-ctrl-btn"

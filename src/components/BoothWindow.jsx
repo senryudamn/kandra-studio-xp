@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { useWindowDrag } from '../hooks/useWindowDrag.js';
 import { BRAND_INFO, UI_THEMES } from '../modules/config.js';
 import { PRINT_TEMPLATES, STRIP_TEMPLATES, renderTemplatePreviewDataUrl } from '../modules/renderer.js';
 import {
@@ -34,6 +35,9 @@ export function BoothWindow({
   const uploadBgInputRef = useRef(null);
   const toolsPopoverRef = useRef(null);
   const [toolsMenuOpen, setToolsMenuOpen] = useState(false);
+  const { windowRef, dragStyle, handleTitlebarPointerDown } = useWindowDrag({
+    onFocus: () => actions.focusWindow('booth')
+  });
 
   useEffect(() => {
     if (!toolsMenuOpen) return undefined;
@@ -93,9 +97,11 @@ export function BoothWindow({
     {
       id: 'filter',
       icon: 'ico-filter',
-      label: hud.hasActiveFrame
-        ? `Filter ◇: ${hud.filterName}`
-        : `Filter Awal: ${hud.baseFilterName || hud.filterName}`,
+      label: `${hud.filterLocked ? '[Terkunci] ' : ''}${
+        hud.hasActiveFrame
+          ? `Filter ◇: ${hud.filterName}`
+          : `Filter Awal: ${hud.baseFilterName || hud.filterName}`
+      }`,
       onClick: () => actions.openModal('filterPicker'),
       disabled: hud.isShooting
     },
@@ -189,8 +195,9 @@ export function BoothWindow({
   return (
     <section
       id="winBooth"
+      ref={windowRef}
       className="xp-window main-booth-window"
-      style={{ zIndex: winState.z }}
+      style={{ zIndex: winState.z, ...dragStyle }}
       onMouseDown={() => actions.focusWindow('booth')}
       aria-label="Photobooth Kandra Studio"
     >
@@ -221,7 +228,7 @@ export function BoothWindow({
       />
 
       {/* Baris 1: Titlebar Murni */}
-      <div className="xp-titlebar">
+      <div className="xp-titlebar" onPointerDown={handleTitlebarPointerDown}>
         <div className="titlebar-left">
           <svg className="ico" aria-hidden="true">
             <use href="#ico-kandra-mark" />
@@ -232,7 +239,11 @@ export function BoothWindow({
           </span>
         </div>
 
-        <div className="titlebar-controls">
+        <div
+          className="titlebar-controls"
+          onPointerDown={(e) => e.stopPropagation()}
+          onMouseDown={(e) => e.stopPropagation()}
+        >
           <button
             type="button"
             className="xp-ctrl-btn"
@@ -371,6 +382,20 @@ export function BoothWindow({
                   className="h-4 w-5 rounded-[1px] border border-slate-500 object-cover"
                 />
                 <span>Bingkai ({activeFrameList.length})</span>
+              </button>
+
+              <button
+                type="button"
+                id="btnToggleFilterLock"
+                aria-pressed={Boolean(hud.filterLocked)}
+                className={`win-btn ${hud.filterLocked ? 'btn-primary active' : ''}`}
+                onClick={actions.toggleFilterLock}
+                title="Kunci filter aktif agar tidak berubah saat tangan orang lain masuk kamera"
+              >
+                <svg className="ico" aria-hidden="true">
+                  <use href="#ico-lock" />
+                </svg>
+                <span>{hud.filterLocked ? 'Filter Terkunci' : 'Kunci Filter'}</span>
               </button>
 
               {isUsingCustomBlank && (
