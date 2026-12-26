@@ -1,8 +1,8 @@
 import { useEffect, useMemo, useState } from 'react';
+import { useI18n } from '../hooks/useI18n.jsx';
 import { useWindowDrag } from '../hooks/useWindowDrag.js';
 import {
   diffDays,
-  formatShortIdDate,
   getActiveEventForDate,
   getEventsForYear,
   getHijriParts,
@@ -10,13 +10,6 @@ import {
   getNextUpcomingEvent
 } from '../modules/eventCalendar.js';
 import { renderTemplatePreviewDataUrl } from '../modules/renderer.js';
-
-const MONTH_NAMES = [
-  'Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni',
-  'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'
-];
-
-const WEEKDAY_NAMES = ['Min', 'Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab'];
 
 const HIJRI_MONTHS = [
   '', 'Muharram', 'Safar', 'Rabiul Awal', 'Rabiul Akhir', 'Jumadil Awal', 'Jumadil Akhir',
@@ -31,6 +24,7 @@ export function CalendarWindow({
   onClose,
   onActivateEventBundle
 }) {
+  const { t, tr, formatDate, formatMonthTitle, weekdayNames } = useI18n();
   const hidden = !winState?.open || winState?.minimized;
   const { windowRef, dragStyle, handleTitlebarPointerDown } = useWindowDrag({ onFocus });
 
@@ -112,7 +106,7 @@ export function CalendarWindow({
             <use href="#ico-calendar" />
           </svg>
           <span className="titlebar-text">
-            Kalender_Event_Nasional.exe - {MONTH_NAMES[viewMonth]} {viewYear}
+            Kalender_Event_Nasional.exe - {formatMonthTitle(viewYear, viewMonth)}
           </span>
         </div>
         <div className="titlebar-controls">
@@ -156,14 +150,14 @@ export function CalendarWindow({
                     className="rounded px-1.5 py-0.5 font-mono text-[10px] font-extrabold text-white"
                     style={{ backgroundColor: activeEvent.accentHex }}
                   >
-                    EVENT AKTIF: {activeEvent.badge}
+                    {t('cal.eventActive')}: {activeEvent.badge}
                   </span>
                   <strong className="font-mono text-xs text-slate-900">
-                    {activeEvent.name} ({formatShortIdDate(activeEvent.windowStart)} s/d {formatShortIdDate(activeEvent.windowEnd)})
+                    {activeEvent.name} ({formatDate(activeEvent.windowStart)} - {formatDate(activeEvent.windowEnd)})
                   </strong>
                 </div>
                 <p className="mt-0.5 text-[11px] text-slate-700">
-                  Tema website otomatis aktif ({currentUiTheme === activeEvent.themeId ? 'Sudah Aktif' : 'Siap Dipakai'}) &amp; bingkai eksklusif terbuka sampai akhir event.
+                  {activeEvent.desc}
                 </p>
               </div>
               <button
@@ -171,22 +165,22 @@ export function CalendarWindow({
                 className="win-btn btn-primary shrink-0"
                 onClick={() => onActivateEventBundle?.(activeEvent)}
               >
-                Pakai Tema &amp; Bingkai {activeEvent.badge}
+                {tr(`Pakai Tema & Bingkai ${activeEvent.badge}`)}
               </button>
             </div>
           ) : (
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div>
                 <span className="rounded bg-slate-700 px-1.5 py-0.5 font-mono text-[10px] font-bold text-white">
-                  HARI NORMAL
+                  {t('cal.normalDay')}
                 </span>{' '}
                 <strong className="font-mono text-xs text-slate-900">
                   {nextEvent
-                    ? `Menuju ${nextEvent.name} (${formatShortIdDate(nextEvent.eventDate)}) • H-${Math.max(1, diffDays(nextEvent.eventDate, todayDate))}`
-                    : 'Tidak ada event aktif hari ini'}
+                    ? `${nextEvent.name} (${formatDate(nextEvent.eventDate)}) • H-${Math.max(1, diffDays(nextEvent.eventDate, todayDate))}`
+                    : t('cal.normalDay')}
                 </strong>
                 <p className="mt-0.5 text-[11px] text-slate-700">
-                  Tema event otomatis mati setelah masa acara lewat dan bingkai eksklusif event terkunci hingga periode berikutnya.
+                  {t('cal.normalDesc')}
                 </p>
               </div>
             </div>
@@ -202,9 +196,9 @@ export function CalendarWindow({
                   &lt;
                 </button>
                 <strong className="font-mono text-sm px-2 min-w-[146px] text-center text-slate-900">
-                  {MONTH_NAMES[viewMonth]} {viewYear}
+                  {formatMonthTitle(viewYear, viewMonth)}
                 </strong>
-                <button type="button" className="win-btn" onClick={() => shiftMonth(1)} aria-label="Bulan berikutnya">
+                <button type="button" className="win-btn" onClick={() => shiftMonth(1)} aria-label="Next month">
                   &gt;
                 </button>
               </div>
@@ -218,19 +212,19 @@ export function CalendarWindow({
                   setSelectedDay(now);
                 }}
               >
-                Hari Ini
+                {t('common.today')}
               </button>
             </div>
 
             <div className="calendar-weekdays" aria-hidden="true">
-              {WEEKDAY_NAMES.map((dName, i) => (
+              {weekdayNames.map((dName, i) => (
                 <div key={dName} className={`calendar-weekday ${i === 0 ? 'is-sun' : ''}`}>
                   {dName}
                 </div>
               ))}
             </div>
 
-            <div className="calendar-cells" role="grid" aria-label={`Tanggal ${MONTH_NAMES[viewMonth]} ${viewYear}`}>
+            <div className="calendar-cells" role="grid" aria-label={formatMonthTitle(viewYear, viewMonth)}>
               {calendarCells.map((cell) => {
                 const isSelected =
                   selectedDay.getFullYear() === cell.year &&
@@ -283,7 +277,7 @@ export function CalendarWindow({
               <div className="flex items-center justify-between gap-2 border-b border-slate-200 pb-1.5">
                 <div>
                   <div className="font-mono text-xs font-bold text-slate-900">
-                    {formatShortIdDate(selectedDay)}
+                    {formatDate(selectedDay)}
                   </div>
                   <div className="font-mono text-[10.5px] text-slate-600">
                     {selectedHijri.hDay} {HIJRI_MONTHS[selectedHijri.hMonth] || ''} {selectedHijri.hYear} H
@@ -305,8 +299,7 @@ export function CalendarWindow({
                     <strong className="font-mono text-xs text-slate-900">{inspectedEvent.name}</strong>
                     <p className="text-[11px] text-slate-700 leading-snug mt-0.5">{inspectedEvent.desc}</p>
                     <div className="mt-1 font-mono text-[10px] text-slate-600">
-                      Periode Otomatis: {formatShortIdDate(inspectedEvent.windowStart)} -{' '}
-                      {formatShortIdDate(inspectedEvent.windowEnd)}
+                      {formatDate(inspectedEvent.windowStart)} - {formatDate(inspectedEvent.windowEnd)}
                     </div>
                   </div>
 
@@ -326,13 +319,13 @@ export function CalendarWindow({
                           }`}
                         >
                           {inspectedUnlocked
-                            ? 'TERBUKA SEKARANG'
+                            ? t('cal.unlockedNow')
                             : diffDays(inspectedEvent.windowStart, todayDate) > 0
-                              ? `TERKUNCI • H-${diffDays(inspectedEvent.windowStart, todayDate)}`
-                              : 'TERKUNCI • EVENT LEWAT'}
+                              ? `${t('cal.lockedNow')} • H-${diffDays(inspectedEvent.windowStart, todayDate)}`
+                              : t('cal.lockedNow')}
                         </span>
                         <div className="text-[10.5px] text-slate-700">
-                          Tema &amp; bingkai eksklusif hanya dapat dipakai saat jendela event aktif.
+                          {t('cal.normalDesc')}
                         </div>
                         <button
                           type="button"
@@ -340,20 +333,20 @@ export function CalendarWindow({
                           onClick={() => onActivateEventBundle?.(inspectedEvent)}
                           className="win-btn btn-primary w-full text-[10.5px]"
                         >
-                          {inspectedUnlocked ? 'Aktifkan Tema & Bingkai' : 'Terkunci (Di Luar Event)'}
+                          {inspectedUnlocked ? t('cal.activateEvent') : t('cal.lockedBtn')}
                         </button>
                       </div>
                     </div>
                   )}
                 </div>
               ) : (
-                <p className="text-[11px] text-slate-600">Pilih tanggal event di kalender.</p>
+                <p className="text-[11px] text-slate-600">-</p>
               )}
             </div>
 
             <div className="rounded border border-[#aca899] bg-white p-2.5">
               <strong className="block font-mono text-[11px] text-[#0a246a] mb-1.5">
-                Daftar Event {viewYear} (Klik untuk lompat)
+                {t('cal.jumpList', { year: viewYear })}
               </strong>
               <div className="calendar-agenda-list">
                 {yearEvents.map((ev) => {
@@ -369,8 +362,8 @@ export function CalendarWindow({
                       <span className="h-2.5 w-2.5 rounded-full shrink-0" style={{ backgroundColor: ev.accentHex }} />
                       <span className="min-w-0 flex-1 truncate font-bold text-slate-900">{ev.name}</span>
                       <span className="font-mono text-[10px] text-slate-600 shrink-0">
-                        {formatShortIdDate(ev.eventDate)}
-                        {isLive ? ' (AKTIF)' : daysAway > 0 ? ` (H-${daysAway})` : ''}
+                        {formatDate(ev.eventDate)}
+                        {isLive ? ` (${ev.badge})` : daysAway > 0 ? ` (H-${daysAway})` : ''}
                       </span>
                     </button>
                   );

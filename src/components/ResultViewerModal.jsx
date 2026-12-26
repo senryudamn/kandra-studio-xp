@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { useI18n } from '../hooks/useI18n.jsx';
 import { FRAME_SIZE_PRESETS } from '../modules/frameSlotEngine.js';
 import { GlareHover, TiltedCard } from './reactbits/TiltedCard.jsx';
 
@@ -14,6 +15,7 @@ export function ResultViewerModal({
   onPrint,
   onRetake
 }) {
+  const { t, tr } = useI18n();
   const [copyNote, setCopyNote] = useState('');
 
   if (!open) return null;
@@ -37,7 +39,7 @@ export function ResultViewerModal({
             <svg className="ico" aria-hidden="true">
               <use href="#ico-gallery" />
             </svg>
-            <span className="titlebar-text">XP Picture Viewer — Hasil Sesi Foto</span>
+            <span className="titlebar-text">{t('result.title')}</span>
           </div>
           <button
             type="button"
@@ -70,7 +72,7 @@ export function ResultViewerModal({
           {/* Kolom Kanan: Aksi Simpan, Hias Stiker, QR, Ukuran Output, Cetak & Foto Baru */}
           <div className="flex flex-col gap-3">
             <div className="rounded-[4px] border border-[#95bdee] bg-[#eef4ff] p-2.5 text-[11.5px] leading-snug text-[#0f172a]">
-              <strong>Foto Siap Disimpan!</strong> Filter:{' '}
+              <strong>{t('result.ready')}</strong> Filter:{' '}
               <span className="font-mono font-bold text-[#0a246a]">{resultState.filterUsed}</span>
             </div>
 
@@ -83,7 +85,7 @@ export function ResultViewerModal({
               <svg className="ico" aria-hidden="true">
                 <use href="#ico-download" />
               </svg>
-              <span>Unduh Foto Hasil (PNG)</span>
+              <span>{t('result.downloadPng')}</span>
             </button>
 
             {/* SECONDARY ACTIONS */}
@@ -93,7 +95,7 @@ export function ResultViewerModal({
                 onClick={onOpenStickerStudio}
                 className="win-btn btn-support min-h-[40px]"
               >
-                <span>✦ Hias Stiker &amp; Latar</span>
+                <span>{t('result.stickers')}</span>
               </button>
 
               <button
@@ -105,7 +107,7 @@ export function ResultViewerModal({
                 <svg className="ico" aria-hidden="true">
                   <use href="#ico-cloud" />
                 </svg>
-                <span>{resultState.isUploadingCloud ? 'Membuat QR...' : 'Buat QR Simpan HP'}</span>
+                <span>{resultState.isUploadingCloud ? 'QR...' : t('result.makeQr')}</span>
               </button>
             </div>
 
@@ -130,7 +132,7 @@ export function ResultViewerModal({
                       className="win-input flex-1 text-[10px]"
                     />
                     <button type="button" onClick={handleCopyLink} className="win-btn">
-                      Salin
+                      {t('common.copy')}
                     </button>
                   </div>
                 )}
@@ -213,14 +215,14 @@ export function ResultViewerModal({
                 <svg className="ico" aria-hidden="true">
                   <use href="#ico-print" />
                 </svg>
-                <span>Cetak 4R</span>
+                <span>{t('result.print4r')}</span>
               </button>
 
               <button type="button" onClick={onRetake} className="win-btn col-span-2 min-h-[40px] font-bold">
                 <svg className="ico" aria-hidden="true">
                   <use href="#ico-new" />
                 </svg>
-                <span>Ambil Foto Baru</span>
+                <span>{t('result.retake')}</span>
               </button>
             </div>
           </div>

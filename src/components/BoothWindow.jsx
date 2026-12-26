@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { useI18n } from '../hooks/useI18n.jsx';
 import { useWindowDrag } from '../hooks/useWindowDrag.js';
 import { BRAND_INFO, UI_THEMES } from '../modules/config.js';
 import { PRINT_TEMPLATES, STRIP_TEMPLATES, renderTemplatePreviewDataUrl } from '../modules/renderer.js';
@@ -31,6 +32,7 @@ export function BoothWindow({
   galleryCount,
   actions
 }) {
+  const { t, tr } = useI18n();
   const uploadPhotosInputRef = useRef(null);
   const uploadBgInputRef = useRef(null);
   const toolsPopoverRef = useRef(null);
@@ -97,10 +99,10 @@ export function BoothWindow({
     {
       id: 'filter',
       icon: 'ico-filter',
-      label: `${hud.filterLocked ? '[Terkunci] ' : ''}${
+      label: `${hud.filterLocked ? tr('[Terkunci] ') : ''}${
         hud.hasActiveFrame
-          ? `Filter ◇: ${hud.filterName}`
-          : `Filter Awal: ${hud.baseFilterName || hud.filterName}`
+          ? tr(`Filter ◇: ${hud.filterName}`)
+          : tr(`Filter Awal: ${hud.baseFilterName || hud.filterName}`)
       }`,
       onClick: () => actions.openModal('filterPicker'),
       disabled: hud.isShooting
@@ -108,7 +110,7 @@ export function BoothWindow({
     {
       id: 'frame',
       icon: 'ico-gallery',
-      label: `Bingkai: ${activeFrameMeta.name.replace(' ★', '')}`,
+      label: tr(`Bingkai: ${activeFrameMeta.name.replace(' ★', '')}`),
       onClick: () => actions.openModal('framePicker'),
       disabled: hud.isShooting
     },
@@ -117,7 +119,7 @@ export function BoothWindow({
           {
             id: 'upload-photo',
             icon: 'ico-upload',
-            label: isLiveFrame ? `Upload Foto #${activeSlotIdx + 1}` : 'Upload Foto',
+            label: isLiveFrame ? tr(`Upload Foto #${activeSlotIdx + 1}`) : t('booth.uploadPhoto'),
             onClick: () => uploadPhotosInputRef.current?.click(),
             disabled: hud.isShooting
           }
@@ -128,7 +130,7 @@ export function BoothWindow({
           {
             id: 'zoom',
             icon: 'ico-fullscreen',
-            label: hud.liveZoomMode === 'focus' ? 'Lihat Penuh' : `Zoom #${activeSlotIdx + 1}`,
+            label: hud.liveZoomMode === 'focus' ? t('booth.viewFull') : `Zoom #${activeSlotIdx + 1}`,
             onClick: actions.toggleLiveZoomMode,
             disabled: hud.isShooting
           }
@@ -139,7 +141,7 @@ export function BoothWindow({
           {
             id: 'lock',
             icon: 'ico-lock',
-            label: 'Kunci ◇ [L]',
+            label: t('booth.lockDiamond'),
             variant: 'primary',
             onClick: actions.lockActiveFrame,
             disabled: hud.isShooting
@@ -151,7 +153,7 @@ export function BoothWindow({
           {
             id: 'undo',
             icon: 'ico-undo',
-            label: 'Batal ◇',
+            label: t('booth.undoDiamond'),
             kbd: 'Z',
             onClick: actions.undoLastFrame,
             disabled: hud.isShooting
@@ -163,9 +165,9 @@ export function BoothWindow({
       icon: 'ico-shutter',
       label: isLiveFrame
         ? activeSlotFilled
-          ? `Foto Ulang #${activeSlotIdx + 1}`
-          : `Foto #${activeSlotIdx + 1}`
-        : 'Ambil Foto',
+          ? tr(`Foto Ulang #${activeSlotIdx + 1}`)
+          : tr(`Foto #${activeSlotIdx + 1}`)
+        : t('booth.takePhoto'),
       kbd: 'Space',
       variant: 'primary',
       onClick: actions.triggerShootNow,
@@ -176,7 +178,7 @@ export function BoothWindow({
           {
             id: 'finish',
             icon: 'ico-download',
-            label: `✓ Selesai (${filledSlotCount}/${slotCount})`,
+            label: tr(`✓ Selesai (${filledSlotCount}/${slotCount})`),
             variant: 'primary',
             onClick: actions.finalizeLiveFrameSession,
             disabled: hud.isShooting
@@ -186,7 +188,7 @@ export function BoothWindow({
     {
       id: 'reset',
       icon: 'ico-reset',
-      label: 'Reset',
+      label: t('common.reset'),
       onClick: actions.resetSession,
       disabled: false
     }
@@ -281,7 +283,7 @@ export function BoothWindow({
             <svg className="ico" aria-hidden="true">
               <use href="#ico-gesture" />
             </svg>
-            <span>Gestur</span>
+            <span>{t('booth.gesture')}</span>
           </button>
 
           <button
@@ -293,7 +295,7 @@ export function BoothWindow({
             <svg className="ico" aria-hidden="true">
               <use href="#ico-mouse" />
             </svg>
-            <span>Mouse</span>
+            <span>{t('booth.mouse')}</span>
           </button>
 
           <button
@@ -310,7 +312,7 @@ export function BoothWindow({
             <svg className="ico" aria-hidden="true">
               <use href="#ico-cam-flip" />
             </svg>
-            <span>{hud.cameraFacing === 'environment' ? 'Belakang' : 'Depan'}</span>
+            <span>{hud.cameraFacing === 'environment' ? t('booth.rearCam') : t('booth.frontCam')}</span>
           </button>
 
           <button
@@ -322,7 +324,7 @@ export function BoothWindow({
             <svg className="ico" aria-hidden="true">
               <use href="#ico-democam" />
             </svg>
-            <span>Demo</span>
+            <span>{t('booth.demo')}</span>
           </button>
         </div>
 
@@ -341,8 +343,8 @@ export function BoothWindow({
                 onChange={(e) => actions.setBoothMode(e.target.value)}
                 title="Gestur Udara (◇) & Mouse aktif langsung di kedua mode ini!"
               >
-                <option value="frame">Mode: Bingkai Live (+◇)</option>
-                <option value="strip">Mode: Foto Strip Live (+◇)</option>
+                <option value="frame">{t('booth.modeFrame')}</option>
+                <option value="strip">{t('booth.modeStrip')}</option>
               </select>
 
               {isStrip && !isUsingCustomBlank && (
@@ -381,7 +383,7 @@ export function BoothWindow({
                   alt=""
                   className="h-4 w-5 rounded-[1px] border border-slate-500 object-cover"
                 />
-                <span>Bingkai ({activeFrameList.length})</span>
+                <span>{tr(`Bingkai (${activeFrameList.length})`)}</span>
               </button>
 
               <button
@@ -395,7 +397,7 @@ export function BoothWindow({
                 <svg className="ico" aria-hidden="true">
                   <use href="#ico-lock" />
                 </svg>
-                <span>{hud.filterLocked ? 'Filter Terkunci' : 'Kunci Filter'}</span>
+                <span>{hud.filterLocked ? t('booth.filterLocked') : t('booth.lockFilter')}</span>
               </button>
 
               {isUsingCustomBlank && (
@@ -405,7 +407,7 @@ export function BoothWindow({
                   onClick={() => actions.openCustomBlankBuilder(activeFrameId)}
                   title="Edit desain, warna, ukuran & emote bingkai kosongan Pro"
                 >
-                  <span>✎ Edit Kanvas Pro</span>
+                  <span>{t('booth.editCanvasPro')}</span>
                 </button>
               )}
             </>
@@ -434,7 +436,7 @@ export function BoothWindow({
                   <use href="#ico-image-bg" />
                 </svg>
               )}
-              <span>Alat &amp; BG</span>
+              <span>{t('booth.toolsBg')}</span>
               {hasActiveAdvanceTool && (
                 <span className="ml-0.5 inline-block h-1.5 w-1.5 rounded-full bg-emerald-500" aria-hidden="true" />
               )}
@@ -445,7 +447,7 @@ export function BoothWindow({
                 {!hud.isLdrGuest && (
                   <>
                     <div className="text-[10.5px] font-bold tracking-wide uppercase opacity-80">
-                      Latar Virtual Kamera (AI BG)
+                      {t('booth.virtualBgTitle')}
                     </div>
                     <div className="flex flex-wrap gap-1.5">
                       <button
@@ -458,10 +460,10 @@ export function BoothWindow({
                         </svg>
                         <span>
                           {virtualBgState?.status === 'loading'
-                            ? 'Memuat AI BG...'
+                            ? t('booth.loadingBg')
                             : customBgPreviewUrl
-                              ? 'Ganti BG Foto'
-                              : 'Pilih BG Foto'}
+                              ? t('booth.changeBg')
+                              : t('booth.chooseBg')}
                         </span>
                       </button>
 
@@ -488,7 +490,7 @@ export function BoothWindow({
                     <hr className="border-t border-black/15" />
 
                     <div className="text-[10.5px] font-bold tracking-wide uppercase opacity-80">
-                      Ukuran Output Cetak
+                      {t('booth.outputSizeTitle')}
                     </div>
                     <div className="flex flex-col gap-1.5">
                       <label className="sr-only" htmlFor="hudFrameSizeSelect">
@@ -554,7 +556,7 @@ export function BoothWindow({
                   <svg className="ico" aria-hidden="true">
                     <use href="#ico-setup" />
                   </svg>
-                  <span>Pengaturan Kamera, Gestur &amp; Tema</span>
+                  <span>{t('booth.openSetup')}</span>
                 </button>
               </div>
             )}
@@ -581,7 +583,7 @@ export function BoothWindow({
             <svg className="ico" aria-hidden="true">
               <use href="#ico-ldr" />
             </svg>
-            <span>LDR Bareng</span>
+            <span>{t('booth.ldr')}</span>
           </button>
 
           <button
@@ -592,7 +594,7 @@ export function BoothWindow({
             <svg className="ico" aria-hidden="true">
               <use href="#ico-gallery" />
             </svg>
-            <span>Galeri ({galleryCount})</span>
+            <span>{tr(`Galeri (${galleryCount})`)}</span>
           </button>
 
           <button
@@ -603,7 +605,7 @@ export function BoothWindow({
             <svg className="ico" aria-hidden="true">
               <use href="#ico-support" />
             </svg>
-            <span>{isPro ? 'Pro Aktif' : 'Kandra Pro'}</span>
+            <span>{isPro ? t('desktop.proActive') : t('desktop.pro')}</span>
           </button>
         </div>
       </div>
@@ -648,7 +650,7 @@ export function BoothWindow({
                           : 'border-slate-500 bg-slate-900/85 text-slate-200 hover:border-white'
                     }`}
                   >
-                    {isDone ? `✓ Foto #${i + 1}` : `Foto #${i + 1}`}
+                    {isDone ? tr(`✓ Foto #${i + 1}`) : tr(`Foto #${i + 1}`)}
                   </button>
                 );
               })}
@@ -660,7 +662,7 @@ export function BoothWindow({
                 className="rounded-[3px] border border-emerald-400 bg-emerald-950/90 px-2.5 py-1 font-mono text-[10.5px] font-bold text-emerald-200 hover:bg-emerald-800"
                 title="Upload 1 atau beberapa foto sekaligus dari galeri ke dalam slot bingkai"
               >
-                ↑ Upload Galeri
+                {t('booth.uploadGallery')}
               </button>
 
               {activeSlotFilled && !hud.isShooting && (
@@ -678,7 +680,7 @@ export function BoothWindow({
 
           <div className="hud-guide-text" role="status" aria-live="polite">
             <div className="flex flex-wrap items-center justify-center sm:justify-between gap-x-4 gap-y-1 text-[10.5px] font-mono">
-              <span className="font-bold text-[#a7f432] break-words leading-snug">{hud.prompt}</span>
+              <span className="font-bold text-[#a7f432] break-words leading-snug">{tr(hud.prompt)}</span>
               <span className="inline-flex flex-wrap items-center gap-1 rounded-[3px] border border-slate-700 bg-slate-900/90 px-2 py-0.5 text-[#bae6fd] break-words">
                 <span>
                   Filter: <strong className="text-white">{hud.baseFilterName || hud.filterName}</strong>
@@ -693,7 +695,7 @@ export function BoothWindow({
                 )}
                 <span className="opacity-50">|</span>
                 <span>
-                  Bingkai: <strong className="text-white">{activeFrameMeta.name.replace(' ★', '')}</strong>
+                  {tr(`Bingkai: ${activeFrameMeta.name.replace(' ★', '')}`)}
                 </span>
                 <span className="opacity-50">|</span>
                 <span>
@@ -714,8 +716,8 @@ export function BoothWindow({
       {/* Status bar Windows XP dengan pintasan IG, TikTok & Saweria */}
       <div className="os-statusbar">
         <span className="truncate">
-          <span className="hidden sm:inline">Kendali: </span>
-          {hud.isDemoMode ? 'Demo Cam' : hud.inputMode === 'gesture' ? 'Gestur Offline' : 'Mouse / Sentuh'}
+          <span className="hidden sm:inline">{t('booth.controlLabel')}</span>
+          {hud.isDemoMode ? 'Demo Cam' : hud.inputMode === 'gesture' ? t('booth.gestureOffline') : t('booth.mouseTouch')}
         </span>
         <div className="flex shrink-0 items-center gap-3">
           <a

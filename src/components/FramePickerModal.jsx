@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { useI18n } from '../hooks/useI18n.jsx';
 import { isNewReleaseItem } from '../modules/whatsNew.js';
 import { isTemplateAvailableForDate } from '../modules/eventCalendar.js';
 import {
@@ -58,6 +59,7 @@ export function FramePickerModal({
   onOpenCustomBlankBuilder,
   onClose
 }) {
+  const { tr } = useI18n();
   const [searchText, setSearchText] = useState('');
   const [spotifyInput, setSpotifyInput] = useState(spotifySong?.url || '');
   const [spotifyTitle, setSpotifyTitle] = useState(spotifySong?.title || '');
@@ -189,7 +191,7 @@ export function FramePickerModal({
         <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#aca899] bg-[#eef4ff] px-3 py-2">
           <div className="flex flex-wrap items-center gap-1.5 min-w-0">
             <span className="shrink-0 rounded bg-[#15803d] px-2 py-0.5 font-mono text-[10px] font-bold text-white">
-              SEMUA {templates.length} BINGKAI GRATIS!
+              {tr(`SEMUA ${templates.length} BINGKAI GRATIS!`)}
             </span>
             <span className="font-mono text-[10.5px] font-semibold text-[#0a246a] leading-snug">
               Klik bingkai → langsung tampil &amp; auto-zoom saat foto
@@ -235,7 +237,7 @@ export function FramePickerModal({
                   onClick={handleClearSpotify}
                   className="win-btn text-[10.5px] py-0.5 px-2"
                 >
-                  Hapus Lagu
+                  {tr('Hapus Lagu')}
                 </button>
               )}
             </div>
@@ -376,7 +378,7 @@ export function FramePickerModal({
                       loading="lazy"
                     />
                     <span className="absolute top-1.5 right-1.5 rounded bg-emerald-600 px-1.5 py-0.5 font-mono text-[9px] font-extrabold text-white shadow">
-                      {slotCount} FOTO
+                      {tr(`${slotCount} FOTO`)}
                     </span>
                     {isLockedEvent ? (
                       <span className="absolute top-1.5 left-1.5 rounded bg-slate-800 px-1.5 py-0.5 font-mono text-[9px] font-extrabold text-amber-300 shadow">

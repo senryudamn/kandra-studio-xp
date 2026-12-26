@@ -1,3 +1,4 @@
+import { useI18n } from '../hooks/useI18n.jsx';
 import { useWindowDrag } from '../hooks/useWindowDrag.js';
 import { BRAND_INFO } from '../modules/config.js';
 import { FILTERS } from '../modules/filters.js';
@@ -15,6 +16,7 @@ export function AboutWindow({
   onOpenPro,
   onOpenSupport
 }) {
+  const { t, tr } = useI18n();
   const { windowRef, dragStyle, handleTitlebarPointerDown } = useWindowDrag({ onFocus });
   if (!winState.open || winState.minimized) return null;
 
@@ -94,15 +96,15 @@ export function AboutWindow({
         </div>
 
         <h2 className="font-mono text-xs font-bold uppercase tracking-wide text-[#0a246a]">
-          Cara Pakai dalam 3 Langkah
+          {tr('Cara Pakai dalam 3 Langkah')}
         </h2>
 
         <div className="about-grid">
           <div className="about-card flex flex-col gap-1.5">
             <span className="inline-block w-fit rounded bg-[#e0ebff] px-2 py-0.5 font-mono text-[10px] font-bold text-[#0f3a8a]">
-              LANGKAH 01
+              01
             </span>
-            <h3 className="text-[13px] font-bold text-slate-900">Kontrol Gestur &amp; Mouse</h3>
+            <h3 className="text-[13px] font-bold text-slate-900">{tr('Kontrol Gestur & Mouse')}</h3>
             <p className="text-[12px] leading-relaxed text-slate-700">
               Di Mode Bingkai Live &amp; Foto Strip: bentuk wajik (◇) atau seret di slot buat bingkai udara, jepit jari (🤏) ganti filter, &amp; tahan telapak tangan (🖐️) untuk foto.
             </p>
@@ -110,9 +112,9 @@ export function AboutWindow({
 
           <div className="about-card flex flex-col gap-1.5">
             <span className="inline-block w-fit rounded bg-[#e0ebff] px-2 py-0.5 font-mono text-[10px] font-bold text-[#0f3a8a]">
-              LANGKAH 02
+              02
             </span>
-            <h3 className="text-[13px] font-bold text-slate-900">Pilih Filter &amp; Desain Bingkai</h3>
+            <h3 className="text-[13px] font-bold text-slate-900">{tr('Pilih Filter & Desain Bingkai')}</h3>
             <p className="text-[12px] leading-relaxed text-slate-700">
               Pilih dari <CountUp to={FILTERS.length} /> filter Y2K/VHS/Digicam dan lihat langsung pratinjau visual{' '}
               {PRINT_TEMPLATES.length} bingkai &amp; {STRIP_TEMPLATES.length} tema Photo Strip.
@@ -131,9 +133,9 @@ export function AboutWindow({
 
           <div className="about-card flex flex-col gap-1.5">
             <span className="inline-block w-fit rounded bg-[#ccfbf1] px-2 py-0.5 font-mono text-[10px] font-bold text-[#0f766e]">
-              FITUR LDR
+              LDR
             </span>
-            <h3 className="text-[13px] font-bold text-slate-900">Foto Bareng Jarak Jauh</h3>
+            <h3 className="text-[13px] font-bold text-slate-900">{tr('Foto Bareng Jarak Jauh')}</h3>
             <p className="text-[12px] leading-relaxed text-slate-700">
               Bagikan kode atau link room ke teman (2 orang gratis, hingga 6 orang di Kandra Pro) dalam 1 frame live P2P.
             </p>
@@ -153,7 +155,7 @@ export function AboutWindow({
             <svg className="ico" aria-hidden="true">
               <use href="#ico-kandra-mark" />
             </svg>
-            <span>Buka Kandra Photobooth Sekarang</span>
+            <span>{tr('Buka Kandra Photobooth Sekarang')}</span>
           </button>
 
           <button
@@ -164,7 +166,7 @@ export function AboutWindow({
             <svg className="ico" aria-hidden="true">
               <use href="#ico-ldr" />
             </svg>
-            <span>Foto Bareng LDR</span>
+            <span>{t('booth.ldr')}</span>
           </button>
 
           <button
@@ -175,7 +177,7 @@ export function AboutWindow({
             <svg className="ico" aria-hidden="true">
               <use href="#ico-comment" />
             </svg>
-            <span>Buku Tamu</span>
+            <span>{t('desktop.guestbook')}</span>
           </button>
 
           <button
@@ -186,7 +188,7 @@ export function AboutWindow({
             <svg className="ico" aria-hidden="true">
               <use href="#ico-support" />
             </svg>
-            <span>Kandra Pro</span>
+            <span>{t('desktop.pro')}</span>
           </button>
 
           <button
@@ -194,7 +196,7 @@ export function AboutWindow({
             className="win-btn sm:col-span-2 min-h-[38px]"
             onClick={onOpenSupport}
           >
-            Traktir Kopi
+            {tr('Traktir Kopi')}
           </button>
         </div>
       </div>

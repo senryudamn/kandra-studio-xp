@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
+import { useI18n } from '../hooks/useI18n.jsx';
 import { UI_THEMES } from '../modules/config.js';
 import { isTemplateAvailableForDate } from '../modules/eventCalendar.js';
 import { CURRENT_RELEASE } from '../modules/whatsNew.js';
@@ -14,6 +15,7 @@ export function WhatsNewModal({
   onOpenReels,
   onOpenCalendar
 }) {
+  const { t, tr } = useI18n();
   const [activeTab, setActiveTab] = useState('all');
 
   useEffect(() => {
@@ -191,7 +193,7 @@ export function WhatsNewModal({
                             }}
                             className="win-btn btn-primary text-[10.5px] py-1 px-2.5 font-bold"
                           >
-                            Buka Kandra Reels
+                            {t('start.openReels')}
                           </button>
                         </div>
                       )
@@ -206,7 +208,7 @@ export function WhatsNewModal({
                           }}
                           className="win-btn btn-primary text-[10.5px] py-1 px-2.5 font-bold"
                         >
-                          Buka Kalender Event
+                          {tr('Buka Kalender Event')}
                         </button>
                       </div>
                     )}
@@ -350,7 +352,7 @@ export function WhatsNewModal({
                       className="win-btn btn-primary active w-full justify-center text-[11px]"
                       onClick={() => onTryItem({ ...item, targetMode: 'filter' })}
                     >
-                      Coba Filter Ini
+                      {tr('Coba Filter Ini')}
                     </button>
                   </article>
                 ))}
@@ -365,10 +367,10 @@ export function WhatsNewModal({
           </span>
           <div className="flex items-center gap-2 ml-auto">
             <button type="button" className="win-btn" onClick={onOpenStudio}>
-              Buka Kandra Studio
+              {t('start.openBooth')}
             </button>
             <button type="button" className="win-btn btn-primary active" onClick={onClose}>
-              Mengerti &amp; Tutup
+              {tr('Mengerti & Tutup')}
             </button>
           </div>
         </div>

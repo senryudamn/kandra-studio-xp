@@ -1,6 +1,8 @@
 import { useState } from 'react';
+import { useI18n } from '../hooks/useI18n.jsx';
 
 export function BootSplash({ bootState }) {
+  const { t } = useI18n();
   const [logoError, setLogoError] = useState(false);
 
   if (bootState.stage === 'done') return null;
@@ -44,7 +46,7 @@ export function BootSplash({ bootState }) {
       </div>
 
       <div className={`xp-welcome-stage ${isWelcome ? 'stage-in' : ''}`}>
-        <div className="xp-welcome-text">Selamat Datang</div>
+        <div className="xp-welcome-text">{t('splash.welcome')}</div>
       </div>
     </div>
   );

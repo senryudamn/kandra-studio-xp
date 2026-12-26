@@ -8,6 +8,7 @@ import {
   resetConfig as resetStoredConfig,
   saveConfig
 } from '../modules/config.js';
+import { getLanguageMeta, normalizeLanguage } from '../modules/i18n.js';
 import {
   FILTERS,
   getFilterById,
@@ -214,12 +215,15 @@ export function useBoothEngine() {
   const [startMenuOpen, setStartMenuOpen] = useState(false);
   const [volumeOpen, setVolumeOpen] = useState(false);
   const [themeMenuOpen, setThemeMenuOpen] = useState(false);
+  const [languageMenuOpen, setLanguageMenuOpen] = useState(false);
   const startMenuOpenRef = useRef(startMenuOpen);
   startMenuOpenRef.current = startMenuOpen;
   const volumeOpenRef = useRef(volumeOpen);
   volumeOpenRef.current = volumeOpen;
   const themeMenuOpenRef = useRef(themeMenuOpen);
   themeMenuOpenRef.current = themeMenuOpen;
+  const languageMenuOpenRef = useRef(languageMenuOpen);
+  languageMenuOpenRef.current = languageMenuOpen;
   const [toastMsg, setToastMsg] = useState('');
   const [printUrl, setPrintUrl] = useState('');
 
@@ -2048,6 +2052,7 @@ export function useBoothEngine() {
     setStartMenuOpen(false);
     setVolumeOpen(false);
     setThemeMenuOpen(false);
+    setLanguageMenuOpen(false);
     focusWindow('booth');
     await ensureCameraStarted();
   }, [ensureCameraStarted, focusWindow]);
@@ -2057,6 +2062,7 @@ export function useBoothEngine() {
       setStartMenuOpen(false);
       setVolumeOpen(false);
       setThemeMenuOpen(false);
+      setLanguageMenuOpen(false);
       if (id === 'booth') return openBoothStudio();
       focusWindow(id);
       return Promise.resolve();
@@ -2068,20 +2074,41 @@ export function useBoothEngine() {
     toggleStartMenu: () => {
       setVolumeOpen(false);
       setThemeMenuOpen(false);
+      setLanguageMenuOpen(false);
       setStartMenuOpen((v) => !v);
     },
     closeStartMenu: () => setStartMenuOpen(false),
     toggleVolumePopup: () => {
       setStartMenuOpen(false);
       setThemeMenuOpen(false);
+      setLanguageMenuOpen(false);
       setVolumeOpen((v) => !v);
     },
     toggleThemeMenu: () => {
       setStartMenuOpen(false);
       setVolumeOpen(false);
+      setLanguageMenuOpen(false);
       setThemeMenuOpen((v) => !v);
     },
     closeThemeMenu: () => setThemeMenuOpen(false),
+    toggleLanguageMenu: () => {
+      setStartMenuOpen(false);
+      setVolumeOpen(false);
+      setThemeMenuOpen(false);
+      setLanguageMenuOpen((v) => !v);
+    },
+    closeLanguageMenu: () => setLanguageMenuOpen(false),
+    setLanguage: (langCode) => {
+      const valid = normalizeLanguage(langCode);
+      setLanguageMenuOpen(false);
+      if (typeof document !== 'undefined') {
+        document.documentElement.lang = valid;
+      }
+      actions.updateConfig({ language: valid });
+      const meta = getLanguageMeta(valid);
+      showToast(`Bahasa tampilan: ${meta.nativeName}.`);
+      return true;
+    },
     setUiTheme: (themeId) => {
       const valid = UI_THEMES.find((t) => t.id === themeId) || UI_THEMES[0];
       const now = new Date();
@@ -2134,6 +2161,7 @@ export function useBoothEngine() {
       setStartMenuOpen(false);
       setVolumeOpen(false);
       setThemeMenuOpen(false);
+      setLanguageMenuOpen(false);
       setModals((prev) => ({ ...prev, [name]: true }));
     },
     closeModal: (name) => {
@@ -3322,11 +3350,17 @@ export function useBoothEngine() {
           actionsRef.current.closeModal?.(topModal);
           return;
         }
-        if (startMenuOpenRef.current || volumeOpenRef.current || themeMenuOpenRef.current) {
+        if (
+          startMenuOpenRef.current ||
+          volumeOpenRef.current ||
+          themeMenuOpenRef.current ||
+          languageMenuOpenRef.current
+        ) {
           ev.preventDefault();
           setStartMenuOpen(false);
           setVolumeOpen(false);
           setThemeMenuOpen(false);
+          setLanguageMenuOpen(false);
           return;
         }
       }
@@ -3376,6 +3410,7 @@ export function useBoothEngine() {
     startMenuOpen,
     volumeOpen,
     themeMenuOpen,
+    languageMenuOpen,
     toastMsg,
     printUrl,
     config,

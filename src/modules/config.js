@@ -30,6 +30,7 @@ export const UI_THEMES = [
 ];
 
 export const DEFAULT_CONFIG = {
+  language: 'id', // 'id' | 'en' | 'ja' | 'ko' | 'zh'
   uiTheme: 'xp', // 'xp' | 'darkroom' | 'coquette' | 'aero' | 'event-*'
   preferredBaseTheme: 'xp',
   lastAutoEventKey: '',

@@ -1,4 +1,5 @@
 import { useEffect } from 'react';
+import { useI18n } from '../hooks/useI18n.jsx';
 import { BRAND_INFO } from '../modules/config.js';
 import { TRAKTEER_URL } from '../modules/pro.js';
 
@@ -13,6 +14,7 @@ function triggerDownload(url, filename) {
 }
 
 export function ReelThankYouModal({ open, exportResult, saweriaQrUrl, onClose }) {
+  const { t, tr } = useI18n();
   useEffect(() => {
     if (!open) return undefined;
     const onKeyDown = (ev) => {
@@ -62,8 +64,8 @@ export function ReelThankYouModal({ open, exportResult, saweriaQrUrl, onClose })
             </svg>
             <span id="reelThankYouTitle" className="titlebar-text">
               {slides
-                ? `${slides.length} Video Carousel Selesai Diekspor - Kandra Reels`
-                : 'Video Selesai Diekspor - Kandra Reels'}
+                ? tr(`${slides.length} Video Carousel Selesai Diekspor - Kandra Reels`)
+                : tr('Video Selesai Diekspor - Kandra Reels')}
             </span>
           </div>
           <button
@@ -81,7 +83,7 @@ export function ReelThankYouModal({ open, exportResult, saweriaQrUrl, onClose })
         <div className="modal-body flex flex-col gap-3 bg-[#ece9d8] p-3.5 overflow-y-auto">
           <div className="rounded-[4px] border-2 border-[#15803d] bg-[#dcfce7] p-3 text-[#14532d]">
             <div className="font-mono text-xs font-extrabold uppercase tracking-wide">
-              Terima kasih telah menggunakan Kandra Reels
+              {t('thankyou.heading')}
             </div>
             <p className="mt-1 text-xs leading-relaxed">
               {slides ? (
@@ -123,7 +125,7 @@ export function ReelThankYouModal({ open, exportResult, saweriaQrUrl, onClose })
                   <use href="#ico-download" />
                 </svg>
                 <span>
-                  {slides ? `Unduh Semua (${slides.length} Video Terpisah)` : 'Unduh Video'}
+                  {slides ? tr(`Unduh Semua (${slides.length} Video Terpisah)`) : t('thankyou.downloadVideo')}
                 </span>
               </button>
               <button
@@ -131,7 +133,7 @@ export function ReelThankYouModal({ open, exportResult, saweriaQrUrl, onClose })
                 onClick={onClose}
                 className="win-btn min-h-[44px] px-4 text-xs font-bold"
               >
-                Buat Video Lagi
+                {t('thankyou.makeAgain')}
               </button>
             </div>
           </div>
@@ -148,7 +150,7 @@ export function ReelThankYouModal({ open, exportResult, saweriaQrUrl, onClose })
             )}
             <div className="flex min-w-0 flex-1 flex-col gap-2 text-center sm:text-left">
               <h3 className="text-sm font-bold text-[#0a246a]">
-                Mau dukung website ini terus berkembang?
+                {t('thankyou.supportTitle')}
               </h3>
               <p className="text-xs leading-relaxed text-slate-700 break-words">
                 Semua gaya video di Kandra Reels gratis tanpa watermark. Kalau fitur ini membantu karyamu, kamu bisa traktir kreator ({BRAND_INFO.creatorHandle}) lewat Trakteer secara sukarela, tanpa paksaan.
@@ -163,14 +165,14 @@ export function ReelThankYouModal({ open, exportResult, saweriaQrUrl, onClose })
                   <svg className="ico" aria-hidden="true">
                     <use href="#ico-trakteer" />
                   </svg>
-                  <span>Dukung via Trakteer</span>
+                  <span>{t('thankyou.supportBtn')}</span>
                 </a>
                 <button
                   type="button"
                   onClick={onClose}
                   className="win-btn min-h-[44px] px-3.5 text-xs"
                 >
-                  Nanti Saja
+                  {t('thankyou.later')}
                 </button>
               </div>
             </div>

@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { useI18n } from '../hooks/useI18n.jsx';
 import { DecryptedText } from './reactbits/DecryptedText.jsx';
 import { Stepper } from './reactbits/Stepper.jsx';
 
@@ -21,6 +22,7 @@ export function LdrModal({
   onStartSoloTest,
   onDisconnect
 }) {
+  const { tr } = useI18n();
   const [joinInput, setJoinInput] = useState(ldrState.prefillCode || '');
   const [copyFeedback, setCopyFeedback] = useState('');
 
@@ -112,7 +114,7 @@ export function LdrModal({
                 onClick={onCreateRoom}
                 className="win-btn btn-ldr full-width"
               >
-                Buat Room LDR Baru
+                {tr('Buat Room LDR Baru')}
               </button>
 
               {ldrState.roomCode && ldrState.role === 'host' && (
@@ -139,7 +141,7 @@ export function LdrModal({
                       className="win-input flex-1 text-[10px]"
                     />
                     <button type="button" onClick={handleCopyInvite} className="win-btn btn-primary">
-                      Salin Link
+                      {tr('Salin Link')}
                     </button>
                   </div>
                   {copyFeedback && <div className="text-[11px] font-bold text-green-800">{copyFeedback}</div>}
@@ -201,7 +203,7 @@ export function LdrModal({
                 onClick={() => onJoinRoom(joinInput)}
                 className="win-btn btn-primary full-width"
               >
-                Gabung ke Room Sekarang
+                {tr('Gabung ke Room Sekarang')}
               </button>
 
               {ldrState.isActive && (
@@ -210,7 +212,7 @@ export function LdrModal({
                   onClick={onDisconnect}
                   className="win-btn btn-danger full-width mt-2"
                 >
-                  Putuskan Koneksi LDR
+                  {tr('Putuskan Koneksi LDR')}
                 </button>
               )}
 

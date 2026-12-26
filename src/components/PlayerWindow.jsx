@@ -1,3 +1,4 @@
+import { useI18n } from '../hooks/useI18n.jsx';
 import { useWindowDrag } from '../hooks/useWindowDrag.js';
 
 export function PlayerWindow({
@@ -11,6 +12,7 @@ export function PlayerWindow({
   onNext,
   onPrev
 }) {
+  const { tr } = useI18n();
   const hidden = !winState?.open || winState?.minimized;
   const volPercent = playerState.isMuted ? 'MUTE' : `${Math.round((playerState.volume ?? 0.6) * 100)}%`;
   const { windowRef, dragStyle, handleTitlebarPointerDown } = useWindowDrag({ onFocus });
@@ -102,7 +104,7 @@ export function PlayerWindow({
             <svg className="ico" aria-hidden="true">
               <use href={playerState.isPlaying ? '#ico-pause' : '#ico-play'} />
             </svg>
-            <span>{playerState.isPlaying ? 'Jeda Musik' : 'Putar BGM'}</span>
+            <span>{playerState.isPlaying ? tr('Jeda Musik') : tr('Putar BGM')}</span>
           </button>
           <button
             type="button"

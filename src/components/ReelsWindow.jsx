@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useI18n } from '../hooks/useI18n.jsx';
 import { useWindowDrag } from '../hooks/useWindowDrag.js';
 import {
   MAX_REEL_DURATION_MS,
@@ -288,6 +289,7 @@ export function ReelsWindow({
   onClose,
   onExportComplete
 }) {
+  const { t, tr } = useI18n();
   const hidden = !winState?.open || winState?.minimized;
   const { windowRef, dragStyle, handleTitlebarPointerDown } = useWindowDrag({ onFocus });
   const previewCanvasRef = useRef(null);
@@ -1219,13 +1221,11 @@ export function ReelsWindow({
               <div className="reels-empty-overlay">
                 <p className="font-mono text-xs font-bold text-white">
                   {photos.length === 0
-                    ? `Belum ada foto di kanvas ${canvasDims.badge}`
-                    : 'Tambah 1 foto lagi untuk mengaktifkan transisi video'}
+                    ? `${tr('Belum ada foto di kanvas')} (${canvasDims.badge})`
+                    : tr('Tambah 1 foto lagi untuk mengaktifkan transisi video')}
                 </p>
                 <p className="mt-1 max-w-[360px] text-[11px] leading-relaxed text-slate-200">
-                  {supportsVideo
-                    ? `Upload 2 sampai ${MAX_REEL_PHOTOS} foto atau klip MP4 untuk Carousel Pixel Bleed & Grid (IG 4:5, 1:1, TikTok 9:16). Gratis tanpa watermark.`
-                    : `Upload 2 sampai ${MAX_REEL_PHOTOS} foto atau impor langsung dari Galeri Foto Kandra Studio. Semua gaya gratis tanpa watermark.`}
+                  {tr('Semua gaya gratis tanpa watermark.')}
                 </p>
                 <div className="mt-3 flex flex-wrap justify-center gap-2">
                   <button
@@ -1236,14 +1236,14 @@ export function ReelsWindow({
                     <svg className="ico" aria-hidden="true">
                       <use href="#ico-upload" />
                     </svg>
-                    <span>{supportsVideo ? 'Pilih Foto / MP4' : 'Pilih Foto'}</span>
+                    <span>{supportsVideo ? t('reels.btnUploadVid') : t('reels.btnUpload')}</span>
                   </button>
                   <button
                     type="button"
                     onClick={handleImportGallery}
                     className="win-btn min-h-[44px] px-3 text-xs font-bold"
                   >
-                    Impor Galeri ({gallerySources.length})
+                    {tr(`Galeri (${gallerySources.length})`)}
                   </button>
                 </div>
               </div>
@@ -1270,7 +1270,7 @@ export function ReelsWindow({
                 <svg className="ico" aria-hidden="true">
                   <use href={isPlaying ? '#ico-pause' : '#ico-play'} />
                 </svg>
-                <span>{isPlaying ? 'Jeda' : 'Putar Preview'}</span>
+                <span>{isPlaying ? t('reels.pause') : t('reels.play')}</span>
               </button>
 
               {isExporting ? (
@@ -1281,7 +1281,7 @@ export function ReelsWindow({
                   }}
                   className="win-btn btn-danger min-h-[40px] px-3 text-xs font-bold"
                 >
-                  Batalkan Ekspor ({exportProgress}%)
+                  {tr('Batalkan Ekspor')} ({exportProgress}%)
                 </button>
               ) : (
                 <button
@@ -1295,8 +1295,8 @@ export function ReelsWindow({
                   </svg>
                   <span>
                     {supportsVideo && photos.length >= MIN_REEL_PHOTOS
-                      ? `Ekspor ${photos.length} Video Carousel (Gratis)`
-                      : 'Ekspor Video (Gratis)'}
+                      ? tr(`Ekspor ${photos.length} Video Carousel (Gratis)`)
+                      : t('reels.exportFree')}
                   </span>
                 </button>
               )}
@@ -1311,8 +1311,8 @@ export function ReelsWindow({
                   className={`win-btn min-h-[40px] px-2.5 text-xs font-bold ${carouselPreviewMode === 'swipe' ? 'active' : ''}`}
                 >
                   {carouselPreviewMode === 'slide'
-                    ? `Mode: Slide #${selectedIdx + 1}`
-                    : 'Mode: Simulasi Geser'}
+                    ? tr(`Mode: Slide #${selectedIdx + 1}`)
+                    : tr('Mode: Simulasi Geser')}
                 </button>
               ) : (
                 <button
@@ -1324,7 +1324,7 @@ export function ReelsWindow({
                   }}
                   className={`win-btn min-h-[40px] px-2.5 text-xs font-bold ${editTargetMode ? 'active' : ''}`}
                 >
-                  {activeStyle.usesTargetBox ? 'Atur 4 Sudut Kotak' : 'Atur Titik Subjek'}
+                  {activeStyle.usesTargetBox ? t('reels.edit4Corners') : t('reels.editSubject')}
                 </button>
               )}
 
@@ -1358,11 +1358,11 @@ export function ReelsWindow({
             {editTargetMode && selectedPhoto && activeStyle.usesTargetBox && (
               <div className="flex flex-wrap items-center gap-2 rounded border border-[#95bdee] px-2.5 py-1.5 text-[11px]">
                 <span className="font-mono font-bold">
-                  Seret sudut 1-4 pada Foto #{selectedIdx + 1} untuk atur bentuk bebas
+                  {tr(`Seret sudut 1-4 pada Foto #${selectedIdx + 1} untuk atur bentuk bebas`)}
                 </span>
                 <div className="ml-auto flex items-center gap-2">
                   <label htmlFor="reelsTargetScale" className="font-mono text-[10.5px]">
-                    Skala:
+                    {t('reels.scale')}
                   </label>
                   <input
                     id="reelsTargetScale"
@@ -1413,7 +1413,7 @@ export function ReelsWindow({
                       );
                     }}
                   >
-                    Reset Bentuk
+                    {t('reels.resetShape')}
                   </button>
                 </div>
               </div>
@@ -1431,7 +1431,7 @@ export function ReelsWindow({
 
           {statusMsg && !errorMsg && (
             <div role="status" aria-live="polite" className="reels-status-note">
-              {statusMsg}
+              {tr(statusMsg)}
             </div>
           )}
         </div>
@@ -1439,7 +1439,9 @@ export function ReelsWindow({
         <div className="reels-controls-col">
           <div className="reels-panel-box">
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <strong className="font-mono text-xs">1. Foto Proyek ({photos.length}/{MAX_REEL_PHOTOS})</strong>
+              <strong className="font-mono text-xs">
+                {tr(`1. Foto Proyek (${photos.length}/${MAX_REEL_PHOTOS})`)}
+              </strong>
               <div className="flex flex-wrap gap-1.5">
                 <input
                   ref={fileInputRef}
@@ -1458,7 +1460,7 @@ export function ReelsWindow({
                   onClick={() => fileInputRef.current?.click()}
                   className="win-btn btn-primary text-[11px] font-bold"
                 >
-                  {supportsVideo ? '+ Foto / MP4' : '+ Upload'}
+                  {supportsVideo ? t('reels.btnUploadVid') : t('reels.btnUpload')}
                 </button>
                 <button
                   type="button"
@@ -1466,7 +1468,7 @@ export function ReelsWindow({
                   onClick={handleImportGallery}
                   className="win-btn text-[11px] font-bold"
                 >
-                  Galeri ({gallerySources.length})
+                  {tr(`Galeri (${gallerySources.length})`)}
                 </button>
                 {photos.length > 0 && (
                   <button
@@ -1488,7 +1490,7 @@ export function ReelsWindow({
                     }}
                     className="win-btn text-[11px]"
                   >
-                    Bersihkan
+                    {t('reels.btnClear')}
                   </button>
                 )}
               </div>
@@ -1496,7 +1498,7 @@ export function ReelsWindow({
 
             {photos.length === 0 ? (
               <p className="text-[11px] reels-muted">
-                Tarik foto ke preview atau klik Upload / Galeri untuk mulai menyusun urutan.
+                {t('reels.emptyHint')}
               </p>
             ) : (
               <div className="grid grid-cols-2 sm:grid-cols-4 gap-1.5">
@@ -1579,7 +1581,7 @@ export function ReelsWindow({
           </div>
 
           <div className="reels-panel-box">
-            <strong className="font-mono text-xs">2. Pilih Gaya &amp; Ukuran Kanvas (Gratis)</strong>
+            <strong className="font-mono text-xs">{t('reels.section2')}</strong>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5">
               {REEL_STYLES.map((st) => {
                 const selected = st.id === styleId;
@@ -1595,7 +1597,7 @@ export function ReelsWindow({
                       <span className="font-mono text-[11px] font-extrabold">{st.shortName}</span>
                       <span className="reels-style-badge">{st.badge}</span>
                     </div>
-                    <p className="mt-1 text-[10.5px] leading-snug reels-muted">{st.desc}</p>
+                    <p className="mt-1 text-[10.5px] leading-snug reels-muted">{tr(st.desc)}</p>
                   </button>
                 );
               })}
@@ -1603,7 +1605,7 @@ export function ReelsWindow({
 
             <div>
               <label htmlFor="reelsAspectRatio" className="block font-mono text-[10.5px] font-bold mb-1">
-                Ukuran Video / Carousel (IG, TikTok, Reels)
+                {t('reels.aspectLabel')}
               </label>
               <select
                 id="reelsAspectRatio"
@@ -1622,12 +1624,12 @@ export function ReelsWindow({
           </div>
 
           <div className="reels-panel-box">
-            <strong className="font-mono text-xs">3. Bingkai, Grid &amp; Kecepatan Random</strong>
+            <strong className="font-mono text-xs">{t('reels.section3')}</strong>
 
             <div className="grid grid-cols-2 gap-1.5">
               <div>
                 <label htmlFor="reelsBorderThickness" className="block font-mono text-[10.5px] font-bold mb-1">
-                  Ketebalan Bingkai
+                  {t('reels.borderLabel')}
                 </label>
                 <select
                   id="reelsBorderThickness"
@@ -1638,7 +1640,7 @@ export function ReelsWindow({
                 >
                   {REEL_BORDER_THICKNESSES.map((b) => (
                     <option key={b.id} value={b.id}>
-                      {b.label}
+                      {tr(b.label)}
                     </option>
                   ))}
                 </select>
@@ -1646,7 +1648,7 @@ export function ReelsWindow({
 
               <div>
                 <label htmlFor="reelsFitMode" className="block font-mono text-[10.5px] font-bold mb-1">
-                  Rasio Foto
+                  {t('reels.fitLabel')}
                 </label>
                 <select
                   id="reelsFitMode"
@@ -1655,8 +1657,8 @@ export function ReelsWindow({
                   disabled={isExporting}
                   onChange={(ev) => setFitMode(ev.target.value)}
                 >
-                  <option value="cover">Isi Penuh (Crop {canvasDims.badge})</option>
-                  <option value="contain">Muat Utuh (Fit)</option>
+                  <option value="cover">{t('reels.fitCover', { badge: canvasDims.badge })}</option>
+                  <option value="contain">{t('reels.fitContain')}</option>
                 </select>
               </div>
             </div>
@@ -1664,7 +1666,7 @@ export function ReelsWindow({
             {activeStyle.usesTargetBox && (
               <div className="pt-1 border-t border-slate-300/60">
                 <label htmlFor="reelsDrosteSteps" className="block font-mono text-[10.5px] font-bold mb-1">
-                  Ritme Patah-Patah (Stop-Motion Droste)
+                  {t('reels.drosteCadence')}
                 </label>
                 <select
                   id="reelsDrosteSteps"
@@ -1673,9 +1675,9 @@ export function ReelsWindow({
                   disabled={isExporting}
                   onChange={(ev) => setDrosteSteps(Number(ev.target.value))}
                 >
-                  <option value="5">5 Langkah (Ekstra Patah &amp; Beat Berat)</option>
-                  <option value="7">7 Langkah (Patah-Patah Klasik IG)</option>
-                  <option value="9">9 Langkah (Patah-Patah Cepat)</option>
+                  <option value="5">{t('reels.droste5')}</option>
+                  <option value="7">{t('reels.droste7')}</option>
+                  <option value="9">{t('reels.droste9')}</option>
                 </select>
               </div>
             )}
@@ -1684,7 +1686,7 @@ export function ReelsWindow({
               <div className="grid grid-cols-1 gap-2 pt-1 border-t border-slate-300/60">
                 <div>
                   <label htmlFor="reelsCutoutShape" className="block font-mono text-[10.5px] font-bold mb-1">
-                    Bentuk Potongan Cutout &amp; Pola Piksel (13 Pilihan)
+                    {t('reels.cutoutTitle')}
                   </label>
                   <select
                     id="reelsCutoutShape"
@@ -1724,7 +1726,7 @@ export function ReelsWindow({
                 <div className="grid grid-cols-2 gap-1.5">
                   <div>
                     <label htmlFor="reelsPaperTexture" className="block font-mono text-[10.5px] font-bold mb-1">
-                      Tekstur Kertas
+                      {t('reels.paperTex')}
                     </label>
                     <select
                       id="reelsPaperTexture"
@@ -1733,14 +1735,14 @@ export function ReelsWindow({
                       disabled={isExporting}
                       onChange={(ev) => setPaperTexture(ev.target.value)}
                     >
-                      <option value="linen">Linen Lusuh &amp; Lipat</option>
-                      <option value="origami">Krem Origami Halus</option>
+                      <option value="linen">{tr('Linen Lusuh & Lipat')}</option>
+                      <option value="origami">{tr('Krem Origami Halus')}</option>
                     </select>
                   </div>
 
                   <div>
                     <label htmlFor="reelsPaperBadgeMode" className="block font-mono text-[10.5px] font-bold mb-1">
-                      Label Panel Atas
+                      {t('reels.paperBadge')}
                     </label>
                     <select
                       id="reelsPaperBadgeMode"
@@ -1749,17 +1751,17 @@ export function ReelsWindow({
                       disabled={isExporting}
                       onChange={(ev) => setPaperBadgeMode(ev.target.value)}
                     >
-                      <option value="auto">Catatan Puitis</option>
-                      <option value="timestamp">Jam Kamera Kuning</option>
-                      <option value="both">Catatan + Jam</option>
-                      <option value="clean">Polos Tanpa Teks</option>
+                      <option value="auto">{tr('Catatan Puitis')}</option>
+                      <option value="timestamp">{tr('Jam Kamera Kuning')}</option>
+                      <option value="both">{tr('Catatan + Jam')}</option>
+                      <option value="clean">{tr('Polos Tanpa Teks')}</option>
                     </select>
                   </div>
                 </div>
 
                 <div>
                   <label htmlFor="reelsPaperOutputMode" className="block font-mono text-[10.5px] font-bold mb-1">
-                    Mode Ekspor Hasil (Gabungan 3 &amp; 5)
+                    {t('reels.outputMode')}
                   </label>
                   <select
                     id="reelsPaperOutputMode"
@@ -1768,9 +1770,9 @@ export function ReelsWindow({
                     disabled={isExporting}
                     onChange={(ev) => setPaperOutputMode(ev.target.value)}
                   >
-                    <option value="carousel">Carousel Per Slide (Foto / MP4)</option>
+                    <option value="carousel">{tr('Carousel Per Slide (Foto / MP4)')}</option>
                     <option value="single">
-                      1 Video Reel Gabungan (Maks {Math.round(MAX_REEL_DURATION_MS / 1000)} detik)
+                      {tr(`1 Video Reel Gabungan (Maks ${Math.round(MAX_REEL_DURATION_MS / 1000)} detik)`)}
                     </option>
                   </select>
                 </div>
@@ -1778,7 +1780,7 @@ export function ReelsWindow({
                 {(paperBadgeMode === 'auto' || paperBadgeMode === 'both') && (
                   <div>
                     <label htmlFor="reelsPoeticNote" className="block font-mono text-[10.5px] font-bold mb-1">
-                      Teks Catatan Puitis (Opsional)
+                      {t('reels.poeticLabel')}
                     </label>
                     <input
                       id="reelsPoeticNote"
@@ -1802,7 +1804,7 @@ export function ReelsWindow({
               <div className="grid grid-cols-1 gap-1.5 pt-1 border-t border-slate-300/60">
                 <div>
                   <label htmlFor="reelsZineLayout" className="block font-mono text-[10.5px] font-bold mb-1">
-                    Komposisi Zine Kolase (REEL 04)
+                    {t('reels.zineLayout')}
                   </label>
                   <select
                     id="reelsZineLayout"
@@ -1840,7 +1842,7 @@ export function ReelsWindow({
                 </div>
                 <div>
                   <label htmlFor="reelsZineQuery" className="block font-mono text-[10.5px] font-bold mb-1">
-                    Teks Bar Pencarian Zine
+                    {t('reels.zineQuery')}
                   </label>
                   <input
                     id="reelsZineQuery"
@@ -1859,7 +1861,7 @@ export function ReelsWindow({
               <div className="grid grid-cols-1 gap-2 pt-1 border-t border-slate-300/60">
                 <div>
                   <label htmlFor="reelsGridSize" className="block font-mono text-[10.5px] font-bold mb-1">
-                    Ukuran Kotak Grid Simetris
+                    {t('reels.gridSize')}
                   </label>
                   <select
                     id="reelsGridSize"
@@ -1870,7 +1872,7 @@ export function ReelsWindow({
                   >
                     {REEL_GRID_SIZES.map((g) => (
                       <option key={g.id} value={g.px}>
-                        {g.label}
+                        {tr(g.label)}
                       </option>
                     ))}
                   </select>
@@ -1878,8 +1880,8 @@ export function ReelsWindow({
 
                 <div>
                   <div className="flex items-center justify-between font-mono text-[10.5px] font-bold">
-                    <label htmlFor="reelsRandomSpeed">Kecepatan Random Kotak</label>
-                    <span>{randomSpeed === 0 ? 'Statis (0x)' : `${randomSpeed.toFixed(1)}x`}</span>
+                    <label htmlFor="reelsRandomSpeed">{t('reels.randomSpeed')}</label>
+                    <span>{randomSpeed === 0 ? '0x' : `${randomSpeed.toFixed(1)}x`}</span>
                   </div>
                   <input
                     id="reelsRandomSpeed"
@@ -1898,7 +1900,7 @@ export function ReelsWindow({
 
             <div className="flex flex-wrap items-center gap-2 pt-1">
               <span className="font-mono text-[10.5px] font-bold">
-                {activeStyle.usesCutoutShape ? 'Warna Kertas:' : 'Warna Bingkai:'}
+                {activeStyle.usesCutoutShape ? t('reels.paperColor') : t('reels.frameColor')}
               </span>
               {borderThickness === 'none' && !activeStyle.usesCutoutShape && (
                 <span className="w-full font-mono text-[10px] text-slate-600">
@@ -1922,7 +1924,7 @@ export function ReelsWindow({
                 />
               ))}
               <label className="ml-auto inline-flex items-center gap-1.5 font-mono text-[10.5px] font-bold cursor-pointer">
-                <span>Kustom</span>
+                <span>{t('reels.customColor')}</span>
                 <input
                   type="color"
                   aria-label="Pilih warna bingkai kustom"
@@ -1954,10 +1956,10 @@ export function ReelsWindow({
               <div className="flex items-center justify-between font-mono text-[10.5px] font-bold">
                 <label htmlFor="reelsSlideMs">
                   {supportsVideo
-                    ? `Durasi per Video (Maks ${Math.round(MAX_REEL_DURATION_MS / 1000)} detik)`
-                    : `Durasi per Foto (Total ${(timeline.totalMs / 1000).toFixed(1)}s / Maks ${Math.round(MAX_REEL_DURATION_MS / 1000)}s)`}
+                    ? tr(`Durasi per Video (Maks ${Math.round(MAX_REEL_DURATION_MS / 1000)} detik)`)
+                    : tr(`Durasi per Foto (Total ${(timeline.totalMs / 1000).toFixed(1)}s / Maks ${Math.round(MAX_REEL_DURATION_MS / 1000)}s)`)}
                 </label>
-                <span>{(slideMs / 1000).toFixed(2)} detik</span>
+                <span>{(slideMs / 1000).toFixed(2)}s</span>
               </div>
               <input
                 id="reelsSlideMs"

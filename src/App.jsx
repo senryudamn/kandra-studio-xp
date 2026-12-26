@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { I18nProvider, useI18n } from './hooks/useI18n.jsx';
 import { XpSvgSprite } from './components/XpSvgSprite.jsx';
 import { BootSplash } from './components/BootSplash.jsx';
 import { DesktopWorkspace } from './components/DesktopWorkspace.jsx';
@@ -9,7 +10,7 @@ import { ReelsWindow } from './components/ReelsWindow.jsx';
 import { CalendarWindow } from './components/CalendarWindow.jsx';
 import { ReelThankYouModal } from './components/ReelThankYouModal.jsx';
 import { BoothWindow } from './components/BoothWindow.jsx';
-import { StartMenu, Taskbar, ThemePopup, VolumePopup } from './components/TaskbarAndMenus.jsx';
+import { LanguagePopup, StartMenu, Taskbar, ThemePopup, VolumePopup } from './components/TaskbarAndMenus.jsx';
 import { ResultViewerModal } from './components/ResultViewerModal.jsx';
 import { LdrModal } from './components/LdrModal.jsx';
 import { ProPassModal } from './components/ProPassModal.jsx';
@@ -32,6 +33,20 @@ function triggerDownloadUrl(dataUrl, filename) {
   link.click();
 }
 
+function ToastBanner({ msg }) {
+  const { tr } = useI18n();
+  if (!msg) return null;
+  return (
+    <div
+      role="status"
+      aria-live="polite"
+      className="pointer-events-none fixed top-1.5 left-1/2 z-[270] w-[min(92vw,440px)] -translate-x-1/2 rounded-[4px] border border-[#003c9d] bg-[#0f172a]/95 px-3 py-1.5 text-center font-mono text-[11px] font-bold text-[#a7f432] shadow-xl backdrop-blur-xs"
+    >
+      {tr(msg)}
+    </div>
+  );
+}
+
 export function App() {
   const [reelExportResult, setReelExportResult] = useState(null);
   const {
@@ -42,6 +57,7 @@ export function App() {
     startMenuOpen,
     volumeOpen,
     themeMenuOpen,
+    languageMenuOpen,
     toastMsg,
     printUrl,
     config,
@@ -62,7 +78,7 @@ export function App() {
   } = useBoothEngine();
 
   return (
-    <>
+    <I18nProvider language={config.language || 'id'} onChangeLanguage={actions.setLanguage}>
       <XpSvgSprite />
 
       {/* Elemen video tersembunyi untuk webcam lokal & stream PeerJS LDR */}
@@ -92,6 +108,7 @@ export function App() {
             if (startMenuOpen) actions.closeStartMenu();
             if (volumeOpen) actions.toggleVolumePopup();
             if (themeMenuOpen) actions.closeThemeMenu();
+            if (languageMenuOpen) actions.closeLanguageMenu();
           }}
         />
 
@@ -174,15 +191,7 @@ export function App() {
           onActivateEventBundle={actions.activateEventBundle}
         />
 
-        {toastMsg && (
-          <div
-            role="status"
-            aria-live="polite"
-            className="pointer-events-none fixed top-1.5 left-1/2 z-[270] w-[min(92vw,440px)] -translate-x-1/2 rounded-[4px] border border-[#003c9d] bg-[#0f172a]/95 px-3 py-1.5 text-center font-mono text-[11px] font-bold text-[#a7f432] shadow-xl backdrop-blur-xs"
-          >
-            {toastMsg}
-          </div>
-        )}
+        <ToastBanner msg={toastMsg} />
 
         <StartMenu
           open={startMenuOpen}
@@ -209,18 +218,28 @@ export function App() {
           onClose={actions.closeThemeMenu}
         />
 
+        <LanguagePopup
+          open={languageMenuOpen}
+          currentLanguage={config.language || 'id'}
+          onSelectLanguage={actions.setLanguage}
+          onClose={actions.closeLanguageMenu}
+        />
+
         <Taskbar
           windows={windows}
           playerState={playerState}
           startMenuOpen={startMenuOpen}
           uiTheme={config.uiTheme || 'xp'}
+          currentLanguage={config.language || 'id'}
           activeEvent={activeEvent}
           themeMenuOpen={themeMenuOpen}
+          languageMenuOpen={languageMenuOpen}
           onToggleStart={actions.toggleStartMenu}
           onToggleWindow={actions.toggleWindowFromTaskbar}
           onOpenCalendar={() => actions.openWindow('calendar')}
           onToggleVolume={actions.toggleVolumePopup}
           onToggleThemeMenu={actions.toggleThemeMenu}
+          onToggleLanguageMenu={actions.toggleLanguageMenu}
           onOpenSupport={() => actions.openModal('support')}
         />
       </main>
@@ -352,7 +371,7 @@ export function App() {
       <div id="printArea" className="print-only">
         {printUrl && <img id="printImage" src={printUrl} alt="Cetak foto Kandra Studio" />}
       </div>
-    </>
+    </I18nProvider>
   );
 }
 export default App;

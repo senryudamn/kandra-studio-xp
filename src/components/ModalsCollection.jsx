@@ -1,4 +1,6 @@
+import { useI18n } from '../hooks/useI18n.jsx';
 import { BRAND_INFO, UI_THEMES } from '../modules/config.js';
+import { SUPPORTED_LANGUAGES } from '../modules/i18n.js';
 import { PRINT_TEMPLATES } from '../modules/renderer.js';
 import { FILTERS, getFilterThumbnailDataUrl } from '../modules/filters.js';
 import { isNewReleaseItem } from '../modules/whatsNew.js';
@@ -9,6 +11,7 @@ import { PixelTransition } from './reactbits/PixelTransition.jsx';
 import { TiltedCard } from './reactbits/TiltedCard.jsx';
 
 export function SetupModal({ open, config, onClose, onUpdateConfig, onResetConfig }) {
+  const { t, tr } = useI18n();
   if (!open) return null;
 
   const freeLayouts = PRINT_TEMPLATES.filter((t) => !t.isPro);
@@ -23,7 +26,7 @@ export function SetupModal({ open, config, onClose, onUpdateConfig, onResetConfi
             <svg className="ico" aria-hidden="true">
               <use href="#ico-setup" />
             </svg>
-            <span className="titlebar-text">Control_Panel.cpl — Pengaturan Kamera &amp; Gestur</span>
+            <span className="titlebar-text">{t('setup.title')}</span>
           </div>
           <button
             type="button"
@@ -39,7 +42,23 @@ export function SetupModal({ open, config, onClose, onUpdateConfig, onResetConfi
 
         <div className="modal-body form-grid">
           <div className="form-group">
-            <label htmlFor="cfgUiTheme">Tema Tampilan Website</label>
+            <label htmlFor="cfgUiLanguage">{t('setup.language')}</label>
+            <select
+              id="cfgUiLanguage"
+              className="win-input"
+              value={config.language || 'id'}
+              onChange={(e) => onUpdateConfig({ language: e.target.value })}
+            >
+              {SUPPORTED_LANGUAGES.map((l) => (
+                <option key={l.id} value={l.id}>
+                  {l.nativeName} ({l.code})
+                </option>
+              ))}
+            </select>
+          </div>
+
+          <div className="form-group">
+            <label htmlFor="cfgUiTheme">{t('setup.theme')}</label>
             <select
               id="cfgUiTheme"
               className="win-input"
@@ -55,7 +74,7 @@ export function SetupModal({ open, config, onClose, onUpdateConfig, onResetConfi
           </div>
 
           <div className="form-group">
-            <label htmlFor="cfgPrintLayout">Template Bingkai Default</label>
+            <label htmlFor="cfgPrintLayout">{t('setup.defaultFrame')}</label>
             <select
               id="cfgPrintLayout"
               className="win-input"
@@ -71,20 +90,20 @@ export function SetupModal({ open, config, onClose, onUpdateConfig, onResetConfi
           </div>
 
           <div className="form-group">
-            <label htmlFor="cfgCameraFacing">Kamera HP / Lensa Aktif</label>
+            <label htmlFor="cfgCameraFacing">{t('setup.cameraFacing')}</label>
             <select
               id="cfgCameraFacing"
               className="win-input"
               value={config.cameraFacing === 'environment' ? 'environment' : 'user'}
               onChange={(e) => onUpdateConfig({ cameraFacing: e.target.value })}
             >
-              <option value="user">Kamera Depan (Selfie)</option>
-              <option value="environment">Kamera Belakang (HP / Tablet)</option>
+              <option value="user">{tr('Kamera Depan (Selfie)')}</option>
+              <option value="environment">{tr('Kamera Belakang (HP / Tablet)')}</option>
             </select>
           </div>
 
           <div className="form-group">
-            <label htmlFor="cfgCountdown">Hitungan Mundur (Detik)</label>
+            <label htmlFor="cfgCountdown">{t('setup.countdown')}</label>
             <select
               id="cfgCountdown"
               className="win-input"
@@ -119,7 +138,7 @@ export function SetupModal({ open, config, onClose, onUpdateConfig, onResetConfi
                 checked={config.mirrorCamera !== false}
                 onChange={(e) => onUpdateConfig({ mirrorCamera: e.target.checked })}
               />
-              Mirror Kamera Selfie (Cermin)
+              {t('setup.mirror')}
             </label>
 
             <label className="inline-flex items-center gap-2 font-normal text-slate-800 cursor-pointer">
@@ -128,7 +147,7 @@ export function SetupModal({ open, config, onClose, onUpdateConfig, onResetConfi
                 checked={Number(config.brightnessBoost) > 1.02 || config.brightnessBoost === true}
                 onChange={(e) => onUpdateConfig({ brightnessBoost: e.target.checked ? 1.14 : 1.0 })}
               />
-              Auto Cerah Wajah
+              {t('setup.bright')}
             </label>
 
             <label className="inline-flex items-center gap-2 font-normal text-slate-800 cursor-pointer">
@@ -137,7 +156,7 @@ export function SetupModal({ open, config, onClose, onUpdateConfig, onResetConfi
                 checked={config.soundEnabled !== false}
                 onChange={(e) => onUpdateConfig({ soundEnabled: e.target.checked })}
               />
-              Efek Suara &amp; Shutter
+              {t('setup.sound')}
             </label>
 
             <label className="inline-flex items-center gap-2 font-normal text-slate-800 cursor-pointer">
@@ -146,7 +165,7 @@ export function SetupModal({ open, config, onClose, onUpdateConfig, onResetConfi
                 checked={config.showWatermark !== false}
                 onChange={(e) => onUpdateConfig({ showWatermark: e.target.checked })}
               />
-              Tampilkan Watermark Tanggal
+              {t('setup.watermark')}
             </label>
 
             <label className="inline-flex items-center gap-2 font-normal text-slate-800 cursor-pointer">
@@ -155,16 +174,16 @@ export function SetupModal({ open, config, onClose, onUpdateConfig, onResetConfi
                 checked={config.recordRecap !== false}
                 onChange={(e) => onUpdateConfig({ recordRecap: e.target.checked })}
               />
-              Rekam Video Recap Sesi
+              {t('setup.recap')}
             </label>
           </div>
 
           <div className="form-group col-span-full flex flex-wrap justify-between gap-2 pt-2 border-t border-slate-300">
             <button type="button" onClick={onResetConfig} className="win-btn">
-              Reset Pengaturan Awal
+              {t('setup.resetAll')}
             </button>
             <button type="button" onClick={onClose} className="win-btn btn-primary min-w-[110px]">
-              Simpan &amp; Tutup
+              {t('common.save')}
             </button>
           </div>
         </div>
@@ -174,6 +193,7 @@ export function SetupModal({ open, config, onClose, onUpdateConfig, onResetConfi
 }
 
 export function SupportModal({ open, saweriaQrUrl, onClose, onOpenPro }) {
+  const { tr } = useI18n();
   if (!open) return null;
 
   return (
@@ -204,7 +224,7 @@ export function SupportModal({ open, saweriaQrUrl, onClose, onOpenPro }) {
               <img src={saweriaQrUrl} alt="QR Code Trakteer Kandra Studio" className="saweria-qr" />
             )}
             <div className="flex min-w-0 flex-1 flex-col gap-2 text-center sm:text-left">
-              <h3 className="text-sm font-bold text-[#0a246a]">Dukung Kandra Studio XP!</h3>
+              <h3 className="text-sm font-bold text-[#0a246a]">{tr('Dukung Kandra Studio XP!')}</h3>
               <p className="text-xs leading-relaxed text-slate-700 break-words">
                 Follow{' '}
                 <a
@@ -232,14 +252,14 @@ export function SupportModal({ open, saweriaQrUrl, onClose, onOpenPro }) {
                 rel="noopener noreferrer"
                 className="win-btn btn-support min-h-[38px] w-full text-xs"
               >
-                Buka Halaman Trakteer
+                {tr('Buka Halaman Trakteer')}
               </a>
               <button
                 type="button"
                 onClick={onOpenPro}
                 className="win-btn btn-primary min-h-[38px] w-full text-xs"
               >
-                Aktifkan Kandra Pro (24 Jam)
+                {tr('Aktifkan Kandra Pro (24 Jam)')}
               </button>
             </div>
           </div>
@@ -260,6 +280,7 @@ export function FilterPickerModal({
   onSelectFilter,
   onClose
 }) {
+  const { tr } = useI18n();
   if (!open) return null;
 
   const activeFilter = FILTERS[activeFilterIndex] || FILTERS[0];
@@ -335,11 +356,11 @@ export function FilterPickerModal({
                 <svg className="ico" aria-hidden="true">
                   <use href="#ico-lock" />
                 </svg>
-                <span>{filterLocked ? 'Filter Terkunci' : 'Kunci Filter'}</span>
+                <span>{filterLocked ? tr('Filter Terkunci') : tr('Kunci Filter')}</span>
               </button>
             )}
             <span className="rounded bg-[#15803d] px-2 py-1 font-mono text-[10px] font-bold text-white">
-              SEMUA {FILTERS.length} GRATIS
+              {tr(`SEMUA ${FILTERS.length} GRATIS`)}
             </span>
           </div>
         </div>
@@ -404,6 +425,7 @@ export function FilterPickerModal({
 }
 
 export function GalleryModal({ open, items, onClose, onSelectItem }) {
+  const { t } = useI18n();
   if (!open) return null;
 
   return (

@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { useI18n } from '../hooks/useI18n.jsx';
 import { useWindowDrag } from '../hooks/useWindowDrag.js';
 import { AnimatedList } from './reactbits/AnimatedList.jsx';
 import { CountUp } from './reactbits/CountUp.jsx';
@@ -13,6 +14,7 @@ export function CommentsExplorerWindow({
   onOpenLdr,
   onSubmitComment
 }) {
+  const { t, tr } = useI18n();
   const [name, setName] = useState('');
   const [message, setMessage] = useState('');
   const [errorMsg, setErrorMsg] = useState('');
@@ -105,7 +107,7 @@ export function CommentsExplorerWindow({
       <div className="explorer-split">
         <aside className="explorer-sidebar flex flex-col gap-3">
           <div className="xp-task-card">
-            <div className="xp-task-head">Aksi Cepat Folder</div>
+            <div className="xp-task-head">{tr('Aksi Cepat Folder')}</div>
             <div className="p-2 flex flex-col gap-1.5">
               <button
                 type="button"
@@ -115,7 +117,7 @@ export function CommentsExplorerWindow({
                 <svg className="ico shrink-0" aria-hidden="true">
                   <use href="#ico-kandra-mark" />
                 </svg>
-                <span>Buka Photobooth</span>
+                <span>{tr('Buka Photobooth')}</span>
               </button>
               <button
                 type="button"
@@ -125,13 +127,13 @@ export function CommentsExplorerWindow({
                 <svg className="ico shrink-0" aria-hidden="true">
                   <use href="#ico-ldr" />
                 </svg>
-                <span>Foto Bareng LDR</span>
+                <span>{t('booth.ldr')}</span>
               </button>
             </div>
           </div>
 
           <div className="xp-task-card">
-            <div className="xp-task-head">Tulis Kesanmu</div>
+            <div className="xp-task-head">{tr('Tulis Kesanmu')}</div>
             <form className="comment-form" onSubmit={handleSubmit} noValidate>
               <label className="sr-only" htmlFor="commentNameInput">
                 Nama Pengunjung
@@ -141,7 +143,7 @@ export function CommentsExplorerWindow({
                 className="win-input w-full"
                 type="text"
                 maxLength={32}
-                placeholder="Nama kamu..."
+                placeholder={tr('Nama kamu...')}
                 value={name}
                 onChange={(e) => {
                   setName(e.target.value);
@@ -157,7 +159,7 @@ export function CommentsExplorerWindow({
                 className="win-input w-full"
                 rows={3}
                 maxLength={200}
-                placeholder="Tulis kesanmu setelah mencoba Kandra Studio XP..."
+                placeholder={tr('Tulis kesanmu setelah mencoba Kandra Studio XP...')}
                 value={message}
                 onChange={(e) => {
                   setMessage(e.target.value);
@@ -178,7 +180,7 @@ export function CommentsExplorerWindow({
                 <svg className="ico" aria-hidden="true">
                   <use href="#ico-comment" />
                 </svg>
-                <span>{submitting ? 'Mengirim...' : 'Kirim Komentar'}</span>
+                <span>{submitting ? '...' : tr('Kirim Komentar')}</span>
               </button>
             </form>
           </div>

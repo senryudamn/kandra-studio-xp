@@ -1,7 +1,9 @@
 import { useEffect, useState } from 'react';
+import { useI18n } from '../hooks/useI18n.jsx';
 import { BRAND_INFO, UI_THEMES } from '../modules/config.js';
 import { PRINT_TEMPLATES } from '../modules/renderer.js';
 import { isThemeUnlockedForDate } from '../modules/eventCalendar.js';
+import { SUPPORTED_LANGUAGES } from '../modules/i18n.js';
 import { CURRENT_RELEASE } from '../modules/whatsNew.js';
 
 export function Taskbar({
@@ -9,34 +11,38 @@ export function Taskbar({
   playerState,
   startMenuOpen,
   uiTheme = 'xp',
+  currentLanguage = 'id',
   activeEvent = null,
   themeMenuOpen = false,
+  languageMenuOpen = false,
   onToggleStart,
   onToggleWindow,
   onOpenCalendar,
   onToggleVolume,
   onToggleThemeMenu,
+  onToggleLanguageMenu,
   onOpenSupport
 }) {
-  const activeSkinMeta = UI_THEMES.find((t) => t.id === uiTheme) || UI_THEMES[0];
-  const [clock, setClock] = useState(() =>
-    new Date().toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' })
-  );
+  const { t, tr, formatTime } = useI18n();
+  const activeSkinMeta = UI_THEMES.find((tm) => tm.id === uiTheme) || UI_THEMES[0];
+  const activeLangMeta = SUPPORTED_LANGUAGES.find((l) => l.id === currentLanguage) || SUPPORTED_LANGUAGES[0];
+  const [clock, setClock] = useState(() => formatTime(new Date()));
 
   useEffect(() => {
+    setClock(formatTime(new Date()));
     const id = window.setInterval(() => {
-      setClock(new Date().toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' }));
+      setClock(formatTime(new Date()));
     }, 15000);
     return () => window.clearInterval(id);
-  }, []);
+  }, [formatTime]);
 
   const taskButtons = [
-    { id: 'about', label: 'Tentang', fullLabel: 'Tentang Kandra', icon: 'ico-notepad' },
-    { id: 'booth', label: 'Studio', fullLabel: 'Kandra Studio', icon: 'ico-kandra-mark' },
-    { id: 'reels', label: 'Reels', fullLabel: 'Kandra Reels (IG & TikTok)', icon: 'ico-reel' },
-    { id: 'calendar', label: 'Kalender', fullLabel: 'Kalender Event Nasional', icon: 'ico-calendar' },
-    { id: 'comments', label: 'Komentar', fullLabel: 'Komentar Pengunjung', icon: 'ico-folder' },
-    { id: 'player', label: 'Musik', fullLabel: 'Kandra Player', icon: 'ico-music' }
+    { id: 'about', label: t('nav.about'), fullLabel: tr('Panduan & Tentang'), icon: 'ico-notepad' },
+    { id: 'booth', label: t('nav.studio'), fullLabel: 'Kandra Studio', icon: 'ico-kandra-mark' },
+    { id: 'reels', label: t('nav.reels'), fullLabel: tr('Carousel IG, TikTok & Video (Gratis)'), icon: 'ico-reel' },
+    { id: 'calendar', label: t('nav.calendar'), fullLabel: t('start.openCalendar'), icon: 'ico-calendar' },
+    { id: 'comments', label: t('nav.comments'), fullLabel: t('start.openComments'), icon: 'ico-folder' },
+    { id: 'player', label: t('nav.player'), fullLabel: t('start.player'), icon: 'ico-music' }
   ].filter((item) => windows[item.id]?.open);
 
   return (
@@ -52,7 +58,7 @@ export function Taskbar({
         <svg className="ico ico-start" aria-hidden="true">
           <use href="#ico-xp-flag" />
         </svg>
-        <span>Start</span>
+        <span>{t('nav.start')}</span>
       </button>
 
       <div className="xp-taskbar-tasks">
@@ -78,10 +84,22 @@ export function Taskbar({
       <div className="xp-systray">
         <button
           type="button"
+          id="btnTrayLanguage"
+          className={`tray-lang-btn ${languageMenuOpen ? 'active' : ''}`}
+          onClick={onToggleLanguageMenu}
+          title={t('lang.tooltip')}
+          aria-label={t('lang.tooltip')}
+          aria-expanded={languageMenuOpen}
+        >
+          {activeLangMeta.code}
+        </button>
+
+        <button
+          type="button"
           className={`tray-icon-btn tray-theme-btn ${themeMenuOpen ? 'active' : ''}`}
           onClick={onToggleThemeMenu}
-          title={`Tema Tampilan Web: ${activeSkinMeta.name}`}
-          aria-label="Ganti tema tampilan web"
+          title={`${t('theme.title')}: ${activeSkinMeta.name}`}
+          aria-label={t('theme.title')}
           aria-expanded={themeMenuOpen}
         >
           <svg className="ico" aria-hidden="true">
@@ -93,8 +111,8 @@ export function Taskbar({
           type="button"
           className="tray-icon-btn"
           onClick={onOpenSupport}
-          title="Dukung Kreator (Trakteer)"
-          aria-label="Dukung kreator di Trakteer"
+          title={tr('Dukung Kreator (Trakteer)')}
+          aria-label={tr('Dukung Kreator (Trakteer)')}
         >
           <svg className="ico" aria-hidden="true">
             <use href="#ico-support" />
@@ -105,8 +123,8 @@ export function Taskbar({
           type="button"
           className="tray-icon-btn"
           onClick={onToggleVolume}
-          title="Atur Volume & Mute"
-          aria-label="Pengaturan suara dan volume"
+          title={tr('Atur Volume & Mute')}
+          aria-label={tr('Atur Volume & Mute')}
         >
           <svg className="ico" aria-hidden="true">
             <use href={playerState.isMuted ? '#ico-volume-mute' : '#ico-volume'} />
@@ -148,6 +166,7 @@ export function StartMenu({
   onOpenPro,
   onClose
 }) {
+  const { t, tr } = useI18n();
   if (!open) return null;
 
   return (
@@ -161,7 +180,7 @@ export function StartMenu({
         <div>
           <div className="start-user-name">{BRAND_INFO.brandName}</div>
           <div className="start-user-sub">
-            {isPro ? 'Edisi Kandra Pro Aktif' : `Dibuat oleh ${BRAND_INFO.creatorHandle}`}
+            {isPro ? t('desktop.proActive') : `${BRAND_INFO.creatorHandle}`}
           </div>
         </div>
       </div>
@@ -173,8 +192,8 @@ export function StartMenu({
               <use href="#ico-kandra-mark" />
             </svg>
             <div>
-              <strong>Buka Kandra Studio</strong>
-              <span>Gestur, Strip &amp; {PRINT_TEMPLATES.length} Bingkai</span>
+              <strong>{t('start.openBooth')}</strong>
+              <span>{t('start.openBoothSub')} ({PRINT_TEMPLATES.length})</span>
             </div>
           </button>
 
@@ -183,8 +202,8 @@ export function StartMenu({
               <use href="#ico-reel" />
             </svg>
             <div>
-              <strong>Buka Kandra Reels</strong>
-              <span>Carousel IG, TikTok &amp; Video (Gratis)</span>
+              <strong>{t('start.openReels')}</strong>
+              <span>{t('start.openReelsSub')}</span>
             </div>
           </button>
 
@@ -193,8 +212,8 @@ export function StartMenu({
               <use href="#ico-calendar" />
             </svg>
             <div>
-              <strong>Kalender Event Nasional</strong>
-              <span>Penanda hari besar &amp; tema otomatis</span>
+              <strong>{t('start.openCalendar')}</strong>
+              <span>{t('start.openCalendarSub')}</span>
             </div>
           </button>
 
@@ -203,8 +222,8 @@ export function StartMenu({
               <use href="#ico-ldr" />
             </svg>
             <div>
-              <strong>Foto Bareng LDR</strong>
-              <span>Peer-to-Peer 2–6 Kamera</span>
+              <strong>{t('start.openLdr')}</strong>
+              <span>{t('start.openLdrSub')}</span>
             </div>
           </button>
 
@@ -213,8 +232,8 @@ export function StartMenu({
               <use href="#ico-notepad" />
             </svg>
             <div>
-              <strong>Panduan &amp; Tentang</strong>
-              <span>Cara pakai dalam 3 langkah</span>
+              <strong>{t('start.openAbout')}</strong>
+              <span>{t('start.openAboutSub')}</span>
             </div>
           </button>
 
@@ -223,8 +242,8 @@ export function StartMenu({
               <use href="#ico-folder" />
             </svg>
             <div>
-              <strong>Komentar Pengunjung</strong>
-              <span>Buku tamu real-time</span>
+              <strong>{t('start.openComments')}</strong>
+              <span>{t('start.openCommentsSub')}</span>
             </div>
           </button>
         </div>
@@ -234,42 +253,42 @@ export function StartMenu({
             <svg className="ico" aria-hidden="true">
               <use href="#ico-gallery" />
             </svg>
-            <span>Galeri Sesi Foto</span>
+            <span>{t('start.gallery')}</span>
           </button>
 
           <button type="button" className="start-item-sm" onClick={() => onOpenWindow('player')}>
             <svg className="ico" aria-hidden="true">
               <use href="#ico-music" />
             </svg>
-            <span>Pemutar Musik XP</span>
+            <span>{t('start.player')}</span>
           </button>
 
           <button type="button" className="start-item-sm" onClick={() => onOpenModal('setup')}>
             <svg className="ico" aria-hidden="true">
               <use href="#ico-setup" />
             </svg>
-            <span>Control Panel</span>
+            <span>{t('start.setup')}</span>
           </button>
 
           <button type="button" className="start-item-sm" onClick={onOpenWhatsNew}>
             <svg className="ico" aria-hidden="true">
               <use href="#ico-kandra-mark" />
             </svg>
-            <span>Update v{CURRENT_RELEASE.version} (Baru!)</span>
+            <span>v{CURRENT_RELEASE.version} ({t('common.new')})</span>
           </button>
 
           <button type="button" className="start-item-sm" onClick={onOpenPro}>
             <svg className="ico" aria-hidden="true">
               <use href="#ico-support" />
             </svg>
-            <span>{isPro ? 'Status Kandra Pro' : 'Upgrade Kandra Pro'}</span>
+            <span>{isPro ? t('start.proActive') : t('start.proUpgrade')}</span>
           </button>
 
           <button type="button" className="start-item-sm" onClick={() => onOpenModal('support')}>
             <svg className="ico" aria-hidden="true">
               <use href="#ico-copy" />
             </svg>
-            <span>Dukung via Trakteer</span>
+            <span>{t('start.trakteer')}</span>
           </button>
         </div>
       </div>
@@ -279,7 +298,7 @@ export function StartMenu({
           <svg className="ico" aria-hidden="true">
             <use href="#ico-power" />
           </svg>
-          <span>Tutup Menu</span>
+          <span>{t('common.closeMenu')}</span>
         </button>
       </div>
     </div>
@@ -287,13 +306,14 @@ export function StartMenu({
 }
 
 export function VolumePopup({ open, playerState, onSetVolume, onToggleMute }) {
+  const { t } = useI18n();
   if (!open) return null;
 
   return (
-    <div id="xpVolumePopup" className="xp-volume-popup" role="dialog" aria-label="Kontrol Volume">
-      <div className="text-[11px] font-bold font-mono text-[#0a246a]">Volume Master</div>
+    <div id="xpVolumePopup" className="xp-volume-popup" role="dialog" aria-label={t('volume.title')}>
+      <div className="text-[11px] font-bold font-mono text-[#0a246a]">{t('volume.title')}</div>
       <label className="sr-only" htmlFor="masterVolSlider">
-        Volume suara
+        {t('volume.title')}
       </label>
       <input
         id="masterVolSlider"
@@ -307,7 +327,7 @@ export function VolumePopup({ open, playerState, onSetVolume, onToggleMute }) {
       />
       <div className="flex items-center justify-between gap-2 text-[11px]">
         <button type="button" className="win-btn" onClick={onToggleMute}>
-          {playerState.isMuted ? 'Nyalakan Suara' : 'Bisukan (Mute)'}
+          {playerState.isMuted ? t('volume.unmute') : t('volume.mute')}
         </button>
         <span className="font-mono font-bold">
           {playerState.isMuted ? 'MUTE' : `${Math.round((playerState.volume || 0) * 100)}%`}
@@ -317,11 +337,62 @@ export function VolumePopup({ open, playerState, onSetVolume, onToggleMute }) {
   );
 }
 
+export function LanguagePopup({ open, currentLanguage = 'id', onSelectLanguage, onClose }) {
+  const { t } = useI18n();
+  if (!open) return null;
+
+  return (
+    <div
+      id="xpLanguagePopup"
+      className="xp-volume-popup xp-lang-popup"
+      role="dialog"
+      aria-label={t('lang.title')}
+    >
+      <div className="flex items-center justify-between gap-2 border-b border-slate-400/50 pb-1.5">
+        <span className="text-[11px] font-bold font-mono vol-popup-title">{t('lang.title')}</span>
+        <button type="button" className="text-[10px] font-mono underline opacity-80" onClick={onClose}>
+          {t('common.close')}
+        </button>
+      </div>
+      <p className="text-[10px] opacity-75 leading-snug">{t('lang.hint')}</p>
+      <div className="flex flex-col gap-1">
+        {SUPPORTED_LANGUAGES.map((langItem) => {
+          const active = langItem.id === currentLanguage;
+          return (
+            <button
+              key={langItem.id}
+              type="button"
+              onClick={() => {
+                onSelectLanguage(langItem.id);
+                onClose?.();
+              }}
+              className={`flex items-center justify-between gap-2 rounded-[4px] border px-2.5 py-1.5 text-left transition-colors ${
+                active
+                  ? 'border-[#2563eb] bg-[#dbeafe] text-[#0a246a]'
+                  : 'border-slate-400/60 bg-white/85 text-slate-900 hover:border-[#2563eb]'
+              }`}
+            >
+              <span className="flex items-center gap-2">
+                <span className="rounded bg-slate-800 px-1.5 py-0.5 font-mono text-[9.5px] font-extrabold text-white">
+                  {langItem.code}
+                </span>
+                <span className="font-mono text-[11px] font-bold">{langItem.nativeName}</span>
+              </span>
+              {active && <span className="font-mono text-[11px] font-bold">✓</span>}
+            </button>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
+
 export function ThemePopup({ open, currentTheme = 'xp', onSelectTheme, onOpenCalendar, onClose }) {
+  const { t } = useI18n();
   if (!open) return null;
   const now = new Date();
   const visibleThemes = UI_THEMES.filter(
-    (t) => !t.isEventTheme || isThemeUnlockedForDate(t.id, now) || t.id === currentTheme
+    (tm) => !tm.isEventTheme || isThemeUnlockedForDate(tm.id, now) || tm.id === currentTheme
   );
 
   return (
@@ -329,12 +400,12 @@ export function ThemePopup({ open, currentTheme = 'xp', onSelectTheme, onOpenCal
       id="xpThemePopup"
       className="xp-volume-popup xp-theme-popup"
       role="dialog"
-      aria-label="Pilih Tema Tampilan Studio"
+      aria-label={t('theme.title')}
     >
       <div className="flex items-center justify-between gap-2 border-b border-slate-400/50 pb-1.5">
-        <span className="text-[11px] font-bold font-mono vol-popup-title">Tema Tampilan Web</span>
+        <span className="text-[11px] font-bold font-mono vol-popup-title">{t('theme.title')}</span>
         <button type="button" className="text-[10px] font-mono underline opacity-80" onClick={onClose}>
-          Tutup
+          {t('common.close')}
         </button>
       </div>
       <div className="flex flex-col gap-1.5 max-h-[55dvh] overflow-y-auto">
@@ -383,7 +454,7 @@ export function ThemePopup({ open, currentTheme = 'xp', onSelectTheme, onOpenCal
         }}
         className="win-btn w-full justify-center text-[10.5px] mt-1"
       >
-        Lihat Jadwal Event di Kalender
+        {t('theme.calendarLink')}
       </button>
     </div>
   );

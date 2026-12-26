@@ -1,3 +1,4 @@
+import { useI18n } from '../hooks/useI18n.jsx';
 import { BRAND_INFO } from '../modules/config.js';
 import { Folder } from './reactbits/Folder.jsx';
 
@@ -231,6 +232,7 @@ export function DesktopWorkspace({
   onOpenSupport,
   onClearDesktopMenus
 }) {
+  const { t } = useI18n();
   return (
     <div
       className="xp-wallpaper"
@@ -250,7 +252,7 @@ export function DesktopWorkspace({
               <use href="#ico-kandra-mark" />
             </svg>
           </span>
-          <span className="xp-shortcut-label">Kandra Studio</span>
+          <span className="xp-shortcut-label">{t('desktop.studio')}</span>
         </button>
 
         <button type="button" className="xp-shortcut" onClick={onOpenReels}>
@@ -259,7 +261,7 @@ export function DesktopWorkspace({
               <use href="#ico-reel" />
             </svg>
           </span>
-          <span className="xp-shortcut-label">Kandra Reels</span>
+          <span className="xp-shortcut-label">{t('desktop.reels')}</span>
         </button>
 
         <button type="button" className="xp-shortcut" onClick={onOpenCalendar}>
@@ -271,11 +273,11 @@ export function DesktopWorkspace({
               <span
                 className="desktop-event-dot"
                 style={{ backgroundColor: activeEvent.accentHex }}
-                title={`Event aktif: ${activeEvent.name}`}
+                title={`${t('cal.eventActive')}: ${activeEvent.name}`}
               />
             )}
           </span>
-          <span className="xp-shortcut-label">Kalender</span>
+          <span className="xp-shortcut-label">{t('desktop.calendar')}</span>
         </button>
 
         <button type="button" className="xp-shortcut" onClick={onOpenAbout}>
@@ -284,7 +286,7 @@ export function DesktopWorkspace({
               <use href="#ico-notepad" />
             </svg>
           </span>
-          <span className="xp-shortcut-label">Panduan.txt</span>
+          <span className="xp-shortcut-label">{t('desktop.guide')}</span>
         </button>
 
         <button type="button" className="xp-shortcut" onClick={onOpenComments}>
@@ -296,7 +298,7 @@ export function DesktopWorkspace({
             size={1}
             count={commentsCount}
           />
-          <span className="xp-shortcut-label">Buku Tamu</span>
+          <span className="xp-shortcut-label">{t('desktop.guestbook')}</span>
         </button>
 
         <button type="button" className="xp-shortcut" onClick={onOpenPlayer}>
@@ -305,7 +307,7 @@ export function DesktopWorkspace({
               <use href="#ico-music" />
             </svg>
           </span>
-          <span className="xp-shortcut-label">Musik XP</span>
+          <span className="xp-shortcut-label">{t('desktop.music')}</span>
         </button>
 
         <button type="button" className="xp-shortcut" onClick={onOpenGallery}>
@@ -317,7 +319,7 @@ export function DesktopWorkspace({
             size={1}
             count={galleryCount}
           />
-          <span className="xp-shortcut-label">Galeri Foto</span>
+          <span className="xp-shortcut-label">{t('desktop.gallery')}</span>
         </button>
 
         <button type="button" className="xp-shortcut" onClick={onOpenLdr}>
@@ -326,7 +328,7 @@ export function DesktopWorkspace({
               <use href="#ico-ldr" />
             </svg>
           </span>
-          <span className="xp-shortcut-label">LDR Bareng</span>
+          <span className="xp-shortcut-label">{t('desktop.ldr')}</span>
         </button>
 
         <button type="button" className="xp-shortcut" onClick={onOpenPro}>
@@ -338,7 +340,7 @@ export function DesktopWorkspace({
               <use href="#ico-support" />
             </svg>
           </span>
-          <span className="xp-shortcut-label">{isPro ? 'Pro Aktif' : 'Kandra Pro'}</span>
+          <span className="xp-shortcut-label">{isPro ? t('desktop.proActive') : t('desktop.pro')}</span>
         </button>
 
         {/* Ikon Tambahan: Trakteer Support, Instagram & TikTok Kandra Studio */}
@@ -348,7 +350,7 @@ export function DesktopWorkspace({
               <use href="#ico-trakteer" />
             </svg>
           </span>
-          <span className="xp-shortcut-label">Trakteer</span>
+          <span className="xp-shortcut-label">{t('desktop.support')}</span>
         </button>
 
         <a

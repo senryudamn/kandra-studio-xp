@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { useI18n } from '../hooks/useI18n.jsx';
 import { FILTERS } from '../modules/filters.js';
 import { PRINT_TEMPLATES, STRIP_TEMPLATES } from '../modules/renderer.js';
 import { CountUp } from './reactbits/CountUp.jsx';
@@ -12,6 +13,7 @@ export function ProPassModal({
   onClaimCode,
   onClaimPromo
 }) {
+  const { tr } = useI18n();
   const [claimCode, setClaimCode] = useState('');
   const [promoCode, setPromoCode] = useState('');
 
@@ -69,7 +71,7 @@ export function ProPassModal({
                 <CountUp to={6} /> kamera, dan opsi hapus watermark siap digunakan.
               </p>
               <button type="button" onClick={onClose} className="xp-cta-primary mx-auto mt-1">
-                Lanjut ke Studio
+                {tr('Lanjut ke Studio')}
               </button>
             </div>
           ) : (
