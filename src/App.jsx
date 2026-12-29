@@ -17,6 +17,9 @@ import { ProPassModal } from './components/ProPassModal.jsx';
 import { FramePickerModal } from './components/FramePickerModal.jsx';
 import { CustomFrameBuilderModal } from './components/CustomFrameBuilderModal.jsx';
 import { WhatsNewModal } from './components/WhatsNewModal.jsx';
+import { AtelierWorkspace } from './components/AtelierWorkspace.jsx';
+import { LookGalleryModal } from './components/LookGalleryModal.jsx';
+import { ManualModal } from './components/ManualModal.jsx';
 import {
   FilterPickerModal,
   GalleryModal,
@@ -33,14 +36,18 @@ function triggerDownloadUrl(dataUrl, filename) {
   link.click();
 }
 
-function ToastBanner({ msg }) {
+function ToastBanner({ msg, isAtelier = false }) {
   const { tr } = useI18n();
   if (!msg) return null;
   return (
     <div
       role="status"
       aria-live="polite"
-      className="pointer-events-none fixed top-1.5 left-1/2 z-[270] w-[min(92vw,440px)] -translate-x-1/2 rounded-[4px] border border-[#003c9d] bg-[#0f172a]/95 px-3 py-1.5 text-center font-mono text-[11px] font-bold text-[#a7f432] shadow-xl backdrop-blur-xs"
+      className={
+        isAtelier
+          ? 'pointer-events-none fixed bottom-9 right-4 z-[270] w-[min(92vw,420px)] border border-[#ff9f89] bg-[#111113]/95 px-3 py-2 text-left font-mono text-[11px] font-bold text-[#ff9f89] shadow-2xl'
+          : 'pointer-events-none fixed top-1.5 left-1/2 z-[270] w-[min(92vw,440px)] -translate-x-1/2 rounded-[4px] border border-[#003c9d] bg-[#0f172a]/95 px-3 py-1.5 text-center font-mono text-[11px] font-bold text-[#a7f432] shadow-xl backdrop-blur-xs'
+      }
     >
       {tr(msg)}
     </div>
@@ -49,6 +56,7 @@ function ToastBanner({ msg }) {
 
 export function App() {
   const [reelExportResult, setReelExportResult] = useState(null);
+  const [activeAtelierView, setActiveAtelierView] = useState('booth');
   const {
     refs,
     bootState,
@@ -77,6 +85,37 @@ export function App() {
     actions
   } = useBoothEngine();
 
+  const workspaceMode = config.workspaceMode === 'xp' ? 'xp' : 'atelier';
+
+  const handleOpenWindowUnified = (id) => {
+    if (workspaceMode === 'atelier') {
+      if (id === 'booth') {
+        setActiveAtelierView('booth');
+        actions.openWindow('booth');
+        return;
+      }
+      if (id === 'reels') {
+        setActiveAtelierView('reels');
+        return;
+      }
+    }
+    actions.openWindow(id);
+  };
+
+  const handleReelsExportComplete = (res) => {
+    setReelExportResult((prev) => {
+      if (prev?.slides?.length) {
+        prev.slides.forEach((s) => {
+          try { URL.revokeObjectURL(s.url); } catch {}
+        });
+      } else if (prev?.url) {
+        try { URL.revokeObjectURL(prev.url); } catch {}
+      }
+      return res;
+    });
+    actions.openModal('reelThankYou');
+  };
+
   return (
     <I18nProvider language={config.language || 'id'} onChangeLanguage={actions.setLanguage}>
       <XpSvgSprite />
@@ -87,37 +126,61 @@ export function App() {
 
       <BootSplash bootState={bootState} />
 
-      <main id="xpDesktop" className="xp-desktop" data-ui-theme={config.uiTheme || 'xp'}>
-        <DesktopWorkspace
-          commentsCount={commentsState.items.length}
-          galleryCount={galleryItems.length}
-          isPro={proState.isPro}
-          uiTheme={config.uiTheme || 'xp'}
-          activeEvent={activeEvent}
-          onOpenBooth={() => actions.openWindow('booth')}
-          onOpenReels={() => actions.openWindow('reels')}
-          onOpenCalendar={() => actions.openWindow('calendar')}
-          onOpenAbout={() => actions.openWindow('about')}
-          onOpenComments={() => actions.openWindow('comments')}
-          onOpenPlayer={() => actions.openWindow('player')}
-          onOpenGallery={() => actions.openModal('gallery')}
-          onOpenLdr={() => actions.openModal('ldr')}
-          onOpenPro={() => actions.openProModal('')}
-          onOpenSupport={() => actions.openModal('support')}
-          onClearDesktopMenus={() => {
-            if (startMenuOpen) actions.closeStartMenu();
-            if (volumeOpen) actions.toggleVolumePopup();
-            if (themeMenuOpen) actions.closeThemeMenu();
-            if (languageMenuOpen) actions.closeLanguageMenu();
-          }}
-        />
+      <main
+        id="xpDesktop"
+        className={`xp-desktop ${workspaceMode === 'atelier' ? 'is-atelier-mode' : ''}`}
+        data-ui-theme={config.uiTheme || 'atelier-noir'}
+        data-workspace-mode={workspaceMode}
+      >
+        {workspaceMode === 'atelier' ? (
+          <AtelierWorkspace
+            activeView={activeAtelierView}
+            onChangeView={setActiveAtelierView}
+            config={config}
+            hud={hud}
+            proState={proState}
+            activeEvent={activeEvent}
+            galleryCount={galleryItems.length}
+            galleryItems={galleryItems}
+            commentsCount={commentsState.items.length}
+            customBgPreviewUrl={customBgPreviewUrl}
+            virtualBgState={virtualBgState}
+            stageCanvasRef={refs.stageCanvasRef}
+            actions={{ ...actions, openWindow: handleOpenWindowUnified }}
+            onReelsExportComplete={handleReelsExportComplete}
+          />
+        ) : (
+          <DesktopWorkspace
+            commentsCount={commentsState.items.length}
+            galleryCount={galleryItems.length}
+            isPro={proState.isPro}
+            uiTheme={config.uiTheme || 'xp'}
+            activeEvent={activeEvent}
+            onOpenBooth={() => actions.openWindow('booth')}
+            onOpenReels={() => actions.openWindow('reels')}
+            onOpenCalendar={() => actions.openWindow('calendar')}
+            onOpenAbout={() => actions.openWindow('about')}
+            onOpenComments={() => actions.openWindow('comments')}
+            onOpenPlayer={() => actions.openWindow('player')}
+            onOpenGallery={() => actions.openModal('gallery')}
+            onOpenLdr={() => actions.openModal('ldr')}
+            onOpenPro={() => actions.openProModal('')}
+            onOpenSupport={() => actions.openModal('support')}
+            onClearDesktopMenus={() => {
+              if (startMenuOpen) actions.closeStartMenu();
+              if (volumeOpen) actions.toggleVolumePopup();
+              if (themeMenuOpen) actions.closeThemeMenu();
+              if (languageMenuOpen) actions.closeLanguageMenu();
+            }}
+          />
+        )}
 
         <AboutWindow
           winState={windows.about}
           onFocus={() => actions.focusWindow('about')}
           onMinimize={() => actions.minimizeWindow('about')}
           onClose={() => actions.closeWindow('about')}
-          onLaunchBooth={() => actions.openWindow('booth')}
+          onLaunchBooth={() => handleOpenWindowUnified('booth')}
           onOpenComments={() => actions.openWindow('comments')}
           onOpenLdr={() => actions.openModal('ldr')}
           onOpenPro={() => actions.openProModal('')}
@@ -142,45 +205,37 @@ export function App() {
           onFocus={() => actions.focusWindow('comments')}
           onMinimize={() => actions.minimizeWindow('comments')}
           onClose={() => actions.closeWindow('comments')}
-          onOpenBooth={() => actions.openWindow('booth')}
+          onOpenBooth={() => handleOpenWindowUnified('booth')}
           onOpenLdr={() => actions.openModal('ldr')}
           onSubmitComment={actions.submitComment}
         />
 
-        <BoothWindow
-          winState={windows.booth}
-          hud={hud}
-          config={config}
-          isPro={proState.isPro}
-          customFrameConfig={customFrameConfig}
-          frameOutputSize={frameOutputSize}
-          customBgPreviewUrl={customBgPreviewUrl}
-          virtualBgState={virtualBgState}
-          stageCanvasRef={refs.stageCanvasRef}
-          galleryCount={galleryItems.length}
-          actions={actions}
-        />
+        {workspaceMode === 'xp' && (
+          <>
+            <BoothWindow
+              winState={windows.booth}
+              hud={hud}
+              config={config}
+              isPro={proState.isPro}
+              customFrameConfig={customFrameConfig}
+              frameOutputSize={frameOutputSize}
+              customBgPreviewUrl={customBgPreviewUrl}
+              virtualBgState={virtualBgState}
+              stageCanvasRef={refs.stageCanvasRef}
+              galleryCount={galleryItems.length}
+              actions={actions}
+            />
 
-        <ReelsWindow
-          winState={windows.reels}
-          galleryItems={galleryItems}
-          onFocus={() => actions.focusWindow('reels')}
-          onMinimize={() => actions.minimizeWindow('reels')}
-          onClose={() => actions.closeWindow('reels')}
-          onExportComplete={(res) => {
-            setReelExportResult((prev) => {
-              if (prev?.slides?.length) {
-                prev.slides.forEach((s) => {
-                  try { URL.revokeObjectURL(s.url); } catch {}
-                });
-              } else if (prev?.url) {
-                try { URL.revokeObjectURL(prev.url); } catch {}
-              }
-              return res;
-            });
-            actions.openModal('reelThankYou');
-          }}
-        />
+            <ReelsWindow
+              winState={windows.reels}
+              galleryItems={galleryItems}
+              onFocus={() => actions.focusWindow('reels')}
+              onMinimize={() => actions.minimizeWindow('reels')}
+              onClose={() => actions.closeWindow('reels')}
+              onExportComplete={handleReelsExportComplete}
+            />
+          </>
+        )}
 
         <CalendarWindow
           winState={windows.calendar}
@@ -191,57 +246,61 @@ export function App() {
           onActivateEventBundle={actions.activateEventBundle}
         />
 
-        <ToastBanner msg={toastMsg} />
+        <ToastBanner msg={toastMsg} isAtelier={workspaceMode === 'atelier'} />
 
-        <StartMenu
-          open={startMenuOpen}
-          isPro={proState.isPro}
-          onOpenWindow={(id) => actions.openWindow(id)}
-          onOpenModal={(name) => actions.openModal(name)}
-          onOpenWhatsNew={actions.openWhatsNew}
-          onOpenPro={() => actions.openProModal('')}
-          onClose={actions.closeStartMenu}
-        />
+        {workspaceMode === 'xp' && (
+          <>
+            <StartMenu
+              open={startMenuOpen}
+              isPro={proState.isPro}
+              onOpenWindow={(id) => actions.openWindow(id)}
+              onOpenModal={(name) => actions.openModal(name)}
+              onOpenWhatsNew={actions.openWhatsNew}
+              onOpenPro={() => actions.openProModal('')}
+              onClose={actions.closeStartMenu}
+            />
 
-        <VolumePopup
-          open={volumeOpen}
-          playerState={playerState}
-          onSetVolume={actions.setVolume}
-          onToggleMute={actions.toggleMute}
-        />
+            <VolumePopup
+              open={volumeOpen}
+              playerState={playerState}
+              onSetVolume={actions.setVolume}
+              onToggleMute={actions.toggleMute}
+            />
 
-        <ThemePopup
-          open={themeMenuOpen}
-          currentTheme={config.uiTheme || 'xp'}
-          onSelectTheme={actions.setUiTheme}
-          onOpenCalendar={() => actions.openWindow('calendar')}
-          onClose={actions.closeThemeMenu}
-        />
+            <ThemePopup
+              open={themeMenuOpen}
+              currentTheme={config.uiTheme || 'xp'}
+              onSelectTheme={actions.setUiTheme}
+              onOpenCalendar={() => actions.openWindow('calendar')}
+              onClose={actions.closeThemeMenu}
+            />
 
-        <LanguagePopup
-          open={languageMenuOpen}
-          currentLanguage={config.language || 'id'}
-          onSelectLanguage={actions.setLanguage}
-          onClose={actions.closeLanguageMenu}
-        />
+            <LanguagePopup
+              open={languageMenuOpen}
+              currentLanguage={config.language || 'id'}
+              onSelectLanguage={actions.setLanguage}
+              onClose={actions.closeLanguageMenu}
+            />
 
-        <Taskbar
-          windows={windows}
-          playerState={playerState}
-          startMenuOpen={startMenuOpen}
-          uiTheme={config.uiTheme || 'xp'}
-          currentLanguage={config.language || 'id'}
-          activeEvent={activeEvent}
-          themeMenuOpen={themeMenuOpen}
-          languageMenuOpen={languageMenuOpen}
-          onToggleStart={actions.toggleStartMenu}
-          onToggleWindow={actions.toggleWindowFromTaskbar}
-          onOpenCalendar={() => actions.openWindow('calendar')}
-          onToggleVolume={actions.toggleVolumePopup}
-          onToggleThemeMenu={actions.toggleThemeMenu}
-          onToggleLanguageMenu={actions.toggleLanguageMenu}
-          onOpenSupport={() => actions.openModal('support')}
-        />
+            <Taskbar
+              windows={windows}
+              playerState={playerState}
+              startMenuOpen={startMenuOpen}
+              uiTheme={config.uiTheme || 'xp'}
+              currentLanguage={config.language || 'id'}
+              activeEvent={activeEvent}
+              themeMenuOpen={themeMenuOpen}
+              languageMenuOpen={languageMenuOpen}
+              onToggleStart={actions.toggleStartMenu}
+              onToggleWindow={actions.toggleWindowFromTaskbar}
+              onOpenCalendar={() => actions.openWindow('calendar')}
+              onToggleVolume={actions.toggleVolumePopup}
+              onToggleThemeMenu={actions.toggleThemeMenu}
+              onToggleLanguageMenu={actions.toggleLanguageMenu}
+              onOpenSupport={() => actions.openModal('support')}
+            />
+          </>
+        )}
       </main>
 
       <ResultViewerModal
@@ -341,8 +400,22 @@ export function App() {
         onClose={() => actions.closeModal('whatsNew')}
         onTryItem={actions.tryReleaseFeature}
         onOpenStudio={actions.openStudioFromWhatsNew}
-        onOpenReels={() => actions.openWindow('reels')}
+        onOpenReels={() => handleOpenWindowUnified('reels')}
         onOpenCalendar={() => actions.openWindow('calendar')}
+      />
+
+      <LookGalleryModal
+        open={modals.lookGallery}
+        activeLookId={hud.activeLookId}
+        onClose={() => actions.closeModal('lookGallery')}
+        onApplyLook={actions.applyLookPreset}
+        onRollRandom={actions.rollRandomLook}
+      />
+
+      <ManualModal
+        open={modals.manual}
+        onClose={() => actions.closeModal('manual')}
+        onSwitchWorkspace={(mode) => actions.setWorkspaceMode?.(mode)}
       />
 
       <GalleryModal

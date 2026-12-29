@@ -283,6 +283,7 @@ async function recordCanvasClip(canvas, durationMs, chosenMime, drawAtMs, abortR
 
 export function ReelsWindow({
   winState,
+  embedded = false,
   galleryItems = [],
   onFocus,
   onMinimize,
@@ -290,7 +291,7 @@ export function ReelsWindow({
   onExportComplete
 }) {
   const { t, tr } = useI18n();
-  const hidden = !winState?.open || winState?.minimized;
+  const hidden = !embedded && (!winState?.open || winState?.minimized);
   const { windowRef, dragStyle, handleTitlebarPointerDown } = useWindowDrag({ onFocus });
   const previewCanvasRef = useRef(null);
   const fileInputRef = useRef(null);
@@ -1146,49 +1147,71 @@ export function ReelsWindow({
     <section
       id="winReels"
       ref={windowRef}
-      className={`xp-window win-reels ${hidden ? 'hidden' : ''}`}
-      style={{ zIndex: winState?.z || 23, ...dragStyle }}
-      onMouseDown={onFocus}
+      className={
+        embedded
+          ? 'atelier-reels-embedded'
+          : `xp-window win-reels ${hidden ? 'hidden' : ''}`
+      }
+      style={embedded ? undefined : { zIndex: winState?.z || 23, ...dragStyle }}
+      onMouseDown={embedded ? undefined : onFocus}
       aria-label="Aplikasi Kandra Reels"
     >
-      <div className="xp-titlebar" onPointerDown={handleTitlebarPointerDown}>
-        <div className="titlebar-left">
-          <svg className="ico" aria-hidden="true">
-            <use href="#ico-reel" />
-          </svg>
-          <span className="titlebar-text">
-            Kandra_Reels.exe - Konverter Carousel IG, TikTok &amp; Video ({canvasDims.width}×{canvasDims.height})
-          </span>
-        </div>
-        <div
-          className="titlebar-controls"
-          onPointerDown={(e) => e.stopPropagation()}
-          onMouseDown={(e) => e.stopPropagation()}
-        >
+      {embedded ? (
+        <div className="atelier-reels-header">
+          <div className="atelier-reels-head-left">
+            <span className="atelier-eyebrow">ATELIER / REELS CONVERTER</span>
+            <span className="atelier-reels-dims">
+              {activeStyle.name} · {canvasDims.width}×{canvasDims.height} px
+            </span>
+          </div>
           <button
             type="button"
-            className="xp-ctrl-btn"
-            onClick={onMinimize}
-            title="Minimize"
-            aria-label="Perkecil jendela Kandra Reels"
-          >
-            <svg className="ico" aria-hidden="true">
-              <use href="#ico-min" />
-            </svg>
-          </button>
-          <button
-            type="button"
-            className="xp-ctrl-btn xp-ctrl-close"
+            className="atelier-btn atelier-btn-outline atelier-btn-compact"
             onClick={onClose}
-            title="Tutup"
-            aria-label="Tutup jendela Kandra Reels"
           >
-            <svg className="ico" aria-hidden="true">
-              <use href="#ico-close" />
-            </svg>
+            ← Kembali ke Booth
           </button>
         </div>
-      </div>
+      ) : (
+        <div className="xp-titlebar" onPointerDown={handleTitlebarPointerDown}>
+          <div className="titlebar-left">
+            <svg className="ico" aria-hidden="true">
+              <use href="#ico-reel" />
+            </svg>
+            <span className="titlebar-text">
+              Kandra_Reels.exe - Konverter Carousel IG, TikTok &amp; Video ({canvasDims.width}×{canvasDims.height})
+            </span>
+          </div>
+          <div
+            className="titlebar-controls"
+            onPointerDown={(e) => e.stopPropagation()}
+            onMouseDown={(e) => e.stopPropagation()}
+          >
+            <button
+              type="button"
+              className="xp-ctrl-btn"
+              onClick={onMinimize}
+              title="Minimize"
+              aria-label="Perkecil jendela Kandra Reels"
+            >
+              <svg className="ico" aria-hidden="true">
+                <use href="#ico-min" />
+              </svg>
+            </button>
+            <button
+              type="button"
+              className="xp-ctrl-btn xp-ctrl-close"
+              onClick={onClose}
+              title="Tutup"
+              aria-label="Tutup jendela Kandra Reels"
+            >
+              <svg className="ico" aria-hidden="true">
+                <use href="#ico-close" />
+              </svg>
+            </button>
+          </div>
+        </div>
+      )}
 
       <div className="reels-workspace">
         <div className="reels-stage-col">

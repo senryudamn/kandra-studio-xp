@@ -21,12 +21,12 @@ function createMemoryStorage(initial = {}) {
   };
 }
 
-test('catalog includes all 31 filters and 45 print/strip templates all marked free', () => {
-  assert.equal(FILTERS.length, 31);
+test('catalog includes all 35 filters and 45 print/strip templates all marked free', () => {
+  assert.equal(FILTERS.length, 35);
   assert.equal(PRINT_TEMPLATES.length, 45);
   assert.equal(STRIP_TEMPLATES.length, 45);
 
-  assert.equal(new Set(FILTERS.map((f) => f.id)).size, 31);
+  assert.equal(new Set(FILTERS.map((f) => f.id)).size, 35);
   assert.equal(new Set(PRINT_TEMPLATES.map((t) => t.id)).size, 45);
   assert.equal(new Set(STRIP_TEMPLATES.map((t) => t.id)).size, 45);
 
@@ -36,7 +36,7 @@ test('catalog includes all 31 filters and 45 print/strip templates all marked fr
 });
 
 test('CURRENT_RELEASE references valid new frame, strip, filter IDs, and feature highlights', () => {
-  assert.equal(CURRENT_RELEASE.version, '2.8.0');
+  assert.equal(CURRENT_RELEASE.version, '3.0.0');
   assert.equal(CURRENT_RELEASE.frames.length, 7);
   assert.equal(CURRENT_RELEASE.filters.length, 6);
   assert.ok(Array.isArray(CURRENT_RELEASE.features) && CURRENT_RELEASE.features.length >= 3);

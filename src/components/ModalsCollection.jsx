@@ -62,7 +62,7 @@ export function SetupModal({ open, config, onClose, onUpdateConfig, onResetConfi
             <select
               id="cfgUiTheme"
               className="win-input"
-              value={config.uiTheme || 'xp'}
+              value={config.uiTheme || 'atelier-noir'}
               onChange={(e) => onUpdateConfig({ uiTheme: e.target.value })}
             >
               {UI_THEMES.map((t) => (
@@ -70,6 +70,32 @@ export function SetupModal({ open, config, onClose, onUpdateConfig, onResetConfi
                   {t.name}
                 </option>
               ))}
+            </select>
+          </div>
+
+          <div className="form-group">
+            <label htmlFor="cfgWorkspaceMode">{tr('Mode Ruang Kerja')}</label>
+            <select
+              id="cfgWorkspaceMode"
+              className="win-input"
+              value={config.workspaceMode || 'atelier'}
+              onChange={(e) => onUpdateConfig({ workspaceMode: e.target.value })}
+            >
+              <option value="atelier">Atelier Studio v3.0 (Modern Editorial)</option>
+              <option value="xp">Kandra Studio XP OS (Desktop Retro)</option>
+            </select>
+          </div>
+
+          <div className="form-group">
+            <label htmlFor="cfgStudioTier">{tr('Tingkat Kontrol Atelier')}</label>
+            <select
+              id="cfgStudioTier"
+              className="win-input"
+              value={config.studioTier || 'pro'}
+              onChange={(e) => onUpdateConfig({ studioTier: e.target.value })}
+            >
+              <option value="pro">PRO (Panel Parameter 01 - 06 Lengkap)</option>
+              <option value="easy">EASY (Fokus ROLL + 1-Klik Kamera)</option>
             </select>
           </div>
 

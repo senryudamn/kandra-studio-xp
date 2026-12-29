@@ -15,6 +15,11 @@ import {
   getFrameCorners,
   renderFilteredViewport
 } from '../modules/filters.js';
+import {
+  STUDIO_LOOK_PRESETS,
+  getLookPresetById,
+  rollRandomLook as pickRandomLookPreset
+} from '../modules/presetsCatalog.js';
 import { CameraManager } from '../modules/camera.js';
 import { VirtualBackgroundEngine } from '../modules/virtualBackground.js';
 import { GestureController } from '../modules/gestures.js';
@@ -207,6 +212,8 @@ export function useBoothEngine() {
     gallery: false,
     filterPicker: false,
     framePicker: false,
+    lookGallery: false,
+    manual: false,
     customFrameBuilder: false,
     whatsNew: false
   });
@@ -293,7 +300,9 @@ export function useBoothEngine() {
     slotFilledFlags: [false],
     filledSlotCount: 0,
     activeSlotAirCount: 0,
-    filterLocked: false
+    filterLocked: false,
+    inspectMode: 'normal',
+    activeLookId: ''
   });
 
   const [playerState, setPlayerState] = useState({
@@ -367,6 +376,8 @@ export function useBoothEngine() {
     filterIndex: 0,
     airFrameFilterIndex: 1,
     filterLocked: false,
+    inspectMode: 'normal',
+    activeLookId: '',
     lastFilterLockToastAt: 0,
     frames: [],
     activeFrame: null,
@@ -693,7 +704,9 @@ export function useBoothEngine() {
       const cameraFacing =
         camera?.facingMode || (configRef.current.cameraFacing === 'environment' ? 'environment' : 'user');
       const filledKey = slotFilledFlags.map((v) => (v ? '1' : '0')).join('');
-      const key = `${badge}|${prompt}|${baseFilterName}|${filterName}|${activeAirFilterIdx}|${Boolean(s.filterLocked)}|${frameCount}|${maxFrames}|${Boolean(s.activeFrame)}|${activeSlotAirCount}|${isShooting}|${mode}|${s.stripCols}|${s.stripRows}|${s.stripThemeId}|${configRef.current.printLayout}|${s.showStripGuide}|${s.inputMode}|${Boolean(camera?.isDemoMode)}|${cameraFacing}|${Boolean(ldr?.isActive)}|${guest}|${liveFrameMode}|${s.liveZoomMode}|${safeActiveSlot}|${filledKey}`;
+      const inspectMode = s.inspectMode || 'normal';
+      const activeLookId = s.activeLookId || '';
+      const key = `${badge}|${prompt}|${baseFilterName}|${filterName}|${activeAirFilterIdx}|${Boolean(s.filterLocked)}|${inspectMode}|${activeLookId}|${frameCount}|${maxFrames}|${Boolean(s.activeFrame)}|${activeSlotAirCount}|${isShooting}|${mode}|${s.stripCols}|${s.stripRows}|${s.stripThemeId}|${configRef.current.printLayout}|${s.showStripGuide}|${s.inputMode}|${Boolean(camera?.isDemoMode)}|${cameraFacing}|${Boolean(ldr?.isActive)}|${guest}|${liveFrameMode}|${s.liveZoomMode}|${safeActiveSlot}|${filledKey}`;
       if (key !== s.lastHudKey) {
         s.lastHudKey = key;
         setHud((prev) => ({
@@ -719,6 +732,8 @@ export function useBoothEngine() {
           isLdrActive: Boolean(ldr?.isActive),
           isLdrGuest: guest,
           filterLocked: Boolean(s.filterLocked),
+          inspectMode,
+          activeLookId,
           liveFrameMode,
           liveZoomMode: s.liveZoomMode,
           activeSlotIdx: safeActiveSlot,
@@ -1644,7 +1659,8 @@ export function useBoothEngine() {
       musicPlayer.renderVisualizer();
 
       const boothWin = windowsRef.current.booth;
-      const isBoothVisible = Boolean(boothWin?.open && !boothWin?.minimized);
+      const isAtelierWorkspace = (configRef.current.workspaceMode || 'atelier') === 'atelier';
+      const isBoothVisible = isAtelierWorkspace || Boolean(boothWin?.open && !boothWin?.minimized);
 
       if (isBoothVisible && camera.isReady && stageCanvasRef.current) {
         fpsFrames += 1;
@@ -1852,6 +1868,7 @@ export function useBoothEngine() {
           showStripGuide: s.showStripGuide,
           mappedHands: allowGestures ? mappedHands : [],
           isRecordingRecap: guestMode ? false : s.isRecordingRecap,
+          inspectMode: s.inspectMode || 'normal',
           timeSec
         });
       }
@@ -2019,10 +2036,10 @@ export function useBoothEngine() {
         }
         if (resolution.autoActivated && resolution.activeEvent) {
           showToast(
-            `Mode Event Aktif: ${resolution.activeEvent.name} — tema & bingkai eksklusif terbuka!`
+            `Mode Event Aktif: ${resolution.activeEvent.name} - tema & bingkai eksklusif terbuka!`
           );
         } else if (resolution.expiredChanged) {
-          showToast('Periode event berakhir — tema & bingkai eksklusif otomatis dinonaktifkan.');
+          showToast('Periode event berakhir - tema & bingkai eksklusif otomatis dinonaktifkan.');
         }
       }
     };
@@ -2579,6 +2596,82 @@ export function useBoothEngine() {
       );
       syncHud();
       return nextLocked;
+    },
+    setInspectMode: (mode) => {
+      const target = mode === 'compare' || mode === 'edge-map' ? mode : 'normal';
+      const next = rt.current.inspectMode === target && target !== 'normal' ? 'normal' : target;
+      rt.current.inspectMode = next;
+      sysRef.current.audio?.playClick?.();
+      syncHud();
+      return next;
+    },
+    setWorkspaceMode: (mode) => {
+      const next = mode === 'xp' ? 'xp' : 'atelier';
+      actions.updateConfig({ workspaceMode: next });
+      showToast(next === 'xp' ? 'Mode Desktop XP OS diaktifkan.' : 'Mode Atelier Studio diaktifkan.');
+      return next;
+    },
+    setStudioTier: (tier) => {
+      const next = tier === 'easy' ? 'easy' : 'pro';
+      actions.updateConfig({ studioTier: next });
+      sysRef.current.audio?.playClick?.();
+      return next;
+    },
+    applyLookPreset: (lookInput) => {
+      const look = typeof lookInput === 'string' ? getLookPresetById(lookInput) : lookInput;
+      if (!look) return false;
+      const targetStripId = look.stripThemeId || look.stripId || 'strip-noir';
+      const targetFrameId = look.printLayout || look.frameId || 'polaroid-4r';
+      const templateToCheck = look.boothMode === 'strip' ? targetStripId : targetFrameId;
+      const avail = isTemplateAvailableForDate(templateToCheck, new Date());
+      if (!avail.unlocked) {
+        showToast(
+          `Look ${look.name || look.title} (${avail.event?.name || 'Musiman'}) terkunci di luar periode event.`
+        );
+        return false;
+      }
+
+      const targetFilter = getFilterById(look.filterId);
+      const filterIdx = Math.max(0, FILTERS.findIndex((f) => f.id === targetFilter.id));
+      rt.current.filterIndex = filterIdx;
+      rt.current.inspectMode = 'normal';
+      rt.current.activeLookId = look.id;
+
+      if (look.boothMode === 'strip') {
+        rt.current.boothMode = 'strip';
+        rt.current.stripCols = Math.max(1, Math.min(3, Number(look.stripCols) || 1));
+        rt.current.stripRows = Math.max(1, Math.min(3, Number(look.stripRows) || 3));
+        rt.current.stripThemeId = targetStripId;
+      } else {
+        rt.current.boothMode = 'frame';
+        const nextCfg = saveConfig({
+          ...configRef.current,
+          printLayout: targetFrameId
+        });
+        configRef.current = nextCfg;
+        setConfig(nextCfg);
+      }
+
+      rt.current.phase = 'IDLE';
+      rt.current.liveZoomMode = 'focus';
+      rt.current.activeSlotIdx = 0;
+      rt.current.liveFrameBaseKey = '';
+      rt.current.frameCameraFocus.reset();
+      ensureLiveFrameBase(true);
+      broadcastSlotsFromHost();
+      sysRef.current.audio?.playPinch?.();
+      showToast(`Resep #${look.code} "${look.name || look.title}" diterapkan!`);
+      syncHud();
+      return true;
+    },
+    rollRandomLook: () => {
+      const picked = pickRandomLookPreset({
+        now: new Date(),
+        currentLookId: rt.current.activeLookId || ''
+      });
+      if (!picked || STUDIO_LOOK_PRESETS.length === 0) return null;
+      actions.applyLookPreset(picked);
+      return picked;
     },
     lockActiveFrame: () => {
       const s = rt.current;

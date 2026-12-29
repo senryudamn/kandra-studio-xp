@@ -16,6 +16,7 @@ export const BRAND_INFO = {
 };
 
 export const UI_THEMES = [
+  { id: 'atelier-noir', name: 'Atelier Noir', shortName: 'Noir 01', desc: 'Studio arsitektural obsidian & serif kontras tinggi', swatch: '#0b0b0b', isEventTheme: false },
   { id: 'xp', name: 'XP Luna 2003', shortName: 'XP Luna', desc: 'Klasik Windows XP biru-krem ikonik', swatch: '#0058e6', isEventTheme: false },
   { id: 'darkroom', name: 'Darkroom Studio', shortName: 'Darkroom', desc: 'Mode gelap anti-silau untuk selfie malam', swatch: '#0f172a', isEventTheme: false },
   { id: 'coquette', name: 'Coquette Pastel', shortName: 'Coquette', desc: 'Merah muda lembut & krem pastel manis', swatch: '#db2777', isEventTheme: false },
@@ -31,8 +32,10 @@ export const UI_THEMES = [
 
 export const DEFAULT_CONFIG = {
   language: 'id', // 'id' | 'en' | 'ja' | 'ko' | 'zh'
-  uiTheme: 'xp', // 'xp' | 'darkroom' | 'coquette' | 'aero' | 'event-*'
-  preferredBaseTheme: 'xp',
+  workspaceMode: 'atelier', // 'atelier' (geometric-art studio) | 'xp' (classic XP desktop)
+  studioTier: 'pro', // 'easy' | 'pro'
+  uiTheme: 'atelier-noir', // 'atelier-noir' | 'xp' | 'darkroom' | 'coquette' | 'aero' | 'event-*'
+  preferredBaseTheme: 'atelier-noir',
   lastAutoEventKey: '',
   dismissedEventKey: '',
   countdownSec: 5,

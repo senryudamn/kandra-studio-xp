@@ -313,6 +313,48 @@ export const FILTERS = [
     accent: '#f472b6',
     cssFilter: 'contrast(1.14) saturate(0.95)',
     effect: 'word-mosaic'
+  },
+
+  // ==================== +4 GEOMETRIC ART PROCEDURAL FILTERS (v3.0) ====================
+  {
+    id: 'sobel-contour',
+    name: 'Contour Atlas',
+    badge: 'CONT',
+    isPro: false,
+    chromeStyle: 'noir',
+    accent: '#ff9f89',
+    cssFilter: 'grayscale(1) contrast(1.22)',
+    effect: 'sobel-contour'
+  },
+  {
+    id: 'delaunay-portrait',
+    name: 'Delaunay Portrait',
+    badge: 'MESH',
+    isPro: false,
+    chromeStyle: 'noir',
+    accent: '#a78bfa',
+    cssFilter: 'contrast(1.18) saturate(1.1)',
+    effect: 'delaunay-portrait'
+  },
+  {
+    id: 'cobalt-dither',
+    name: 'Dither Cobalt',
+    badge: 'COBT',
+    isPro: false,
+    chromeStyle: 'noir',
+    accent: '#1b3fe0',
+    cssFilter: 'contrast(1.32)',
+    effect: 'cobalt-dither'
+  },
+  {
+    id: 'edge-architecture',
+    name: 'Edge Architecture',
+    badge: 'ARCH',
+    isPro: false,
+    chromeStyle: 'noir',
+    accent: '#f5f4f0',
+    cssFilter: 'grayscale(1) contrast(1.36)',
+    effect: 'edge-architecture'
   }
 ];
 
@@ -853,7 +895,228 @@ function renderWordMosaicFilter(ctx, source, x, y, w, h) {
   ctx.restore();
 }
 
-export function renderFilteredViewport(ctx, source, x, y, w, h, filter, timeSec = 0) {
+function renderSobelEdgeField(ctx, source, x, y, w, h, variant = 'edge-map') {
+  const sampleCols = Math.max(40, Math.min(64, Math.round(w / 6)));
+  const sampleRows = Math.max(30, Math.min(48, Math.round(h / 6)));
+  const lumGrid = sampleNormLuminanceGrid(source, sampleCols, sampleRows);
+  const cellW = w / sampleCols;
+  const cellH = h / sampleRows;
+
+  ctx.save();
+  if (variant === 'edge-map') {
+    ctx.fillStyle = '#0b0b0b';
+    ctx.fillRect(x, y, w, h);
+    // Faint architectural graph grid
+    ctx.strokeStyle = 'rgba(255, 255, 255, 0.08)';
+    ctx.lineWidth = 1;
+    const step = Math.max(20, Math.round(w / 10));
+    for (let gx = x + step; gx < x + w; gx += step) {
+      ctx.beginPath();
+      ctx.moveTo(gx, y);
+      ctx.lineTo(gx, y + h);
+      ctx.stroke();
+    }
+    for (let gy = y + step; gy < y + h; gy += step) {
+      ctx.beginPath();
+      ctx.moveTo(x, gy);
+      ctx.lineTo(x + w, gy);
+      ctx.stroke();
+    }
+  } else if (variant === 'sobel-contour') {
+    ctx.fillStyle = '#121214';
+    ctx.fillRect(x, y, w, h);
+    ctx.globalAlpha = 0.24;
+    ctx.filter = 'grayscale(1) contrast(1.25)';
+    drawCover(ctx, source, x, y, w, h);
+    ctx.filter = 'none';
+    ctx.globalAlpha = 1;
+  } else if (variant === 'delaunay-portrait') {
+    ctx.fillStyle = '#121117';
+    ctx.fillRect(x, y, w, h);
+    ctx.globalAlpha = 0.34;
+    ctx.filter = 'contrast(1.18) saturate(0.85)';
+    drawCover(ctx, source, x, y, w, h);
+    ctx.filter = 'none';
+    ctx.globalAlpha = 1;
+  } else if (variant === 'edge-architecture') {
+    ctx.filter = 'grayscale(1) contrast(1.38)';
+    drawCover(ctx, source, x, y, w, h);
+    ctx.filter = 'none';
+    ctx.fillStyle = 'rgba(11, 11, 11, 0.22)';
+    ctx.fillRect(x, y, w, h);
+  }
+
+  const featurePts = [];
+  const baseRects = [];
+  const accentRects = [];
+  const cw = Math.max(1.4, cellW * 0.72);
+  const ch = Math.max(1.4, cellH * 0.72);
+
+  for (let r = 1; r < sampleRows - 1; r += 1) {
+    for (let c = 1; c < sampleCols - 1; c += 1) {
+      const gx =
+        -lumGrid[(r - 1) * sampleCols + (c - 1)] +
+        lumGrid[(r - 1) * sampleCols + (c + 1)] -
+        2 * lumGrid[r * sampleCols + (c - 1)] +
+        2 * lumGrid[r * sampleCols + (c + 1)] -
+        lumGrid[(r + 1) * sampleCols + (c - 1)] +
+        lumGrid[(r + 1) * sampleCols + (c + 1)];
+      const gy =
+        -lumGrid[(r - 1) * sampleCols + (c - 1)] -
+        2 * lumGrid[(r - 1) * sampleCols + c] -
+        lumGrid[(r - 1) * sampleCols + (c + 1)] +
+        lumGrid[(r + 1) * sampleCols + (c - 1)] +
+        2 * lumGrid[(r + 1) * sampleCols + c] +
+        lumGrid[(r + 1) * sampleCols + (c + 1)];
+      const mag = Math.hypot(gx, gy);
+      const px = x + (c + 0.5) * cellW;
+      const py = y + (r + 0.5) * cellH;
+
+      if (variant === 'sobel-contour') {
+        const lum = lumGrid[r * sampleCols + c];
+        const band = Math.abs(((lum * 8) % 1) - 0.5);
+        if (band < 0.085 || mag > 0.42) {
+          if (mag > 0.55) accentRects.push(px, py);
+          else baseRects.push(px, py);
+        }
+      } else if (mag > 0.34) {
+        if (variant === 'edge-map') {
+          if (mag > 0.72) accentRects.push(px, py);
+          else baseRects.push(px, py);
+        } else if ((r + c) % 2 === 0 && featurePts.length < 110) {
+          featurePts.push({ x: px, y: py, mag });
+        }
+      }
+    }
+  }
+
+  if (baseRects.length > 0) {
+    ctx.fillStyle = variant === 'sobel-contour' ? 'rgba(245, 244, 240, 0.78)' : '#f2f2f2';
+    ctx.beginPath();
+    for (let i = 0; i < baseRects.length; i += 2) {
+      ctx.rect(baseRects[i], baseRects[i + 1], cw, ch);
+    }
+    ctx.fill();
+  }
+  if (accentRects.length > 0) {
+    ctx.fillStyle = '#ff9f89';
+    ctx.beginPath();
+    for (let i = 0; i < accentRects.length; i += 2) {
+      ctx.rect(accentRects[i], accentRects[i + 1], cw, ch);
+    }
+    ctx.fill();
+  }
+
+  if (variant === 'delaunay-portrait' && featurePts.length > 2) {
+    ctx.strokeStyle = 'rgba(167, 139, 250, 0.62)';
+    ctx.lineWidth = 1;
+    const maxDist = Math.max(24, Math.min(w, h) * 0.19);
+    for (let i = 0; i < featurePts.length; i += 1) {
+      const a = featurePts[i];
+      let links = 0;
+      for (let j = i + 1; j < featurePts.length && links < 3; j += 1) {
+        const b = featurePts[j];
+        const d = Math.hypot(b.x - a.x, b.y - a.y);
+        if (d > 8 && d < maxDist) {
+          ctx.beginPath();
+          ctx.moveTo(a.x, a.y);
+          ctx.lineTo(b.x, b.y);
+          ctx.stroke();
+          links += 1;
+        }
+      }
+      ctx.fillStyle = i % 5 === 0 ? '#ff9f89' : '#f5f4f0';
+      ctx.beginPath();
+      ctx.arc(a.x, a.y, i % 5 === 0 ? 2.8 : 1.7, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  }
+
+  if (variant === 'edge-architecture') {
+    ctx.strokeStyle = 'rgba(255, 255, 255, 0.82)';
+    ctx.lineWidth = 1;
+    featurePts.slice(0, 32).forEach((pt, idx) => {
+      const s = 4 + (idx % 3) * 4;
+      ctx.strokeRect(pt.x - s, pt.y - s, s * 2, s * 2);
+      if (idx % 4 === 0) {
+        ctx.beginPath();
+        ctx.moveTo(pt.x - s - 6, pt.y);
+        ctx.lineTo(pt.x + s + 6, pt.y);
+        ctx.stroke();
+      }
+    });
+    if (w >= 140) {
+      ctx.fillStyle = '#ffffff';
+      ctx.font = `bold ${Math.max(8, Math.round(w * 0.025))}px "Space Mono", monospace`;
+      ctx.fillText('A-01 // EDGE FIELD', x + 10, y + 18);
+      ctx.fillText(`${Math.round(w)}x${Math.round(h)}`, x + w - 68, y + h - 10);
+    }
+  }
+
+  ctx.restore();
+}
+
+function renderCobaltDitherFilter(ctx, source, x, y, w, h) {
+  const dw = Math.max(48, Math.min(240, Math.round(w / 3)));
+  const dh = Math.max(36, Math.min(240, Math.round(h / 3)));
+
+  if (typeof document === 'undefined') {
+    ctx.save();
+    ctx.fillStyle = '#1b3fe0';
+    ctx.fillRect(x, y, w, h);
+    ctx.fillStyle = '#f5f4f0';
+    ctx.fillRect(x + w * 0.25, y + h * 0.2, w * 0.5, h * 0.6);
+    ctx.restore();
+    return;
+  }
+
+  const scratch = getScratchCanvas(dw, dh);
+  const sctx = scratch.getContext('2d', { willReadFrequently: true });
+  if (!sctx) {
+    drawCover(ctx, source, x, y, w, h);
+    return;
+  }
+  sctx.clearRect(0, 0, dw, dh);
+  drawCover(sctx, source, 0, 0, dw, dh);
+  const img = sctx.getImageData(0, 0, dw, dh);
+  const data = img.data;
+  const lum = new Float32Array(dw * dh);
+  for (let i = 0; i < dw * dh; i += 1) {
+    const p = i * 4;
+    lum[i] = 0.299 * data[p] + 0.587 * data[p + 1] + 0.114 * data[p + 2];
+  }
+  for (let py = 0; py < dh; py += 1) {
+    for (let px = 0; px < dw; px += 1) {
+      const idx = py * dw + px;
+      const oldVal = lum[idx];
+      const newVal = oldVal >= 122 ? 255 : 0;
+      const err = oldVal - newVal;
+      if (px + 1 < dw) lum[idx + 1] += err * (7 / 16);
+      if (py + 1 < dh) {
+        if (px > 0) lum[idx + dw - 1] += err * (3 / 16);
+        lum[idx + dw] += err * (5 / 16);
+        if (px + 1 < dw) lum[idx + dw + 1] += err * (1 / 16);
+      }
+      const p = idx * 4;
+      if (newVal === 255) {
+        data[p] = 245;
+        data[p + 1] = 244;
+        data[p + 2] = 240;
+      } else {
+        data[p] = 27;
+        data[p + 1] = 63;
+        data[p + 2] = 224;
+      }
+    }
+  }
+  sctx.putImageData(img, 0, 0);
+  ctx.save();
+  ctx.imageSmoothingEnabled = false;
+  ctx.drawImage(scratch, x, y, w, h);
+  ctx.restore();
+}
+
+export function renderFilteredViewport(ctx, source, x, y, w, h, filter, timeSec = 0, options = {}) {
   if (!source || w <= 0 || h <= 0) return;
   const f = filter || FILTERS[0];
 
@@ -862,12 +1125,33 @@ export function renderFilteredViewport(ctx, source, x, y, w, h, filter, timeSec 
   ctx.rect(x, y, w, h);
   ctx.clip();
 
+  if (options?.compareRaw) {
+    ctx.filter = 'none';
+    drawCover(ctx, source, x, y, w, h);
+    ctx.restore();
+    return;
+  }
+
+  if (options?.edgeMapOnly) {
+    renderSobelEdgeField(ctx, source, x, y, w, h, 'edge-map');
+    ctx.restore();
+    return;
+  }
+
   if (f.effect === 'thermal' || f.effect === 'pixel-gb') {
     renderPixelOrThermal(ctx, source, x, y, w, h, f.effect);
   } else if (f.effect === 'bsod' || f.effect === 'mspaint16' || f.effect === 'halftone-bw') {
     renderRetroQuantizedFilter(ctx, source, x, y, w, h, f.effect);
   } else if (f.effect === 'word-mosaic') {
     renderWordMosaicFilter(ctx, source, x, y, w, h);
+  } else if (
+    f.effect === 'sobel-contour' ||
+    f.effect === 'delaunay-portrait' ||
+    f.effect === 'edge-architecture'
+  ) {
+    renderSobelEdgeField(ctx, source, x, y, w, h, f.effect);
+  } else if (f.effect === 'cobalt-dither') {
+    renderCobaltDitherFilter(ctx, source, x, y, w, h);
   } else {
     ctx.filter = f.cssFilter || 'none';
     drawCover(ctx, source, x, y, w, h);

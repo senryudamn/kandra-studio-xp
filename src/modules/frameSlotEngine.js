@@ -558,6 +558,7 @@ function drawSlotAirFrameOverlay(ctx, corners, filter, liveSourceCanvas, opts = 
     waitingMode = false,
     templateId = 'xp-viewer',
     customFrameConfig = null,
+    filterRenderOpts = {},
     timeSec = 0
   } = opts;
 
@@ -590,7 +591,17 @@ function drawSlotAirFrameOverlay(ctx, corners, filter, liveSourceCanvas, opts = 
     ctx.textBaseline = 'middle';
     ctx.fillText(`BINGKAI ${indexLabel} • SIAP`, bounds.cx, bounds.cy);
   } else if (liveSourceCanvas) {
-    renderFilteredViewport(ctx, liveSourceCanvas, bounds.x, bounds.y, bounds.w, bounds.h, filter, timeSec);
+    renderFilteredViewport(
+      ctx,
+      liveSourceCanvas,
+      bounds.x,
+      bounds.y,
+      bounds.w,
+      bounds.h,
+      filter,
+      timeSec,
+      filterRenderOpts
+    );
   }
   ctx.restore();
 
@@ -758,10 +769,17 @@ export function renderInteractiveFrameOverlay(
     mappedHands = [],
     flashAlpha = 0,
     isRecordingRecap = false,
+    inspectMode = 'normal',
     timeSec = 0
   }
 ) {
   const filter = getFilterById(activeFilterId);
+  const filterRenderOpts =
+    inspectMode === 'compare'
+      ? { compareRaw: true }
+      : inspectMode === 'edge-map'
+        ? { edgeMapOnly: true }
+        : {};
   const { drawX, drawY, drawW, drawH, scale } = transform;
 
   // Latar studio gelap atau foto latar upload pengguna
@@ -813,7 +831,7 @@ export function renderInteractiveFrameOverlay(
       drawCover(ctx, slotBgCanvas, sx, sy, sw, sh);
     } else if (showLiveCam) {
       if (sl.slotFilter) ctx.filter = sl.slotFilter;
-      renderFilteredViewport(ctx, liveSourceCanvas, sx, sy, sw, sh, filter, timeSec);
+      renderFilteredViewport(ctx, liveSourceCanvas, sx, sy, sw, sh, filter, timeSec, filterRenderOpts);
       ctx.filter = 'none';
     } else if (captured) {
       if (sl.slotFilter) ctx.filter = sl.slotFilter;
@@ -850,6 +868,7 @@ export function renderInteractiveFrameOverlay(
           waitingMode: isActive && phase === 'SLOT_FRAME_COUNTDOWN',
           templateId: activeTemplateId,
           customFrameConfig,
+          filterRenderOpts,
           timeSec
         });
       });
@@ -867,6 +886,7 @@ export function renderInteractiveFrameOverlay(
           indexLabel: rf.ownerLabel || 'TEMAN',
           templateId: activeTemplateId,
           customFrameConfig,
+          filterRenderOpts,
           timeSec
         });
       });
@@ -880,6 +900,7 @@ export function renderInteractiveFrameOverlay(
           indexLabel: 'NEW',
           templateId: activeTemplateId,
           customFrameConfig,
+          filterRenderOpts,
           timeSec
         });
       }

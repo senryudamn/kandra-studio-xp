@@ -563,7 +563,15 @@ function drawQuadWaitingPlaceholder(ctx, innerCorners, bounds, frameIndex, filte
   ctx.restore();
 }
 
-function drawActiveQuadOverlay(ctx, frame, liveSourceCanvas, holdProgress, indexLabel, timeSec) {
+function drawActiveQuadOverlay(
+  ctx,
+  frame,
+  liveSourceCanvas,
+  holdProgress,
+  indexLabel,
+  timeSec,
+  filterRenderOpts = {}
+) {
   const filter = getFilterById(frame.filterId);
   const corners = getFrameCorners(frame);
 
@@ -584,7 +592,8 @@ function drawActiveQuadOverlay(ctx, frame, liveSourceCanvas, holdProgress, index
     bounds.w,
     bounds.h,
     filter,
-    timeSec
+    timeSec,
+    filterRenderOpts
   );
   ctx.restore();
 
@@ -805,10 +814,17 @@ function renderStripLiveStage(ctx, state) {
     showStripGuide = true,
     mappedHands,
     isRecordingRecap,
+    inspectMode = 'normal',
     timeSec
   } = state;
 
   const filter = getFilterById(activeFilterId);
+  const filterRenderOpts =
+    inspectMode === 'compare'
+      ? { compareRaw: true }
+      : inspectMode === 'edge-map'
+        ? { edgeMapOnly: true }
+        : {};
   const theme = STRIP_TEMPLATES.find((t) => t.id === stripThemeId) || STRIP_TEMPLATES[0];
   const totalSlots = stripCols * stripRows;
 
@@ -853,7 +869,7 @@ function renderStripLiveStage(ctx, state) {
   );
 
   if (liveSourceCanvas) {
-    renderFilteredViewport(ctx, liveSourceCanvas, camX, camY, camW, camH, filter, timeSec);
+    renderFilteredViewport(ctx, liveSourceCanvas, camX, camY, camW, camH, filter, timeSec, filterRenderOpts);
   }
 
   if (showStripGuide) {
@@ -900,7 +916,7 @@ function renderStripLiveStage(ctx, state) {
     if (stripPhotos[i]) {
       drawCover(ctx, stripPhotos[i], sx, sy, slotW, slotH);
     } else if (isCurrent && liveSourceCanvas) {
-      renderFilteredViewport(ctx, liveSourceCanvas, sx, sy, slotW, slotH, filter, timeSec);
+      renderFilteredViewport(ctx, liveSourceCanvas, sx, sy, slotW, slotH, filter, timeSec, filterRenderOpts);
     } else {
       ctx.fillStyle = 'rgba(30, 41, 59, 0.85)';
       ctx.fillRect(sx, sy, slotW, slotH);
@@ -1012,6 +1028,7 @@ export function renderStage(ctx, state) {
       mappedHands: state.mappedHands || [],
       flashAlpha: state.flashAlpha || 0,
       isRecordingRecap: Boolean(state.isRecordingRecap),
+      inspectMode: state.inspectMode || 'normal',
       timeSec: state.timeSec || 0
     });
     return;
@@ -1039,8 +1056,15 @@ export function renderStage(ctx, state) {
     diamondCenter = null,
     mappedHands,
     isRecordingRecap,
+    inspectMode = 'normal',
     timeSec
   } = state;
+  const filterRenderOpts =
+    inspectMode === 'compare'
+      ? { compareRaw: true }
+      : inspectMode === 'edge-map'
+        ? { edgeMapOnly: true }
+        : {};
 
   ctx.clearRect(0, 0, W, H);
 
@@ -1072,7 +1096,17 @@ export function renderStage(ctx, state) {
       ctx.save();
       traceQuadPath(ctx, innerCorners);
       ctx.clip();
-      renderFilteredViewport(ctx, liveSourceCanvas, bounds.x, bounds.y, bounds.w, bounds.h, filter, timeSec);
+      renderFilteredViewport(
+        ctx,
+        liveSourceCanvas,
+        bounds.x,
+        bounds.y,
+        bounds.w,
+        bounds.h,
+        filter,
+        timeSec,
+        filterRenderOpts
+      );
       ctx.restore();
     } else {
       drawQuadWaitingPlaceholder(ctx, innerCorners, bounds, idx, filter.name);
@@ -1088,12 +1122,20 @@ export function renderStage(ctx, state) {
 
   if (remoteActiveFrames.length > 0 && liveSourceCanvas) {
     remoteActiveFrames.forEach((rf) => {
-      drawActiveQuadOverlay(ctx, rf, liveSourceCanvas, rf.holdProgress || 0, rf.ownerLabel || 'TEMAN', timeSec);
+      drawActiveQuadOverlay(
+        ctx,
+        rf,
+        liveSourceCanvas,
+        rf.holdProgress || 0,
+        rf.ownerLabel || 'TEMAN',
+        timeSec,
+        filterRenderOpts
+      );
     });
   }
 
   if (activeFrame && liveSourceCanvas) {
-    drawActiveQuadOverlay(ctx, activeFrame, liveSourceCanvas, holdProgress, 'NEW', timeSec);
+    drawActiveQuadOverlay(ctx, activeFrame, liveSourceCanvas, holdProgress, 'NEW', timeSec, filterRenderOpts);
   }
 
   if (mappedHands && mappedHands.length > 0 && phase !== 'FRAME_COUNTDOWN') {
